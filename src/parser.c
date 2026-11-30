@@ -2715,7 +2715,7 @@ successivo:
 		// Current font state: buffers that have just been freed must no longer be referenced. 
 		// Without this reset, when processing multiple files in a single execution (--path), the subsequent file
 		// would read from `pCurrentEncodingArray` (a use-after-free scenario) during `ParseInfoObject` -> `GetNextToken`.
-		// pParams->pCurrentEncodingArray = &(pParams->aSTD_CharSet[0]);
+		pParams->pCurrentEncodingArray = &(pParams->aSTD_CharSet[0]);
 		pParams->nCurrentFontSubtype = FONT_SUBTYPE_Unknown;
 		pParams->nCurrentFontCodeSpacesNum = 0;
 		pParams->pCodeSpaceRangeArray = NULL;
