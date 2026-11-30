@@ -1,0 +1,80 @@
+# VlcPdfTools: compiler and linker outputs
+*.o
+*.d
+/vlcpdftools
+/vlcpdftools.exe
+
+# Diagnostic logs and temporary reports
+*.log
+*.out
+*.dump
+core
+core.*
+vgcore.*
+valgrind.log
+gmon.out
+perf.data
+perf.data.*
+
+# Local PDF test documents
+*.pdf
+
+# Local text dumps and test reports
+*.txt
+!LICENSES/
+!LICENSES/*.txt
+
+# Backup archives and local copies
+*.bak
+*.backup
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Editor and operating-system files
+*~
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Autotools: local configuration and build artifacts
+Makefile
+Makefile.in
+config.log
+config.status
+config.cache
+config.status.lineno
+configure.lineno
+autom4te.cache/
+.deps/
+.libs/
+compile
+depcomp
+install-sh
+missing
+
+# Additional compiler and linker artifacts
+*.lo
+*.la
+*.Po
+*.Plo
+
+
+# Libtool and configure: generated at ./configure time
+libtool
+stamp-h1
+vlcpdftools.pc
+*.lo
+*.o
+.dirstamp
+
+# Binaries of the examples
+/examples/c/console/vlcpdftools
+/examples/c/gtk4/vlcpdftools-gtk4
+/examples/cpp/console/vlcpdftools-cpp
+examples/csharp/bin/
+examples/csharp/obj/
+__pycache__/
+*.pyc
