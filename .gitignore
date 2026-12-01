@@ -78,3 +78,10 @@ examples/csharp/bin/
 examples/csharp/obj/
 __pycache__/
 *.pyc
+
+# Autotools: bootstrap files (autoreconf)
+aclocal.m4
+config.guess
+config.sub
+configure
+ltmain.sh

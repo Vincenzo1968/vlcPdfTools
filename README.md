@@ -1,5 +1,13 @@
 # VlcPdfTools
 
+[![License: GPL v3](https://shields.io)](https://gnu.org)
+[![Language: C](https://shields.io)](https://wikipedia.org)
+[![Platform: Linux](https://shields.io)](https://kernel.org)
+[![Dependencies: zlib | OpenSSL 3](https://shields.io)](#requirements)
+[![Release](https://shields.io)](https://github.com)
+[![PDF/A-1b Isartor](https://shields.io)](#validation-and-robustness)
+
+
 A standalone C library and command-line utility for PDF parsing, Unicode text extraction, and direct keyword searching.
 
 VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). It extracts text from PDF documents and searches for words directly inside PDF files—both single documents and entire directory trees—without requiring the user to export the complete text first.
