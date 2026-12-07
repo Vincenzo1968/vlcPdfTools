@@ -1217,7 +1217,7 @@ int VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, c
 	if ( NULL != pszText && nLen > 0 )
 	{
 		FILE *dest = (NULL != fp) ? fp : stdout;
-		fwrite(pszText, 1, nLen, dest);
+		fwprintf(dest, L"%.*hs", (int)nLen, pszText);
 	}
 
 	return 0;
