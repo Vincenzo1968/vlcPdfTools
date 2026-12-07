@@ -26,9 +26,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <stdlib.h>
 #include <limits.h>
 
-#if WCHAR_MAX < 0x10FFFF
-#error "myUnicodeNFC requires a wchar_t type capable of representing Unicode scalar values"
-#endif
+/* Supports both 32-bit wchar_t (UTF-32) and 16-bit wchar_t (UTF-16 surrogate pairs) */
 
 #define MY_NFC_MAX_DECOMPOSITION_DEPTH 64u
 #define MY_NFC_NO_STARTER ((size_t)-1)
@@ -477,6 +475,15 @@ MyUnicodeNFCStatus myUnicodeNFC_Normalize(
             goto cleanup;
         }
         cp = (uint32_t)raw;
+#if WCHAR_MAX < 0x10FFFF
+        if (cp >= 0xD800u && cp <= 0xDBFFu && (i + 1u) < input_length) {
+            uint32_t lo = (uint32_t)input[i + 1u];
+            if (lo >= 0xDC00u && lo <= 0xDFFFu) {
+                cp = 0x10000u + (((cp - 0xD800u) << 10) | (lo - 0xDC00u));
+                ++i;
+            }
+        }
+#endif
         if (!myNfcIsScalar(cp)) {
             status = MY_UNICODE_NFC_INVALID_SCALAR;
             goto cleanup;
@@ -493,24 +500,50 @@ MyUnicodeNFCStatus myUnicodeNFC_Normalize(
     }
     myNfcCanonicalCompose(&buffer);
 
-    if (buffer.length == SIZE_MAX ||
-        buffer.length + 1u > SIZE_MAX / sizeof(*result)) {
-        status = MY_UNICODE_NFC_OUT_OF_MEMORY;
-        goto cleanup;
+    {
+        size_t out_units = buffer.length;
+#if WCHAR_MAX < 0x10FFFF
+        for (i = 0u; i < buffer.length; ++i) {
+            if (buffer.data[i] >= 0x10000u)
+                ++out_units;
+        }
+#endif
+        if (out_units == SIZE_MAX ||
+            out_units + 1u > SIZE_MAX / sizeof(*result)) {
+            status = MY_UNICODE_NFC_OUT_OF_MEMORY;
+            goto cleanup;
+        }
+
+        result = (wchar_t *)malloc((out_units + 1u) * sizeof(*result));
+        if (result == NULL) {
+            status = MY_UNICODE_NFC_OUT_OF_MEMORY;
+            goto cleanup;
+        }
+
+#if WCHAR_MAX < 0x10FFFF
+        {
+            size_t out_pos = 0u;
+            for (i = 0u; i < buffer.length; ++i) {
+                uint32_t cp = buffer.data[i];
+                if (cp >= 0x10000u) {
+                    uint32_t u = cp - 0x10000u;
+                    result[out_pos++] = (wchar_t)(0xD800u + (u >> 10));
+                    result[out_pos++] = (wchar_t)(0xDC00u + (u & 0x3FFu));
+                } else {
+                    result[out_pos++] = (wchar_t)cp;
+                }
+            }
+            result[out_pos] = L'\0';
+            *output_length = out_pos;
+        }
+#else
+        for (i = 0u; i < buffer.length; ++i)
+            result[i] = (wchar_t)buffer.data[i];
+        result[buffer.length] = L'\0';
+        *output_length = buffer.length;
+#endif
+        *output = result;
     }
-
-    result = (wchar_t *)malloc((buffer.length + 1u) * sizeof(*result));
-    if (result == NULL) {
-        status = MY_UNICODE_NFC_OUT_OF_MEMORY;
-        goto cleanup;
-    }
-
-    for (i = 0u; i < buffer.length; ++i)
-        result[i] = (wchar_t)buffer.data[i];
-    result[buffer.length] = L'\0';
-
-    *output = result;
-    *output_length = buffer.length;
     result = NULL;
 
 cleanup:
