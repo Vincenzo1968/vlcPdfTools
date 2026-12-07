@@ -41,8 +41,8 @@ int PaethPredictor(int a, int b, int c)
 		return c;
 }
 
-unsigned char* ManageDecodeParams(const unsigned char *pszDecodedStream, unsigned long int DecodedStreamSize,
-                                  unsigned char *outBuf, unsigned long int *pOutBufSize,
+unsigned char* ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize,
+                                  unsigned char *outBuf, size_t *pOutBufSize,
                                   int predictor, int columns, int colors, int bits)
 {
 	int numRows;
@@ -1292,7 +1292,7 @@ void zerr(int ret, Params *pParams)
 	myReportError(pParams, "myzlib: %s", pszReason);
 }
 
-int myInflate(unsigned char **dest, unsigned long int *destLen, const unsigned char *source, unsigned long int sourceLen)
+int myInflate(unsigned char **dest, size_t *destLen, const unsigned char *source, size_t sourceLen)
 {
     int ret;
     unsigned have;
@@ -1306,7 +1306,7 @@ int myInflate(unsigned char **dest, unsigned long int *destLen, const unsigned c
 
     unsigned int OffsetDest;
 
-    unsigned long int destLenNew;
+    size_t destLenNew;
 
     unsigned char *destNew = NULL;
 

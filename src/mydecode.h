@@ -72,7 +72,7 @@ typedef enum tagDecodeStates
 struct tagParams;   // forward declaration (scanner.h includes this header)
 void zerr(int ret, struct tagParams *pParams);
 
-int myInflate(unsigned char **dest, unsigned long int *destLen, const unsigned char *source, unsigned long int sourceLen);
+int myInflate(unsigned char **dest, size_t *destLen, const unsigned char *source, size_t sourceLen);
 
 int ZEXPORT myUncompress(Bytef *dest, uLongf *destLen, const Bytef *source, uLong *sourceLen);
 
