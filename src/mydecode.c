@@ -967,7 +967,11 @@ wchar_t* FromUnicodeToUtf8WideCharString(const char *inbuf, size_t InbufSize, co
 
 	iconv_t cd;
 
-	char *OutbufCharset = "WCHAR_T";
+#if defined(_WIN32) || defined(_WIN64)
+	const char *OutbufCharset = "UTF-16LE";
+#else
+	const char *OutbufCharset = "WCHAR_T";
+#endif
 
 	const char *inptr;
 	char *wrptr = NULL;
