@@ -29,8 +29,10 @@ AC_CHECK_LIB([z], [inflate], [],
 AC_CHECK_LIB([crypto], [EVP_sha256], [],
     [AC_MSG_ERROR([OpenSSL libcrypto library not found])])
 
-AC_SEARCH_LIBS([iconv_open], [iconv], [],
-    [AC_MSG_ERROR([iconv library not found])])
+AC_SEARCH_LIBS([iconv_open], [iconv], [], [
+    AC_SEARCH_LIBS([libiconv_open], [iconv], [],
+        [AC_MSG_ERROR([iconv library not found])])
+])
 
 AC_ARG_ENABLE([debug],
     [AS_HELP_STRING([--enable-debug],
