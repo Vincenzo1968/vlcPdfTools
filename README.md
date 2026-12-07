@@ -4,6 +4,7 @@
 [![Language: C](https://shields.io)](https://wikipedia.org)
 [![Platform: Linux](https://shields.io)](https://kernel.org)
 [![Dependencies: zlib | OpenSSL 3](https://shields.io)](#requirements)
+[![Build and Test](https://github.com)](https://github.com)
 [![Release](https://shields.io)](https://github.com)
 [![PDF/A-1b Isartor](https://shields.io)](#validation-and-robustness)
 

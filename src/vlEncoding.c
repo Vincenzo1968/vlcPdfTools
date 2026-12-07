@@ -361,6 +361,7 @@ unsigned char * ascii85Encode(unsigned char * pInputStream, size_t len, size_t *
 	size_t y;
 
 	uint32_t countBlocks = 0;
+	(void)countBlocks;
 
 	unsigned char * pStreamNew = NULL;
 	size_t lenNew;
@@ -766,7 +767,7 @@ unsigned char * lzwEncode(unsigned char * pInputStream, size_t len, uint32_t Bit
 	if ( MaxBits < BITS_MIN )
 		MaxBits = DEFAULT_MAX_BITS;
 
-	sizeOutputBlock = len * 3;
+	sizeOutputBlock = (len > 0) ? (len * 3) : 64;
 	pOutputStream = (uint8_t *)calloc(sizeOutputBlock, sizeof(uint8_t));
 	if ( NULL == pOutputStream )
 	{

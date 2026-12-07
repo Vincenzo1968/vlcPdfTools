@@ -382,7 +382,7 @@ typedef struct tagGlyphsWidths
 typedef struct
 {
     int cid;
-    wchar_t unicode;
+    uint32_t unicode;
 } CidToUnicodeMap;
 
 typedef struct tagTextState

@@ -142,7 +142,7 @@ FilesList* getFilesRecursive(Params *pParams, char *dirName, int lenOrig, int bN
 			}
 			else
 			{
-				int len = strnlen(pathName, MAX_LEN_STR);
+				int len = (int)strnlen(pathName, sizeof(pathName));
 				if ( len > 4 ) // .pdf = 4
 				{
 					if ( tolower(pathName[len - 1]) == 'f' && tolower(pathName[len - 2]) == 'd' && tolower(pathName[len - 3]) == 'p' && pathName[len - 4] == '.' )
