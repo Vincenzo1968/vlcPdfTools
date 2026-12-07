@@ -85,3 +85,7 @@ config.guess
 config.sub
 configure
 ltmain.sh
+
+# Automake test artifacts
+*.trs
+test-suite.log

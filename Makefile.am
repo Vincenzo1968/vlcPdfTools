@@ -7,8 +7,23 @@ pkgconfig_DATA = vlcpdftools.pc
 
 dist_doc_DATA = README.md LICENSE
 
+# Test harness: run_tests.sh aggregates 7 suites
+TESTS = tests/run_tests.sh
+
 EXTRA_DIST = \
     vlcpdftools.pc.in \
     LICENSES/README.md \
     LICENSES/Unicode-LICENSE.txt \
-    LICENSES/Adobe-CMap-Resources-LICENSE.md
+    LICENSES/Adobe-CMap-Resources-LICENSE.md \
+    tests/run_tests.sh \
+    tests/common_paths.sh \
+    tests/test_pdf_sintetici.sh \
+    tests/test_crypt_pdf_new.sh \
+    tests/test_actualtext_multilingua.sh \
+    tests/test_cmap_unicode.sh \
+    tests/test_regressioni_cjk.sh \
+    tests/test_ricerca_parziale.sh \
+    tests/test_isartor.sh \
+    tests/benchmark_pdftotext.sh \
+    tests/genera_pdf_cf.sh \
+    tests/README.md
