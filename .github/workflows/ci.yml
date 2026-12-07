@@ -18,7 +18,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential autoconf automake libtool pkg-config zlib1g-dev libssl-dev
+          sudo apt-get install -y build-essential autoconf automake libtool pkg-config zlib1g-dev libssl-dev python3 qpdf
 
       - name: Configure, Build and Test
         run: |
@@ -53,6 +53,8 @@ jobs:
             mingw-w64-ucrt-x86_64-zlib
             mingw-w64-ucrt-x86_64-libiconv
             mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-qpdf
 
       - name: Configure, Build and Test
         run: |
