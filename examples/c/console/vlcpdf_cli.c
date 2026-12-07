@@ -105,7 +105,7 @@ void PrintHelpCommandLine(void)
 void PrintVersionInfo(void)
 {
 	//wprintf(L"\n   vlcpdftools version 1.0.0\n");
-	wprintf(L"\n   vlcpdftools version %s\n", vlcpdf_GetVersion());
+	wprintf(L"\n   vlcpdftools version %hs\n", vlcpdf_GetVersion());
 
 	wprintf(L"\n   Copyright (C) 2026 Vincenzo Lo Cicero\n\n");
 
@@ -1168,9 +1168,9 @@ void VLCPDF_CALL CliOnFileStart(void *pUser, const char *pszFile)
 
 	#if !defined(_WIN64) && !defined(_WIN32)
 	if ( NULL != fp )
-		fwprintf(fp, L"File: '%s'\n", pszFile);
+		fwprintf(fp, L"File: '%hs'\n", pszFile);
 	else
-		wprintf(L"File: '%s'\n", pszFile);
+		wprintf(L"File: '%hs'\n", pszFile);
 	#else
 	{
 		size_t lung = strnlen(pszFile, PATH_MAX);
@@ -1214,11 +1214,11 @@ int VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, c
 
 	CLI_UNUSED(pszFile);
 	CLI_UNUSED(nPage);
-	CLI_UNUSED(nLen);
-
-	if ( NULL != fp )
-		fwprintf(fp, L"%s", pszText);
-	wprintf(L"%s", pszText);
+	if ( NULL != pszText && nLen > 0 )
+	{
+		FILE *dest = (NULL != fp) ? fp : stdout;
+		fwrite(pszText, 1, nLen, dest);
+	}
 
 	return 0;
 }
@@ -1231,9 +1231,9 @@ int VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, 
 	CLI_UNUSED(pszFile);
 
 	if ( NULL != fp )
-		fwprintf(fp, L"\tKey '%s' found on page %d\n", pszWord, (int)nPage);
+		fwprintf(fp, L"\tKey '%hs' found on page %d\n", pszWord, (int)nPage);
 	else
-		wprintf(L"\tKey '%s' found on page %d\n", pszWord, (int)nPage);
+		wprintf(L"\tKey '%hs' found on page %d\n", pszWord, (int)nPage);
 
 	return 0;
 }
@@ -1314,12 +1314,12 @@ void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char
 		_setmode(_fileno(pOut->fpErrors), _O_BINARY);
 		#else
 		// BOM UTF-8
-		fwprintf(pOut->fpErrors, L"%s", "\xEF\xBB\xBF");
+		fwrite("\xEF\xBB\xBF", 1, 3, pOut->fpErrors);
 		#endif
 	}
 
 	#if !defined(_WIN64) && !defined(_WIN32)
-	fwprintf(pOut->fpErrors, L"\nFile: '%s'\n", pszFile);
+	fwprintf(pOut->fpErrors, L"\nFile: '%hs'\n", pszFile);
 	#else
 	{
 		size_t lung = strnlen(pszFile, PATH_MAX);
@@ -1332,5 +1332,5 @@ void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char
 	}
 	#endif
 
-	fwprintf(pOut->fpErrors, L"\t%s\n", pszMessage);
+	fwprintf(pOut->fpErrors, L"\t%hs\n", pszMessage);
 }
