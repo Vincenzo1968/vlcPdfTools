@@ -87,7 +87,7 @@ wchar_t* DecodePdfTextString(const unsigned char *pBytes, size_t nLen);
 uint32_t getDecimalValue(uint32_t nMachineEndianness, unsigned char *pStream, uint32_t nStreamLen);
 
 int PaethPredictor(int a, int b, int c);
-unsigned char* ManageDecodeParams(const unsigned char *pszDecodedStream, unsigned long int DecodedStreamSize, unsigned char *outBuf, unsigned long int *pOutBufSize, int predictor, int columns, int colors, int bits);
+unsigned char* ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize, unsigned char *outBuf, size_t *pOutBufSize, int predictor, int columns, int colors, int bits);
 unsigned char* DecodeStream(unsigned char *pszEncodedStream, unsigned long int EncodedStreamSize, MyContent_t *pContent, struct tagParams *pParams, unsigned char *pszDecodedStream, unsigned long int *pDecodedStreamSize);
 
 #endif // MYDECODE_INCLUDED
