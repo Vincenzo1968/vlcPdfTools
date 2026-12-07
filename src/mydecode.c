@@ -249,6 +249,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
                             unsigned char *pszDecodedStream, unsigned long int *pDecodedStreamSize)
 {
 	unsigned char *retValue = NULL;
+	size_t tmpLenOut = 0;
 
 	int dpPredictor;
 	int dpColumns;
@@ -408,9 +409,10 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = ascii85Decode(
 						pszEncodedStream,
 						EncodedStreamSize,
-						(unsigned long int *)pDecodedStreamSize,
+						&tmpLenOut,
 						&ErrorCode
 					);
+					*pDecodedStreamSize = (unsigned long int)tmpLenOut;
 
 					if ( ASCII85_ERROR_NONE != ErrorCode )
 					{
@@ -450,9 +452,10 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = ascii85Decode(
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp,
-						(unsigned long int *)pDecodedStreamSize,
+						&tmpLenOut,
 						&ErrorCode
 					);
+					*pDecodedStreamSize = (unsigned long int)tmpLenOut;
 
 					if ( ASCII85_ERROR_NONE != ErrorCode )
 					{
@@ -471,9 +474,10 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 						pszEncodedStream,
 						EncodedStreamSize,
 						BITS_ORDER_MSB_FIRST,
-						(unsigned long int *)pDecodedStreamSize,
+						&tmpLenOut,
 						&ErrorCode
 					);
+					*pDecodedStreamSize = (unsigned long int)tmpLenOut;
 
 					if ( LZW_ERROR_NONE != ErrorCode )
 					{
@@ -532,9 +536,10 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp,
 						BITS_ORDER_MSB_FIRST,
-						(unsigned long int *)pDecodedStreamSize,
+						&tmpLenOut,
 						&ErrorCode
 					);
+					*pDecodedStreamSize = (unsigned long int)tmpLenOut;
 
 					if ( LZW_ERROR_NONE != ErrorCode )
 					{
@@ -570,9 +575,10 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = asciiHexDecode(
 						pszEncodedStream,
 						EncodedStreamSize,
-						(unsigned long int *)pDecodedStreamSize,
+						&tmpLenOut,
 						&ErrorCode
 					);
+					*pDecodedStreamSize = (unsigned long int)tmpLenOut;
 
 					if ( ASCIIHEX_ERROR_NONE != ErrorCode )
 					{
@@ -612,9 +618,10 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = asciiHexDecode(
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp,
-						(unsigned long int *)pDecodedStreamSize,
+						&tmpLenOut,
 						&ErrorCode
 					);
+					*pDecodedStreamSize = (unsigned long int)tmpLenOut;
 
 					if ( ASCIIHEX_ERROR_NONE != ErrorCode )
 					{
