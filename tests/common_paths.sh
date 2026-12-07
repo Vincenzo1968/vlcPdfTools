@@ -29,7 +29,11 @@ if [[ -z "${MY_PDF_SEARCH_EXE:-}" ]]; then
     if command -v vlcpdftools >/dev/null 2>&1; then
         MY_PDF_SEARCH_EXE="$(command -v vlcpdftools)"
     else
-        MY_PDF_SEARCH_EXE="$MY_PDF_PROJECT_DIR/examples/c/console/vlcpdftools"
+        if [[ -x "$MY_PDF_PROJECT_DIR/examples/c/console/vlcpdftools.exe" ]]; then
+            MY_PDF_SEARCH_EXE="$MY_PDF_PROJECT_DIR/examples/c/console/vlcpdftools.exe"
+        else
+            MY_PDF_SEARCH_EXE="$MY_PDF_PROJECT_DIR/examples/c/console/vlcpdftools"
+        fi
     fi
 fi
 
