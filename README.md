@@ -1,5 +1,7 @@
 # VlcPdfTools
 
+[![CI](https://github.com/Vincenzo1968/vlcPdfTools/actions/workflows/ci.yml/badge.svg)](https://github.com/Vincenzo1968/vlcPdfTools/actions/workflows/ci.yml)
+
 [![License: GPL v3](https://shields.io)](https://gnu.org)
 [![Language: C](https://shields.io)](https://wikipedia.org)
 [![Platform: Linux](https://shields.io)](https://kernel.org)
