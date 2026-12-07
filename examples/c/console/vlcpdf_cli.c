@@ -651,7 +651,7 @@ int MakeAndOpenOutputFile(const char *pszOutputFile, FILE **ppFile)
 	}
 
 	#if defined(_WIN64) || defined(_WIN32)
-	_setmode(_fileno((*ppFile)), _O_U8TEXT);
+	_setmode(_fileno((*ppFile)), _O_BINARY);
 	#endif
 
 	#if !defined(_WIN64) && !defined(_WIN32)
@@ -1311,7 +1311,7 @@ void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char
 		}
 
 		#if defined(_WIN64) || defined(_WIN32)
-		_setmode(_fileno(pOut->fpErrors), _O_U8TEXT);
+		_setmode(_fileno(pOut->fpErrors), _O_BINARY);
 		#else
 		// BOM UTF-8
 		fwprintf(pOut->fpErrors, L"%s", "\xEF\xBB\xBF");

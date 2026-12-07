@@ -227,7 +227,7 @@ int main(int argc, char **argv)
 #if defined(_WIN64) || defined(_WIN32)
 	//SetConsoleOutputCP(65001);
 	//_setmode(_fileno(stdout), _O_U16TEXT);
-	_setmode(_fileno(stdout), _O_U8TEXT);
+	_setmode(_fileno(stdout), _O_BINARY);
 #else
 	//if ( !setlocale(LC_CTYPE, "it_IT.utf8") )
 	if ( !setlocale(LC_ALL, "C.UTF-8") )
