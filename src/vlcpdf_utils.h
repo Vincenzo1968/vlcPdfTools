@@ -34,6 +34,10 @@ FilesList* addFileToFilesList(FilesList *first, FilesList *newFile);
 void freeFilesList(FilesList *first);
 
 #if defined(_WIN64) || defined(_WIN32)
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 void GetErrorString(DWORD err, char *szError, int len);
 #endif
 
