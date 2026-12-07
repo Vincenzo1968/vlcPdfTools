@@ -327,7 +327,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 
 					ret = myInflate(
 						&(pszDecodedStream),
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						pszEncodedStream,
 						EncodedStreamSize
 					);
@@ -378,7 +378,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 
 					ret = myInflate(
 						&(pszDecodedStream),
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp
 					);
@@ -408,7 +408,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = ascii85Decode(
 						pszEncodedStream,
 						EncodedStreamSize,
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						&ErrorCode
 					);
 
@@ -450,7 +450,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = ascii85Decode(
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp,
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						&ErrorCode
 					);
 
@@ -471,7 +471,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 						pszEncodedStream,
 						EncodedStreamSize,
 						BITS_ORDER_MSB_FIRST,
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						&ErrorCode
 					);
 
@@ -532,7 +532,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp,
 						BITS_ORDER_MSB_FIRST,
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						&ErrorCode
 					);
 
@@ -570,7 +570,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = asciiHexDecode(
 						pszEncodedStream,
 						EncodedStreamSize,
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						&ErrorCode
 					);
 
@@ -612,7 +612,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStream = asciiHexDecode(
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp,
-						(unsigned long int *)pDecodedStreamSize,
+						(size_t *)pDecodedStreamSize,
 						&ErrorCode
 					);
 
@@ -734,7 +734,7 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					pszDecodedStreamTemp,
 					DecodedStreamSizeTemp,
 					pszDecodedStream,
-					(unsigned long int *)pDecodedStreamSize,
+					(size_t *)pDecodedStreamSize,
 					dpPredictor,
 					dpColumns,
 					dpColors,
