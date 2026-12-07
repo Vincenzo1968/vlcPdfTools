@@ -35,7 +35,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 	{ \
 		uint8_t *pTemp = NULL; \
 		int oldSize = sizeOutputBlock; \
-		sizeOutputBlock *= 2; \
+		sizeOutputBlock = (sizeOutputBlock > 0) ? (sizeOutputBlock * 2) : 64; \
 		pTemp = (uint8_t *)realloc(pOutputStream, sizeOutputBlock * sizeof(uint8_t)); \
 		if ( NULL == pTemp ) \
 		{ \
@@ -65,7 +65,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 	{ \
 		uint8_t *pTemp = NULL; \
 		int oldSize = sizeOutputBlock; \
-		sizeOutputBlock *= 2; \
+		sizeOutputBlock = (sizeOutputBlock > 0) ? (sizeOutputBlock * 2) : 64; \
 		pTemp = (uint8_t *)realloc(pOutputStream, sizeOutputBlock * sizeof(uint8_t)); \
 		if ( NULL == pTemp ) \
 		{ \
