@@ -89,3 +89,4 @@ ltmain.sh
 # Automake test artifacts
 *.trs
 test-suite.log
+test-driver
