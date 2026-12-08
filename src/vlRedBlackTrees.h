@@ -60,12 +60,22 @@ typedef struct tag_vlrbtTreeNode
 	struct tag_vlrbtTreeNode *right;
 } vlrbtTreeNode;
 
+typedef struct tag_vlrbtArenaBlock
+{
+	struct tag_vlrbtArenaBlock *next;
+	size_t used;
+	size_t cap;
+	unsigned char data[1];
+} vlrbtArenaBlock;
+
 typedef struct tag_vlRedBlackTree
 {
 	vlrbtTreeNode *pRoot;
 	uint32_t count;
 	pfnVlRbtCompareFunc pCompareFunc;
 	pfnVlRbtOnTraverse pOnTraverseFunc;
+	vlrbtArenaBlock *pArenaHead;
+	int bHasHeapNodes;
 } vlRedBlackTree;
 
 

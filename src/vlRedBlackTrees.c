@@ -25,17 +25,82 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <wchar.h>
 #include "vlRedBlackTrees.h"
 
+#define VLRBT_ARENA_BLOCK_SIZE (64 * 1024)
+
+static void *vlrbtArenaAlloc(vlRedBlackTree *pTree, size_t size)
+{
+	size_t aligned = (size + 7u) & ~(size_t)7u;
+	vlrbtArenaBlock *blk = pTree->pArenaHead;
+
+	if ( NULL == blk || (blk->used + aligned) > blk->cap )
+	{
+		size_t cap = (aligned > VLRBT_ARENA_BLOCK_SIZE) ? aligned : VLRBT_ARENA_BLOCK_SIZE;
+		vlrbtArenaBlock *newBlk = (vlrbtArenaBlock *)malloc(sizeof(vlrbtArenaBlock) + cap);
+		if ( NULL == newBlk )
+			return NULL;
+		newBlk->next = blk;
+		newBlk->used = 0;
+		newBlk->cap = cap;
+		pTree->pArenaHead = newBlk;
+		blk = newBlk;
+	}
+
+	void *ptr = blk->data + blk->used;
+	blk->used += aligned;
+	return ptr;
+}
+
+static vlrbtTreeNode *vlrbtNewNodeArena(vlRedBlackTree *pTree, const void* pKey, uint32_t keySize, void* pData, uint32_t dataSize)
+{
+	size_t nodeSz = (sizeof(vlrbtTreeNode) + 7u) & ~(size_t)7u;
+	size_t keySz  = (keySize + 7u) & ~(size_t)7u;
+	size_t dataSz = (NULL != pData && dataSize > 0) ? ((dataSize + 7u) & ~(size_t)7u) : 0;
+	unsigned char *mem;
+	vlrbtTreeNode *r;
+
+	if ( NULL == pKey )
+		return NULL;
+
+	mem = (unsigned char *)vlrbtArenaAlloc(pTree, nodeSz + keySz + dataSz);
+	if ( NULL == mem )
+		return NULL;
+
+	r = (vlrbtTreeNode *)mem;
+	r->pKey = mem + nodeSz;
+	memcpy(r->pKey, pKey, keySize);
+	r->keysize = keySize;
+
+	if ( dataSz > 0 )
+	{
+		r->pData = mem + nodeSz + keySz;
+		memcpy(r->pData, pData, dataSize);
+		r->datasize = dataSize;
+	}
+	else
+	{
+		r->pData = NULL;
+		r->datasize = 0;
+	}
+
+	r->color = 'b';
+	r->father = NULL;
+	r->left = NULL;
+	r->right = NULL;
+
+	return r;
+}
+
 int vlrbtInit(vlRedBlackTree* pTree, pfnVlRbtCompareFunc CompareFunc, pfnVlRbtOnTraverse OnTraverseFunc)
 {
 	if ( NULL == pTree )
 		return 0;
 
 	pTree->pRoot = NULL;
-
 	pTree->count = 0;
-
 	pTree->pCompareFunc = CompareFunc;
 	pTree->pOnTraverseFunc = OnTraverseFunc;
+	pTree->pArenaHead = NULL;
+	pTree->bHasHeapNodes = 0;
 
 	return 1;
 }
@@ -112,7 +177,7 @@ vlrbtTreeNode *vlrbtInsertNode(vlRedBlackTree *pTree, const void* pKey, uint32_t
 	vlrbtTreeNode *y = NULL;
 	vlrbtTreeNode *pRadice = NULL;
 
-	z = vlrbtNewNode(pKey, keySize, pData, dataSize);
+	z = vlrbtNewNodeArena(pTree, pKey, keySize, pData, dataSize);
 	if ( z == NULL )
 		return NULL;
 
@@ -389,52 +454,21 @@ void vlrbtDeleteFixup(vlrbtTreeNode **head, vlrbtTreeNode **x)
 
 void vlrbtFree(vlRedBlackTree *pTree)
 {
-	vlrbtTreeNode *head = pTree->pRoot;
+	vlrbtArenaBlock *blk;
 
-	vlrbtTreeNode *temp1, *temp2;
-
-	vlrbtTreeNode *stack[VLRBT_MAX_STACK];
-	int top;
-
-	top = 0;
-
-	if ( head == NULL )
+	if ( NULL == pTree )
 		return;
 
-	temp1 = temp2 = head;
-
-	while ( temp1 != NULL )
+	blk = pTree->pArenaHead;
+	while ( NULL != blk )
 	{
-		for(; temp1->left != NULL; temp1 = temp1->left)
-			stack[top++] = temp1;
-
-		while ( (temp1 != NULL) && (temp1->right == NULL || temp1->right == temp2) )
-		{
-			temp2 = temp1;
-
-			if ( NULL != temp2-> pKey )
-			{
-				free(temp2->pKey);
-				temp2->pKey = NULL;
-			}
-			if ( NULL != temp2-> pData )
-			{
-				free(temp2->pData);
-				temp2->pData = NULL;
-			}
-			free(temp2);
-
-			if ( top == 0 )
-				return;
-			temp1 = stack[--top];
-		}
-
-		stack[top++] = temp1;
-		temp1 = temp1->right;
+		vlrbtArenaBlock *next = blk->next;
+		free(blk);
+		blk = next;
 	}
 
+	pTree->pArenaHead = NULL;
 	pTree->count = 0;
-
 	pTree->pRoot = NULL;
 }
 
