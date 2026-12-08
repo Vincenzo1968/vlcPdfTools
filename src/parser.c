@@ -3968,7 +3968,58 @@ int VlRbtOnTraverseFunc(void* pCurrNode)
 	vlrbtKey_t *pMyKeyPredecessor = NULL;
 	vlrbtData_t *pMyDataPredecessor = NULL;
 
-	vlrbtTreePredecessor(pCurrNode, &pPredecessor);
+	// --- DEDUPLICATION OF OVERLAPPING GLYPHS (FAUX BOLD / SHADOWS) ---
+	// Check recent accepted glyphs on the page so both interleaved glyphs (C-C-H-H)
+	// and consecutive overlapping text runs (CHIARI + CHIARI) are deduplicated
+	// without affecting legitimate doubled letters (e.g. ll, ss, 2022).
+	if ( pMyData->c != L' ' && !pMyData->bFromActualText )
+	{
+		double tolY = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
+		if ( tolY < 1.0 )
+			tolY = 1.0;
+
+		double tolX = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
+		if ( pMyData->widthScaled > 0.0 && (pMyData->widthScaled * 0.45) < tolX )
+			tolX = pMyData->widthScaled * 0.45;
+		if ( tolX < 0.5 )
+			tolX = 0.5;
+
+		for ( int ri = 0; ri < pMyData->pParams->recentGlyphCount; ri++ )
+		{
+			if ( pMyData->pParams->recentGlyphs[ri].c == pMyData->c )
+			{
+				double rDiff = pMyKey->row - pMyData->pParams->recentGlyphs[ri].row;
+				if ( rDiff < 0.0 )
+					rDiff = -rDiff;
+
+				double cDiff = pMyKey->col - pMyData->pParams->recentGlyphs[ri].col;
+				if ( cDiff < 0.0 )
+					cDiff = -cDiff;
+
+				if ( rDiff < tolY && cDiff < tolX )
+				{
+					return 1;
+				}
+			}
+		}
+	}
+
+	pPredecessor = pMyData->pParams->pLastAcceptedNode;
+	if ( NULL == pPredecessor )
+		vlrbtTreePredecessor(pCurrNode, &pPredecessor);
+
+	// Record current glyph in circular buffer and update pLastAcceptedNode
+	if ( pMyData->c != L' ' )
+	{
+		int idx = pMyData->pParams->recentGlyphHead;
+		pMyData->pParams->recentGlyphs[idx].c = pMyData->c;
+		pMyData->pParams->recentGlyphs[idx].row = pMyKey->row;
+		pMyData->pParams->recentGlyphs[idx].col = pMyKey->col;
+		pMyData->pParams->recentGlyphHead = (idx + 1) % 128;
+		if ( pMyData->pParams->recentGlyphCount < 128 )
+			pMyData->pParams->recentGlyphCount++;
+	}
+	pMyData->pParams->pLastAcceptedNode = pMyCurrNode;
 
 	if ( NULL != pPredecessor )
 	{
@@ -3984,24 +4035,6 @@ int VlRbtOnTraverseFunc(void* pCurrNode)
 		#endif
 		TcPrev = pMyDataPredecessor->Tc;
 		FontObjRefPrev = pMyDataPredecessor->currFontObjRef;
-		
-		// --- INITIAL DEDUPLICATION OF SOVRAPPOSTS ---
-		// If two glifies are drawn practically at the same point
-		// and it is the STESS character, it is a visual artifact (faux bold, shadow).
-		// If the characters are different, it is not a duplicate!
-		{
-			double colDiff = pMyKey->col - pMyKeyPredecessor->col;
-			if ( colDiff < 0.0 )
-				colDiff = -colDiff;
-
-			if ( pMyKey->row == pMyKeyPredecessor->row &&
-			     colDiff < 0.01 &&
-			     pMyData->c == prevChar &&
-			     !pMyData->bFromActualText )
-			{
-				return 1;
-			}
-		}
 	}
 	else
 	{
@@ -5981,43 +6014,40 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					wprintf(L"ManageDecodeContent -> NUM STACK: nNumsStackTop = %d; nCTM_StackTop = %d\n\n", nNumsStackTop, pParams->nCTM_StackTop);
 					#endif
 
-					if ( pParams->dsTextState.Tl != 0.0 )
-					{
-						tmA.a = 1;
-						tmA.b = 0;
-						tmA.c = 0;
-						tmA.d = 1;
-						tmA.e = 0;
-						tmA.f = dY;
+					tmA.a = 1;
+					tmA.b = 0;
+					tmA.c = 0;
+					tmA.d = 1;
+					tmA.e = 0;
+					tmA.f = dY;
 
-						tmB.a = pParams->dsLineMatrix.a;
-						tmB.b = pParams->dsLineMatrix.b;
-						tmB.c = pParams->dsLineMatrix.c;
-						tmB.d = pParams->dsLineMatrix.d;
-						tmB.e = pParams->dsLineMatrix.e;
-						tmB.f = pParams->dsLineMatrix.f;
+					tmB.a = pParams->dsLineMatrix.a;
+					tmB.b = pParams->dsLineMatrix.b;
+					tmB.c = pParams->dsLineMatrix.c;
+					tmB.d = pParams->dsLineMatrix.d;
+					tmB.e = pParams->dsLineMatrix.e;
+					tmB.f = pParams->dsLineMatrix.f;
 
-						MultiplyTransMatrix(&tmA, &tmB, &(pParams->dsLineMatrix));
+					MultiplyTransMatrix(&tmA, &tmB, &(pParams->dsLineMatrix));
 
-						pParams->dsTextMatrix.a = pParams->dsLineMatrix.a;
-						pParams->dsTextMatrix.b = pParams->dsLineMatrix.b;
-						pParams->dsTextMatrix.c = pParams->dsLineMatrix.c;
-						pParams->dsTextMatrix.d = pParams->dsLineMatrix.d;
-						pParams->dsTextMatrix.e = pParams->dsLineMatrix.e;
-						pParams->dsTextMatrix.f = pParams->dsLineMatrix.f;
+					pParams->dsTextMatrix.a = pParams->dsLineMatrix.a;
+					pParams->dsTextMatrix.b = pParams->dsLineMatrix.b;
+					pParams->dsTextMatrix.c = pParams->dsLineMatrix.c;
+					pParams->dsTextMatrix.d = pParams->dsLineMatrix.d;
+					pParams->dsTextMatrix.e = pParams->dsLineMatrix.e;
+					pParams->dsTextMatrix.f = pParams->dsLineMatrix.f;
 
-						pParams->cLastChar = L' ';
-						pParams->cLastCharEncoding = 0;
+					pParams->cLastChar = L' ';
+					pParams->cLastCharEncoding = 0;
 
-						#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SINGLE_CHAR_COORD) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
-						wprintf(L"\n\tNEW LINE WITH OPERATOR 'T*'\n");
-						#endif
+					#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SINGLE_CHAR_COORD) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
+					wprintf(L"\n\tNEW LINE WITH OPERATOR 'T*'\n");
+					#endif
 
-						#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ManageContent_FN) || defined(MYDEBUG_PRINT_ON_ManageContent_PrintStrings)
-						if ( '\0' != pParams->szWordsToSearch[0] )
-							wprintf(L"\n");
-						#endif
-					}
+					#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ManageContent_FN) || defined(MYDEBUG_PRINT_ON_ManageContent_PrintStrings)
+					if ( '\0' != pParams->szWordsToSearch[0] )
+						wprintf(L"\n");
+					#endif
 
 					#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_POSITIONING_STRING_OPERATOR)
 					wprintf(L"\nOPERATOR T*:\n");
@@ -7893,6 +7923,9 @@ int ManageContent(Params *pParams, int nPageNumber)
 	vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), VlRbtOnTraverseFunc);
 
 	pParams->TextLength = 0;
+	pParams->recentGlyphCount = 0;
+	pParams->recentGlyphHead = 0;
+	pParams->pLastAcceptedNode = NULL;
 	
 	BidiReset(&(pParams->myBidi));
 	

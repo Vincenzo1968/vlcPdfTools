@@ -658,6 +658,15 @@ typedef struct tagParams
 	double dCurrFontAvgWidthScaled;
 	double dCurrFontMaxWidthScaled;
 	GlyphsWidths *pCurrFontGlyphsWidths;
+
+	struct {
+		wchar_t c;
+		double row;
+		double col;
+	} recentGlyphs[128];
+	int recentGlyphCount;
+	int recentGlyphHead;
+	vlrbtTreeNode *pLastAcceptedNode;
 	double xCoordPrev;
 	double xCoordNextPrev;
 	double yCoordNextPrev;
