@@ -792,6 +792,8 @@ typedef struct tagParams
 
 	GenHashTable_t myCMapHT;
 	int bCMapHTInitialized;
+	int bSuppressErrors;
+	int bRecoveredTrailer;
 
 	//GenHashTable t myHT;
 	TernarySearchTree_t myTST;

@@ -2129,6 +2129,144 @@ static void FreeCryptoInputBuffers(Params *pParams)
     }
 }
 
+static int RecoverTrailerFromPrescan(Params *pParams)
+{
+	long fileSize = 0;
+	unsigned char *fileBuf = NULL;
+	size_t nRead = 0;
+	uint32_t maxFoundObj = 0;
+
+	if (!pParams || !pParams->fp) return 0;
+	if (fseek(pParams->fp, 0, SEEK_END) != 0) return 0;
+	fileSize = ftell(pParams->fp);
+	if (fileSize <= 0 || fileSize > 67108864L) return 0;
+	pParams->dimFile = (int)fileSize;
+
+	fileBuf = (unsigned char *)malloc((size_t)fileSize + 1);
+	if (!fileBuf) return 0;
+
+	fseek(pParams->fp, 0, SEEK_SET);
+	nRead = fread(fileBuf, 1, (size_t)fileSize, pParams->fp);
+	fileBuf[nRead] = '\0';
+
+	// 1. Scan all "N G obj" definitions in the file and repair offsets in myObjsTable
+	for (size_t i = 0; i + 6 < nRead; i++)
+	{
+		if (fileBuf[i] >= '1' && fileBuf[i] <= '9' &&
+		    (i == 0 || fileBuf[i-1] == '\n' || fileBuf[i-1] == '\r' || fileBuf[i-1] == ' ' || fileBuf[i-1] == '\t'))
+		{
+			char *end1 = NULL, *end2 = NULL;
+			long objNum = strtol((char *)(fileBuf + i), &end1, 10);
+			if (objNum > 0 && objNum < 1000000 && end1 && (*end1 == ' ' || *end1 == '\t'))
+			{
+				long genNum = strtol(end1, &end2, 10);
+				if (genNum >= 0 && genNum < 65536 && end2 && (*end2 == ' ' || *end2 == '\t'))
+				{
+					char *p = end2;
+					while (*p == ' ' || *p == '\t') p++;
+					if (strncmp(p, "obj", 3) == 0 &&
+					    (p[3] == '\0' || p[3] == ' ' || p[3] == '\t' || p[3] == '\r' || p[3] == '\n' || p[3] == '<' || p[3] == '[' || p[3] == '/'))
+					{
+						if ((uint32_t)objNum > maxFoundObj) maxFoundObj = (uint32_t)objNum;
+						if (EnsureObjTableSize(pParams, (uint32_t)objNum + 1))
+						{
+							pParams->myObjsTable[objNum]->Obj.Number = (uint32_t)objNum;
+							pParams->myObjsTable[objNum]->Obj.Generation = (uint32_t)genNum;
+							pParams->myObjsTable[objNum]->Obj.Offset = (uint32_t)i;
+							pParams->myObjsTable[objNum]->Obj.Type = OBJ_TYPE_IN_USE;
+						}
+						i = (size_t)((unsigned char *)p + 3 - fileBuf);
+					}
+				}
+			}
+		}
+	}
+
+	if (maxFoundObj == 0)
+	{
+		free(fileBuf);
+		return 0;
+	}
+
+	if ((maxFoundObj + 1) > pParams->nObjsTableSizeFromPrescanFile)
+		pParams->nObjsTableSizeFromPrescanFile = maxFoundObj + 1;
+
+	// 2. Search backwards for the last 'trailer' dictionary
+	char *lastTrailer = NULL;
+	for (size_t i = 0; i + 7 <= nRead; i++)
+		if (memcmp(fileBuf + i, "trailer", 7) == 0) lastTrailer = (char *)(fileBuf + i + 7);
+
+	if (lastTrailer)
+	{
+		char *dictStart = strstr(lastTrailer, "<<");
+		if (dictStart)
+		{
+			int num = 0, gen = 0;
+			char *pEnc = strstr(dictStart, "/Encrypt");
+			if (pEnc && sscanf(pEnc + 8, " %d %d R", &num, &gen) == 2 && num > 0)
+			{
+				pParams->myPdfTrailer.Encrypt.Number = num;
+				pParams->myPdfTrailer.Encrypt.Generation = gen;
+				pParams->isEncrypted = 1;
+				free(fileBuf);
+				return 0;
+			}
+			char *pRoot = strstr(dictStart, "/Root");
+			if (pRoot && sscanf(pRoot + 5, " %d %d R", &num, &gen) == 2 && num > 0)
+			{
+				pParams->myPdfTrailer.Root.Number = num;
+				pParams->myPdfTrailer.Root.Generation = gen;
+			}
+			char *pInfo = strstr(dictStart, "/Info");
+			if (pInfo && sscanf(pInfo + 5, " %d %d R", &num, &gen) == 2 && num > 0)
+			{
+				pParams->myPdfTrailer.Info.Number = num;
+				pParams->myPdfTrailer.Info.Generation = gen;
+			}
+		}
+	}
+
+	// 3. If /Root wasn't found in trailer, locate /Type /Catalog among scanned objects
+	if (pParams->myPdfTrailer.Root.Number <= 0 ||
+	    (uint32_t)pParams->myPdfTrailer.Root.Number >= pParams->nObjsTableSizeFromPrescanFile ||
+	    pParams->myObjsTable[pParams->myPdfTrailer.Root.Number]->Obj.Offset == 0)
+	{
+		pParams->myPdfTrailer.Root.Number = 0;
+		for (uint32_t k = 1; k <= maxFoundObj; k++)
+		{
+			uint32_t off = pParams->myObjsTable[k]->Obj.Offset;
+			if (off == 0 || off >= nRead) continue;
+			size_t lim = (nRead - off > 512) ? 512 : (nRead - off);
+			char tmp[513];
+			memcpy(tmp, fileBuf + off, lim);
+			tmp[lim] = '\0';
+			char *pType = strstr(tmp, "/Type");
+			if (pType)
+			{
+				char *q = pType + 5;
+				while (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n') q++;
+				if (strncmp(q, "/Catalog", 8) == 0 &&
+				    (q[8] == '\0' || q[8] == ' ' || q[8] == '\r' || q[8] == '\n' || q[8] == '/' || q[8] == '>'))
+				{
+					pParams->myPdfTrailer.Root.Number = (int)k;
+					pParams->myPdfTrailer.Root.Generation = 0;
+					break;
+				}
+			}
+		}
+	}
+
+	free(fileBuf);
+
+	if (pParams->myPdfTrailer.Root.Number > 0)
+	{
+		pParams->myPdfTrailer.Size = (int)(maxFoundObj + 1);
+		return 1;
+	}
+
+	return 0;
+}
+
 int Parse(Params *pParams, FilesList* myFilesList)
 {
 	int retValue = 1;
@@ -2473,7 +2611,34 @@ int Parse(Params *pParams, FilesList* myFilesList)
 
 		mynumstacklist_Init( &(pParams->myNumStack) );
 
+		pParams->bRecoveredTrailer = 0;
+		pParams->bSuppressErrors = 1;
 		retReadTrailer = ReadTrailer(pParams);
+		pParams->bSuppressErrors = 0;
+
+		if ( !retReadTrailer && !pParams->isEncrypted )
+		{
+			if ( RecoverTrailerFromPrescan(pParams) )
+			{
+				pParams->bRecoveredTrailer = 1;
+				retReadTrailer = 1;
+				snprintf(pParams->szError, 8192, "WARNING Parse: reconstructed xref/trailer from object scan in file '%s'.\n", pParams->szFileName);
+				myShowErrorMessage(pParams, pParams->szError, 1);
+			}
+		}
+		else if ( 1 == retReadTrailer )
+		{
+			if ( pParams->nObjsTableSizeFromPrescanFile > (uint32_t)pParams->myPdfTrailer.Size )
+			{
+				pParams->myPdfTrailer.Size = (int)pParams->nObjsTableSizeFromPrescanFile;
+			}
+			if ( pParams->myPdfTrailer.Root.Number <= 0 ||
+			     (uint32_t)pParams->myPdfTrailer.Root.Number >= pParams->nObjsTableSizeFromPrescanFile ||
+			     pParams->myObjsTable[pParams->myPdfTrailer.Root.Number]->Obj.Offset <= 0 )
+			{
+				RecoverTrailerFromPrescan(pParams);
+			}
+		}
 
 		if ( !retReadTrailer )
 		{
@@ -2566,12 +2731,25 @@ int Parse(Params *pParams, FilesList* myFilesList)
 
 			myintqueuelist_Free(&myObjsQueue);
 
-			if ( !ParseTrailerXRefStreamObject(pParams) )
+			pParams->bSuppressErrors = 1;
+			int okXrefStm = ParseTrailerXRefStreamObject(pParams);
+			pParams->bSuppressErrors = 0;
+
+			if ( !okXrefStm )
 			{
-				snprintf(pParams->szError, 8192, "ERROR Parse 6(ParseTrailerXRefStreamObject) reading the trailer of file '%s'.\n\n", pParams->szFileName);
-				myShowErrorMessage(pParams, pParams->szError, 1);
-				retValue = 0;
-				goto successivo;
+				if ( RecoverTrailerFromPrescan(pParams) )
+				{
+					pParams->bRecoveredTrailer = 1;
+					snprintf(pParams->szError, 8192, "WARNING Parse: reconstructed xref stream from object scan in file '%s'.\n", pParams->szFileName);
+					myShowErrorMessage(pParams, pParams->szError, 1);
+				}
+				else
+				{
+					snprintf(pParams->szError, 8192, "ERROR Parse 6(ParseTrailerXRefStreamObject) reading the trailer of file '%s'.\n\n", pParams->szFileName);
+					myShowErrorMessage(pParams, pParams->szError, 1);
+					retValue = 0;
+					goto successivo;
+				}
 			}
 		}
 
@@ -3148,6 +3326,11 @@ int match(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName)
 	if ( pParams->myToken.Type == ExpectedToken )
 	{
 		GetNextToken(pParams);
+	}
+	else if ( NULL != pParams && pParams->bRecoveredTrailer && T_KW_ENDOBJ == ExpectedToken &&
+	          (T_INT_LITERAL == pParams->myToken.Type || T_STRING == pParams->myToken.Type || T_EOF == pParams->myToken.Type) )
+	{
+		return 1;
 	}
 	else
 	{

@@ -253,6 +253,9 @@ void myEmitMessage(Params *pParams, vlcpdf_MessageLevel level, const char *szMsg
 
 int myShowErrorMessage(Params *pParams, const char *szMsg, int bPrintToErrorFile)
 {
+	if ( NULL != pParams && pParams->bSuppressErrors )
+		return 1;
+
 	if ( bPrintToErrorFile )
 	{
 		// Convention: messages that begin with "WARNING" (optionally preceded by spaces or line breaks)
