@@ -15161,6 +15161,38 @@ int contentobjbody(Params *pParams)
 
 	GetNextToken(pParams);
 
+	if ( pParams->bRecoveredTrailer && T_KW_ENDSTREAM != pParams->myToken.Type )
+	{
+		long stmStart = (long)pParams->CurrentContent.Offset;
+		if ( fseek(pParams->fp, stmStart, SEEK_SET) == 0 )
+		{
+			char scanBuf[262144];
+			size_t nScan = fread(scanBuf, 1, sizeof(scanBuf) - 1, pParams->fp);
+			scanBuf[nScan] = '\0';
+			for ( size_t idx = 0; idx + 9 <= nScan; idx++ )
+			{
+				if ( memcmp(scanBuf + idx, "endstream", 9) == 0 &&
+				     (idx + 9 == nScan || scanBuf[idx+9] == '\n' || scanBuf[idx+9] == '\r' || scanBuf[idx+9] == ' ' || scanBuf[idx+9] == '\t' || scanBuf[idx+9] == 'e') )
+				{
+					size_t realLen = idx;
+					if ( realLen >= 2 && scanBuf[realLen - 2] == '\r' && scanBuf[realLen - 1] == '\n' )
+						realLen -= 2;
+					else if ( realLen >= 1 && (scanBuf[realLen - 1] == '\n' || scanBuf[realLen - 1] == '\r') )
+						realLen -= 1;
+
+					pParams->CurrentContent.LengthFromPdf = (uint32_t)realLen;
+					if ( fseek(pParams->fp, stmStart + (long)idx, SEEK_SET) == 0 )
+					{
+						pParams->blockLen = (pParams->pMyBlockSrc = NULL, fread(pParams->myBlock, 1, BLOCK_SIZE, pParams->fp));
+						pParams->blockCurPos = 0;
+						GetNextToken(pParams);
+					}
+					break;
+				}
+			}
+		}
+	}
+
 	#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMOBJ)
 	PrintToken(&(pParams->myToken), ' ', ' ', 1);
 	#endif
