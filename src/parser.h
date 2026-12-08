@@ -149,7 +149,7 @@ void set_Times_Italic(Params *pParams);
 void set_Times_Roman(Params *pParams);
 void set_ZapfDingbats(Params *pParams);
 
-unsigned char * getDecodedStream(Params *pParams, unsigned long int *pDecodedStreamSize, MyContent_t *pContent);
+unsigned char * getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyContent_t *pContent);
 
 int OnTraverseTST(const wchar_t* key, void* data, uint32_t dataSize);
 
@@ -190,8 +190,8 @@ int ParseStmObj(Params *pParams, int objNum);
 int ParseTrailerXRefStreamObject(Params *pParams);
 int ParseStreamObject(Params *pParams, int objNum);
 int ParseStreamXObject(Params *pParams, int objNum);
-int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, unsigned long int DecodedStreamSize);
-int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, unsigned long int DecodedStreamSize);
+int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, size_t DecodedStreamSize);
+int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, size_t DecodedStreamSize);
 int ParseCMapObject(Params *pParams, int objNum);
 int ParseGsObject(Params *pParams, int objNum);
 int ParseFontWidthsArray(Params *pParams, int objNum);

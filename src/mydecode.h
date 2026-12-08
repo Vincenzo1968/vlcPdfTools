@@ -88,6 +88,6 @@ uint32_t getDecimalValue(uint32_t nMachineEndianness, unsigned char *pStream, ui
 
 int PaethPredictor(int a, int b, int c);
 unsigned char* ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize, unsigned char *outBuf, size_t *pOutBufSize, int predictor, int columns, int colors, int bits);
-unsigned char* DecodeStream(unsigned char *pszEncodedStream, unsigned long int EncodedStreamSize, MyContent_t *pContent, struct tagParams *pParams, unsigned char *pszDecodedStream, unsigned long int *pDecodedStreamSize);
+unsigned char* DecodeStream(unsigned char *pszEncodedStream, size_t EncodedStreamSize, MyContent_t *pContent, struct tagParams *pParams, unsigned char *pszDecodedStream, size_t *pDecodedStreamSize);
 
 #endif // MYDECODE_INCLUDED

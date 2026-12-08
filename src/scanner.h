@@ -442,7 +442,7 @@ typedef struct tagStreamsStack
 	int bStreamState;
 	int bStringIsDecoded;
 	unsigned char *pszDecodedStream;
-	unsigned long int DecodedStreamSize;
+	size_t DecodedStreamSize;
 } StreamsStack;
 
 typedef struct tagCodeSpaceRange
@@ -458,14 +458,14 @@ typedef struct tagObjStm
 	int First;
 	int Extend;
 	unsigned char *pszDecodedStream;
-	unsigned long int nDecodedStreamSize;
+	size_t nDecodedStreamSize;
 } ObjStm;
 
 typedef struct tagMyPredefinedCMapDef
 {
 	char szUseCMap[128];
 	unsigned char *pszDecodedStream;
-	unsigned long int DecodedStreamSize;
+	size_t DecodedStreamSize;
 } MyPredefinedCMapDef;
 
 typedef struct tagParams* ParametersPtr;

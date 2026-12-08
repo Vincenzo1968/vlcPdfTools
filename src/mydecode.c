@@ -245,9 +245,9 @@ unsigned char* ManageDecodeParams(const unsigned char *pszDecodedStream, size_t 
 }
 
 unsigned char* DecodeStream(unsigned char *pszEncodedStream,
-                            unsigned long int EncodedStreamSize,
+                            size_t EncodedStreamSize,
                             MyContent_t *pContent, Params *pParams,
-                            unsigned char *pszDecodedStream, unsigned long int *pDecodedStreamSize)
+                            unsigned char *pszDecodedStream, size_t *pDecodedStreamSize)
 {
 	unsigned char *retValue = NULL;
 

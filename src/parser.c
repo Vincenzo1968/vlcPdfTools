@@ -3432,7 +3432,7 @@ int PushXObjDecodedContent(Params *pParams, int nPageNumber, int nXObjNumber)
 
 	unsigned long int k;
 
-	unsigned long int DecodedStreamSize = 0;
+	size_t DecodedStreamSize = 0;
 
 	#if !defined(MYDEBUG_PRINT_ALL) && !defined(MYDEBUG_PRINT_ON_ManageContent_PrintContent) && !defined(MYDEBUG_PRINT_ON_ManageContent_PrintContent_HEXCODECHAR)
 	UNUSED(k);
@@ -7478,7 +7478,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 
 	unsigned long int k;
 
-	unsigned long int DecodedStreamSize = 0;
+	size_t DecodedStreamSize = 0;
 
 	unsigned long int offsetEncodedStream = 0;
 
@@ -9935,7 +9935,7 @@ int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNum
 	int bStreamAlreadyHandled;
 
 	unsigned char *pszDecodedStream = NULL;
-	unsigned long DecodedStreamSize = 0;
+	size_t DecodedStreamSize = 0;
 
 	UNUSED(nPageNumber);
 
@@ -10529,10 +10529,10 @@ uscita:
 	return retValue;
 }
 
-unsigned char * getDecodedStream(Params *pParams, unsigned long int *pDecodedStreamSize, MyContent_t *pContent)
+unsigned char * getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyContent_t *pContent)
 {
 	unsigned char *pszEncodedStream = NULL;
-	unsigned long int EncodedStreamSize = 0;
+	size_t EncodedStreamSize = 0;
 
 	unsigned char *pszDecodedStream = NULL;
 
@@ -10566,7 +10566,7 @@ unsigned char * getDecodedStream(Params *pParams, unsigned long int *pDecodedStr
 
 	if (pszEncodedStream == NULL)
 	{
-		snprintf(pParams->szError, 8192, "ERROR getDecodedStream: unable to allocate %lu bytes to read the stream.\n", EncodedStreamSize + 1UL);
+		snprintf(pParams->szError, 8192, "ERROR getDecodedStream: unable to allocate %lu bytes to read the stream.\n", (unsigned long)EncodedStreamSize + 1UL);
 
 		myShowErrorMessage(pParams, pParams->szError, 1);
 		goto uscita;
@@ -10807,7 +10807,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 	int retValue = 1;
 
 	unsigned char *pszDecodedStream = NULL;
-	unsigned long int DecodedStreamSize = 0;
+	size_t DecodedStreamSize = 0;
 
 	int nObjNum;
 	int nNumberOfEntries;
@@ -11032,7 +11032,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 	}
 
 	#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseTrailerXRefStreamObject_FN) || defined(MYDEBUG_PRINT_ON_PARSE_XREF_STREAMOBJ)
-	wprintf(L"ParseTrailerXRefStreamObject: END OF DECODED STREAM(DecodedStremSizeTemp = %lu).\n\n", DecodedStreamSize);
+	wprintf(L"ParseTrailerXRefStreamObject: END OF DECODED STREAM(DecodedStremSizeTemp = %lu).\n\n", (unsigned long)DecodedStreamSize);
 	wprintf(L"\n\npParams->myPdfTrailer.Prev = %d\n\n", pParams->myPdfTrailer.Prev);
 	#endif
 
@@ -11245,7 +11245,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 			}
 		}
 		#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseTrailerXRefStreamObject_FN) || defined(MYDEBUG_PRINT_ON_PARSE_XREF_STREAMOBJ)
-		wprintf(L"ParseTrailerXRefStreamObject: END OF DECODED STREAM(DecodedStremSizeTemp = %lu).\n\n", DecodedStreamSize);
+		wprintf(L"ParseTrailerXRefStreamObject: END OF DECODED STREAM(DecodedStremSizeTemp = %lu).\n\n", (unsigned long)DecodedStreamSize);
 		#endif
 	}
 
@@ -11420,7 +11420,7 @@ uscita:
 	return retValue;
 }
 
-int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, unsigned long int DecodedStreamSize)
+int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, size_t DecodedStreamSize)
 {
 	int retValue = 1;
 
@@ -12197,7 +12197,7 @@ static wchar_t *ParseUTF16BEHexToWcharSeq(const char *hex, size_t hexLen, size_t
     return seq;
 }
 
-int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, unsigned long int DecodedStreamSize)
+int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedStream, size_t DecodedStreamSize)
 {
 	int retValue = 1;
 
@@ -12749,7 +12749,7 @@ int ParseCMapObject(Params *pParams, int objNum)
 	int retValue = 1;
 
 	unsigned char *pszDecodedStream = NULL;
-	unsigned long int DecodedStreamSize = 0;
+	size_t DecodedStreamSize = 0;
 
 	if ( objNum < 1 || objNum >= pParams->myPdfTrailer.Size )
 	{
@@ -23158,7 +23158,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 
 			wprintf(L"N=%d First=%u nDecodedStreamSize=%lu, k=%d\n",
 				pParams->currentObjStm.N, pParams->currentObjStm.First,
-				pParams->currentObjStm.nDecodedStreamSize, k);
+				(unsigned long)pParams->currentObjStm.nDecodedStreamSize, k);
 
 			wprintf(L"HEX (primi %u byte):\n", dumpLen);
 
