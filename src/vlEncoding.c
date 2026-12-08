@@ -34,8 +34,8 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 	if ( sizeOutputBlock <= lenOut ) \
 	{ \
 		uint8_t *pTemp = NULL; \
-		int oldSize = sizeOutputBlock; \
-		sizeOutputBlock *= 2; \
+		size_t oldSize = sizeOutputBlock; \
+		sizeOutputBlock = (sizeOutputBlock == 0) ? 16 : sizeOutputBlock * 2; \
 		pTemp = (uint8_t *)realloc(pOutputStream, sizeOutputBlock * sizeof(uint8_t)); \
 		if ( NULL == pTemp ) \
 		{ \
@@ -64,8 +64,8 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 	if ( sizeOutputBlock <= lenOut ) \
 	{ \
 		uint8_t *pTemp = NULL; \
-		int oldSize = sizeOutputBlock; \
-		sizeOutputBlock *= 2; \
+		size_t oldSize = sizeOutputBlock; \
+		sizeOutputBlock = (sizeOutputBlock == 0) ? 16 : sizeOutputBlock * 2; \
 		pTemp = (uint8_t *)realloc(pOutputStream, sizeOutputBlock * sizeof(uint8_t)); \
 		if ( NULL == pTemp ) \
 		{ \
@@ -748,7 +748,7 @@ unsigned char * lzwEncode(unsigned char * pInputStream, size_t len, uint32_t Bit
 	size_t nBits = 0;
 	uint32_t tmp = 0;
 
-	uint32_t sizeOutputBlock;
+	size_t sizeOutputBlock;
 
 	*pErrorCode = LZW_ERROR_NONE;
 	*pLenOut = 0;
@@ -766,7 +766,7 @@ unsigned char * lzwEncode(unsigned char * pInputStream, size_t len, uint32_t Bit
 	if ( MaxBits < BITS_MIN )
 		MaxBits = DEFAULT_MAX_BITS;
 
-	sizeOutputBlock = len * 3;
+	sizeOutputBlock = (len == 0) ? 16 : len * 3;
 	pOutputStream = (uint8_t *)calloc(sizeOutputBlock, sizeof(uint8_t));
 	if ( NULL == pOutputStream )
 	{
@@ -902,7 +902,7 @@ unsigned char * lzwDecode(unsigned char * pInputStream, size_t len, uint32_t Bit
 
 	uint32_t tmp = 0;
 
-	uint32_t sizeOutputBlock = 0;
+	size_t sizeOutputBlock = 0;
 	uint32_t i = 0;
 
 	uint16_t mask[17] =
@@ -918,7 +918,7 @@ unsigned char * lzwDecode(unsigned char * pInputStream, size_t len, uint32_t Bit
 	*pErrorCode = LZW_ERROR_NONE;
 	*pLenOut = 0;
 
-	sizeOutputBlock = len * 3;
+	sizeOutputBlock = (len == 0) ? 16 : len * 3;
 	pOutputStream = (uint8_t *)calloc(sizeOutputBlock, sizeof(uint8_t));
 	if ( NULL == pOutputStream )
 	{
