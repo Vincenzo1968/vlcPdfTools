@@ -22,9 +22,9 @@ for a in "$@"; do
     esac
 done
 if ((${#suites[@]} == 0)); then
-    suites=(test_pdf_sintetici.sh test_crypt_pdf_new.sh test_actualtext_multilingua.sh
+    suites=(test_pdf_sintetici.sh test_deduplicazione.sh test_crypt_pdf_new.sh test_actualtext_multilingua.sh
             test_cmap_unicode.sh test_regressioni_cjk.sh test_ricerca_parziale.sh test_isartor.sh)
-    ((quick)) && suites=(test_pdf_sintetici.sh test_crypt_pdf_new.sh test_actualtext_multilingua.sh
+    ((quick)) && suites=(test_pdf_sintetici.sh test_deduplicazione.sh test_crypt_pdf_new.sh test_actualtext_multilingua.sh
                          test_cmap_unicode.sh test_regressioni_cjk.sh)
 fi
 

@@ -18,6 +18,7 @@ EXTRA_DIST = \
     tests/run_tests.sh \
     tests/common_paths.sh \
     tests/test_pdf_sintetici.sh \
+    tests/test_deduplicazione.sh \
     tests/test_crypt_pdf_new.sh \
     tests/test_actualtext_multilingua.sh \
     tests/test_cmap_unicode.sh \
