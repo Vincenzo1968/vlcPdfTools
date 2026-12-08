@@ -1,147 +1,280 @@
-#!/usr/bin/env python3
-import os
-import shutil
-import statistics
-import subprocess
-import sys
-import time
+#!/usr/bin/env bash
+set -u
 
-def run_measured(cmd):
-    """Esegue cmd e restituisce (returncode, elapsed_seconds, peak_rss_mb)."""
-    t0 = time.perf_counter()
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
-    )
-    _, status, rusage = os.wait4(proc.pid, 0)
-    dt = time.perf_counter() - t0
-    rc = os.waitstatus_to_exitcode(status)
-    # Su Linux ru_maxrss e' espresso in KiB -> convertiamo in MiB
-    peak_mb = rusage.ru_maxrss / 1024.0
-    return rc, dt, peak_mb
+# ==============================================================================
+# Benchmark: vlcpdftools vs pdftotext (Poppler)
+# Uso: ./benchmark_pdftotext.sh <cartella_pdf> [-o=N]
+# ==============================================================================
 
-def main():
-    run_mt = "--mt" in sys.argv[1:]
-    args = [a for a in sys.argv[1:] if a != "--mt"]
-    if len(args) != 1 or not os.path.isdir(args[0]):
-        print(f"Uso: {sys.argv[0]} /percorso/cartella/pdf [--mt]")
-        sys.exit(1)
+PDF_DIR=""
+MAX_PAGES=""
 
-    pdf_dir = args[0]
-    vlc_exe = "/usr/local/bin/vlcpdftools"
-    nph = 3 if run_mt else 2
+# Parsing degli argomenti da riga di comando
+for arg in "$@"; do
+    case "$arg" in
+        -o=*)
+            MAX_PAGES="${arg#*=}"
+            if ! [[ "$MAX_PAGES" =~ ^[1-9][0-9]*$ ]]; then
+                echo "Errore: il parametro -o deve essere un numero intero positivo (es. -o=10)."
+                exit 1
+            fi
+            ;;
+        *)
+            if [ -z "$PDF_DIR" ]; then
+                PDF_DIR="$arg"
+            else
+                echo "Errore: parametro non riconosciuto '$arg'."
+                echo "Uso: $0 <cartella_pdf> [-o=N]"
+                exit 1
+            fi
+            ;;
+    esac
+done
 
-    if not os.path.isfile(vlc_exe) or not os.access(vlc_exe, os.X_OK):
-        print(f"ERRORE: eseguibile non trovato o non eseguibile: {vlc_exe}")
-        sys.exit(1)
+if [ -z "$PDF_DIR" ] || [ ! -d "$PDF_DIR" ]; then
+    echo "Uso: $0 <cartella_pdf> [-o=N]"
+    exit 1
+fi
 
-    if shutil.which("pdftotext") is None:
-        print("ERRORE: pdftotext (poppler-utils) non trovato.")
-        sys.exit(1)
+# Individuazione eseguibile vlcpdftools
+if command -v vlcpdftools >/dev/null 2>&1; then
+    VLC_BIN="vlcpdftools"
+elif [ -x "./build/vlcpdftools" ]; then
+    VLC_BIN="./build/vlcpdftools"
+elif [ -x "./vlcpdftools" ]; then
+    VLC_BIN="./vlcpdftools"
+else
+    echo "Errore: eseguibile 'vlcpdftools' non trovato."
+    exit 1
+fi
 
-    pdf_files = []
-    for root, _, files in os.walk(pdf_dir):
-        for fn in sorted(files):
-            if fn.lower().endswith(".pdf"):
-                pdf_files.append(os.path.join(root, fn))
+if ! command -v pdftotext >/dev/null 2>&1; then
+    echo "Errore: 'pdftotext' non trovato. Installa poppler-utils."
+    exit 1
+fi
 
-    total = len(pdf_files)
-    print(f"File PDF trovati: {total} | CPU: {os.cpu_count() or 1}")
-    if total == 0:
-        sys.exit(0)
+if [ ! -x "/usr/bin/time" ]; then
+    echo "Errore: '/usr/bin/time' non trovato. Installa il pacchetto 'time'."
+    exit 1
+fi
 
-    # --- [1/n] vlcpdftools (file per file) ---
-    print(f"\n=== [1/{nph}] vlcpdftools (estrazione testo file per file) ===")
-    vlc_times = []
-    vlc_rss = []
-    vlc_ok = 0
-    vlc_err = 0
-    t_start = time.perf_counter()
-    for idx, path in enumerate(pdf_files, 1):
-        rel = os.path.relpath(path, pdf_dir)
-        print(f"\r[{idx}/{total}] vlcpdftools -> {rel[:65]:<65}", end="", flush=True)
-        rc, dt, peak_mb = run_measured([vlc_exe, f"--extracttextfrom={path}"])
-        vlc_times.append(dt)
-        vlc_rss.append(peak_mb)
-        if rc == 0:
-            vlc_ok += 1
-        else:
-            vlc_err += 1
-    tot_vlc = time.perf_counter() - t_start
-    print()
+# Risoluzione percorso assoluto della cartella di test
+ABS_PDF_DIR="$(realpath "$PDF_DIR")"
 
-    # --- [2/n] pdftotext (file per file) ---
-    print(f"\n=== [2/{nph}] pdftotext (estrazione testo file per file) ===")
-    pop_times = []
-    pop_rss = []
-    pop_ok = 0
-    pop_err = 0
-    t_start = time.perf_counter()
-    for idx, path in enumerate(pdf_files, 1):
-        rel = os.path.relpath(path, pdf_dir)
-        print(f"\r[{idx}/{total}] pdftotext   -> {rel[:65]:<65}", end="", flush=True)
-        rc, dt, peak_mb = run_measured(["pdftotext", "-q", path, "-"])
-        pop_times.append(dt)
-        pop_rss.append(peak_mb)
-        if rc == 0:
-            pop_ok += 1
-        else:
-            pop_err += 1
-    tot_pop = time.perf_counter() - t_start
-    print()
+# Raccolta file PDF
+mapfile -d '' PDF_FILES < <(find "$ABS_PDF_DIR" -type f -iname "*.pdf" -print0 | sort -z)
+TOTAL_FILES=${#PDF_FILES[@]}
 
-    # --- [3/n] vlcpdftools: ricerca multithread intera cartella (-p= / -w=), solo con --mt ---
-    if run_mt:
-        print(f"\n=== [3/{nph}] vlcpdftools (ricerca multithread intera cartella: -p= -w=) ===")
-        rc, tot_vlc_mt, mt_peak_mb = run_measured([vlc_exe, f"-p={pdf_dir}", "-w=the"])
-        print(f"Completato in {tot_vlc_mt:.3f}s (picco RSS: {mt_peak_mb:.2f} MiB, exit {rc})")
+if [ "$TOTAL_FILES" -eq 0 ]; then
+    echo "Nessun file PDF trovato in: $ABS_PDF_DIR"
+    exit 1
+fi
 
-    if os.path.exists("AAA_vlcpdftools_parsing_errors.txt"):
-        os.remove("AAA_vlcpdftools_parsing_errors.txt")
+CPU_COUNT=$(nproc 2>/dev/null || echo 1)
+if [ -n "$MAX_PAGES" ]; then
+    echo "File PDF trovati: $TOTAL_FILES | CPU: $CPU_COUNT | Limite pagine: prime $MAX_PAGES"
+else
+    echo "File PDF trovati: $TOTAL_FILES | CPU: $CPU_COUNT | Limite pagine: tutte"
+fi
 
-    # --- Calcoli statistiche ---
-    avg_vlc = (tot_vlc / total) * 1000.0
-    avg_pop = (tot_pop / total) * 1000.0
-    speedup_seq = tot_pop / tot_vlc if tot_vlc > 0 else 0.0
-    if run_mt:
-        avg_mt = (tot_vlc_mt / total) * 1000.0
-        speedup_mt = tot_pop / tot_vlc_mt if tot_vlc_mt > 0 else 0.0
+# Directory temporanea per log e output
+TMP_DIR=$(mktemp -d /tmp/vlc_bench_XXXXXX)
+trap 'rm -rf "$TMP_DIR"' EXIT
 
-    vlc_max_rss = max(vlc_rss)
-    vlc_avg_rss = statistics.mean(vlc_rss)
-    vlc_med_rss = statistics.median(vlc_rss)
+VLC_TIMES_LOG="$TMP_DIR/vlc_times.log"
+VLC_ERRORS_LOG="$TMP_DIR/vlc_errors.log"
+VLC_SIZES_LOG="$TMP_DIR/vlc_sizes.log"
+VLC_RSS_LOG="$TMP_DIR/vlc_rss.log"
+PDF_RSS_LOG="$TMP_DIR/pdf_rss.log"
 
-    pop_max_rss = max(pop_rss)
-    pop_avg_rss = statistics.mean(pop_rss)
-    pop_med_rss = statistics.median(pop_rss)
+touch "$VLC_TIMES_LOG" "$VLC_ERRORS_LOG" "$VLC_SIZES_LOG" "$VLC_RSS_LOG" "$PDF_RSS_LOG"
 
-    # --- Tabella 1: Tempi di esecuzione ---
-    print("\n" + "=" * 80)
-    print("CONFRONTO TEMPI DI ESECUZIONE")
-    print("=" * 80)
-    print(f"{'MODALITÀ / STRUMENTO':<36} | {'OK/ERR':<9} | {'TOTALE (s)':>10} | {'MEDIA (ms)':>10}")
-    print("-" * 80)
-    print(f"{'vlcpdftools (1 processo/file)':<36} | {f'{vlc_ok}/{vlc_err}':<9} | {tot_vlc:>10.3f} | {avg_vlc:>10.2f}")
-    print(f"{'pdftotext   (1 processo/file)':<36} | {f'{pop_ok}/{pop_err}':<9} | {tot_pop:>10.3f} | {avg_pop:>10.2f}")
-    if run_mt:
-        print(f"{'vlcpdftools (cartella multithread)':<36} | {f'{total}/-':<9} | {tot_vlc_mt:>10.3f} | {avg_mt:>10.2f}")
-    print("=" * 80)
-    print(f"Speedup vlcpdftools vs pdftotext (file per file):     {speedup_seq:.2f}x")
-    if run_mt:
-        print(f"Speedup vlcpdftools multithread vs pdftotext seq:     {speedup_mt:.2f}x")
+# Preparazione opzioni limite pagine
+VLC_PAGE_ARGS=()
+PDF_PAGE_ARGS=()
+if [ -n "$MAX_PAGES" ]; then
+    VLC_PAGE_ARGS=("-f=1" "-t=$MAX_PAGES")
+    PDF_PAGE_ARGS=("-f" "1" "-l" "$MAX_PAGES")
+fi
 
-    # --- Tabella 2: Picchi di memoria RAM (RSS) ---
-    print("\n" + "=" * 80)
-    print("CONFRONTO PICCHI DI MEMORIA RAM (Peak RSS in MiB)")
-    print("=" * 80)
-    print(f"{'MODALITÀ / STRUMENTO':<36} | {'PICCO MAX':>10} | {'MEDIA':>10} | {'MEDIANA':>10}")
-    print("-" * 80)
-    print(f"{'vlcpdftools (1 processo/file)':<36} | {vlc_max_rss:>8.2f} M | {vlc_avg_rss:>8.2f} M | {vlc_med_rss:>8.2f} M")
-    print(f"{'pdftotext   (1 processo/file)':<36} | {pop_max_rss:>8.2f} M | {pop_avg_rss:>8.2f} M | {pop_med_rss:>8.2f} M")
-    if run_mt:
-        print(f"{'vlcpdftools (cartella multithread)':<36} | {mt_peak_mb:>8.2f} M | {'-':>10} | {'-':>10}")
-    print("=" * 80)
+# ==============================================================================
+# [1/2] Benchmark vlcpdftools
+# ==============================================================================
+echo ""
+echo "=== [1/2] vlcpdftools (estrazione testo file per file) ==="
 
-if __name__ == "__main__":
-    main()
+VLC_OK=0
+VLC_ERR=0
+VLC_TOTAL_NS=0
+IDX=0
+
+for file in "${PDF_FILES[@]}"; do
+    IDX=$((IDX + 1))
+    REL_PATH="${file#$ABS_PDF_DIR/}"
+    printf "\r[%d/%d] vlcpdftools -> %-60.60s" "$IDX" "$TOTAL_FILES" "$REL_PATH"
+
+    # Salva dimensione file in byte per la classifica dei più grandi
+    FILE_SIZE=$(stat -c%s "$file" 2>/dev/null || echo 0)
+    printf "%s\t%s\n" "$FILE_SIZE" "$file" >> "$VLC_SIZES_LOG"
+
+    TIME_OUT="$TMP_DIR/time_vlc.txt"
+    START_NS=$(date +%s%N)
+    /usr/bin/time -v -o "$TIME_OUT" "$VLC_BIN" -e="$file" "${VLC_PAGE_ARGS[@]}" >/dev/null 2>&1
+    EXIT_CODE=$?
+    END_NS=$(date +%s%N)
+
+    ELAPSED_NS=$((END_NS - START_NS))
+    VLC_TOTAL_NS=$((VLC_TOTAL_NS + ELAPSED_NS))
+
+    # Estrazione Maximum resident set size (in KB)
+    RSS_KB=$(awk -F': ' '/Maximum resident set size/ {print $2}' "$TIME_OUT")
+    [ -z "$RSS_KB" ] && RSS_KB=0
+    echo "$RSS_KB" >> "$VLC_RSS_LOG"
+
+    if [ "$EXIT_CODE" -eq 0 ]; then
+        VLC_OK=$((VLC_OK + 1))
+        printf "%s\t%s\n" "$ELAPSED_NS" "$file" >> "$VLC_TIMES_LOG"
+    else
+        VLC_ERR=$((VLC_ERR + 1))
+        printf "%s (exit code: %d)\n" "$file" "$EXIT_CODE" >> "$VLC_ERRORS_LOG"
+    fi
+done
+echo ""
+
+# ==============================================================================
+# [2/2] Benchmark pdftotext
+# ==============================================================================
+echo ""
+echo "=== [2/2] pdftotext (estrazione testo file per file) ==="
+
+PDF_OK=0
+PDF_ERR=0
+PDF_TOTAL_NS=0
+IDX=0
+
+for file in "${PDF_FILES[@]}"; do
+    IDX=$((IDX + 1))
+    REL_PATH="${file#$ABS_PDF_DIR/}"
+    printf "\r[%d/%d] pdftotext   -> %-60.60s" "$IDX" "$TOTAL_FILES" "$REL_PATH"
+
+    TIME_OUT="$TMP_DIR/time_pdf.txt"
+    START_NS=$(date +%s%N)
+    /usr/bin/time -v -o "$TIME_OUT" pdftotext "${PDF_PAGE_ARGS[@]}" "$file" - >/dev/null 2>&1
+    EXIT_CODE=$?
+    END_NS=$(date +%s%N)
+
+    ELAPSED_NS=$((END_NS - START_NS))
+    PDF_TOTAL_NS=$((PDF_TOTAL_NS + ELAPSED_NS))
+
+    RSS_KB=$(awk -F': ' '/Maximum resident set size/ {print $2}' "$TIME_OUT")
+    [ -z "$RSS_KB" ] && RSS_KB=0
+    echo "$RSS_KB" >> "$PDF_RSS_LOG"
+
+    if [ "$EXIT_CODE" -eq 0 ]; then
+        PDF_OK=$((PDF_OK + 1))
+    else
+        PDF_ERR=$((PDF_ERR + 1))
+    fi
+done
+echo ""
+
+# ==============================================================================
+# Calcolo statistiche e stampa tabelle
+# ==============================================================================
+calc_rss_stats() {
+    local log_file="$1"
+    sort -n "$log_file" | awk '
+    {
+        vals[NR] = $1 / 1024.0
+        sum += vals[NR]
+        if (vals[NR] > max) max = vals[NR]
+    }
+    END {
+        if (NR == 0) {
+            printf "0.00|0.00|0.00"
+            exit
+        }
+        mean = sum / NR
+        if (NR % 2 == 1) {
+            median = vals[(NR + 1) / 2]
+        } else {
+            median = (vals[NR / 2] + vals[NR / 2 + 1]) / 2.0
+        }
+        printf "%.2f|%.2f|%.2f", max, mean, median
+    }'
+}
+
+VLC_RSS_STATS=$(calc_rss_stats "$VLC_RSS_LOG")
+PDF_RSS_STATS=$(calc_rss_stats "$PDF_RSS_LOG")
+
+IFS='|' read -r VLC_MAX_M VLC_MEAN_M VLC_MED_M <<< "$VLC_RSS_STATS"
+IFS='|' read -r PDF_MAX_M PDF_MEAN_M PDF_MED_M <<< "$PDF_RSS_STATS"
+
+awk -v vlc_ns="$VLC_TOTAL_NS" -v pdf_ns="$PDF_TOTAL_NS" -v total="$TOTAL_FILES" \
+    -v vlc_ok="$VLC_OK" -v vlc_err="$VLC_ERR" -v pdf_ok="$PDF_OK" -v pdf_err="$PDF_ERR" \
+    -v vlc_max="$VLC_MAX_M" -v vlc_mean="$VLC_MEAN_M" -v vlc_med="$VLC_MED_M" \
+    -v pdf_max="$PDF_MAX_M" -v pdf_mean="$PDF_MEAN_M" -v pdf_med="$PDF_MED_M" '
+BEGIN {
+    vlc_s = vlc_ns / 1e9
+    pdf_s = pdf_ns / 1e9
+    vlc_ms = (vlc_ns / 1e6) / total
+    pdf_ms = (pdf_ns / 1e6) / total
+    speedup = (vlc_ns > 0) ? (pdf_ns / vlc_ns) : 0
+
+    printf "\n================================================================================\n"
+    printf "CONFRONTO TEMPI DI ESECUZIONE\n"
+    printf "================================================================================\n"
+    printf "%-36s | %-9s | %10s | %10s\n", "MODALITÀ / STRUMENTO", "OK/ERR", "TOTALE (s)", "MEDIA (ms)"
+    printf "--------------------------------------------------------------------------------\n"
+    printf "%-36s | %d/%-6d | %10.3f | %10.2f\n", "vlcpdftools (1 processo/file)", vlc_ok, vlc_err, vlc_s, vlc_ms
+    printf "%-36s | %d/%-6d | %10.3f | %10.2f\n", "pdftotext   (1 processo/file)", pdf_ok, pdf_err, pdf_s, pdf_ms
+    printf "================================================================================\n"
+    printf "Speedup vlcpdftools vs pdftotext (file per file): %8.2fx\n", speedup
+
+    printf "\n================================================================================\n"
+    printf "CONFRONTO PICCHI DI MEMORIA RAM (Peak RSS in MiB)\n"
+    printf "================================================================================\n"
+    printf "%-36s | %10s | %10s | %10s\n", "MODALITÀ / STRUMENTO", "PICCO MAX", "MEDIA", "MEDIANA"
+    printf "--------------------------------------------------------------------------------\n"
+    printf "%-36s | %8.2f M | %8.2f M | %8.2f M\n", "vlcpdftools (1 processo/file)", vlc_max, vlc_mean, vlc_med
+    printf "%-36s | %8.2f M | %8.2f M | %8.2f M\n", "pdftotext   (1 processo/file)", pdf_max, pdf_mean, pdf_med
+    printf "================================================================================\n"
+}'
+
+# ==============================================================================
+# Report diagnostico vlcpdftools
+# ==============================================================================
+echo ""
+echo "================================================================================"
+echo "1. TOP 5 FILE PIÙ LENTI (vlcpdftools)"
+echo "================================================================================"
+if [ -s "$VLC_TIMES_LOG" ]; then
+    sort -rn -k1,1 "$VLC_TIMES_LOG" | head -n 5 | awk -F'\t' '{
+        printf "%8.2f ms | %s\n", $1 / 1e6, $2
+    }'
+else
+    echo "Nessun file elaborato con successo."
+fi
+
+echo ""
+echo "================================================================================"
+echo "2. TOP 5 FILE PIÙ GRANDI (ordine decrescente di dimensione)"
+echo "================================================================================"
+if [ -s "$VLC_SIZES_LOG" ]; then
+    sort -rn -k1,1 "$VLC_SIZES_LOG" | head -n 5 | awk -F'\t' '{
+        printf "%8.2f MiB | %s\n", $1 / (1024.0 * 1024.0), $2
+    }'
+else
+    echo "Nessun file analizzato."
+fi
+
+echo ""
+echo "================================================================================"
+echo "3. FILE CON ERRORI IN VLCPDFTOOLS ($VLC_ERR)"
+echo "================================================================================"
+if [ -s "$VLC_ERRORS_LOG" ]; then
+    cat "$VLC_ERRORS_LOG"
+else
+    echo "Nessun errore riscontrato."
+fi
+echo "================================================================================"
