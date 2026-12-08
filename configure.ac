@@ -1,6 +1,6 @@
 AC_PREREQ([2.69])
 
-AC_INIT([vlcpdftools],[ 1.0.0],[vincenzolocicero68@gmail.com])
+AC_INIT([vlcpdftools],[ 1.1.0],[vincenzolocicero68@gmail.com])
 AC_CONFIG_SRCDIR([src/vlcpdf_api.c])
 AC_CONFIG_FILES([Makefile src/Makefile vlcpdftools.pc
                  examples/Makefile
