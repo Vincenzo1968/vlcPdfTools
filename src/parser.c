@@ -2276,6 +2276,7 @@ int Parse(Params *pParams, FilesList* myFilesList)
 
 	#if defined(_WIN64) || defined(_WIN32)
 	int lung = 0;
+	(void)lung;
 	#endif
 
 	int retReadTrailer;
@@ -7659,6 +7660,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 	size_t DecodedStreamSize = 0;
 
 	unsigned long int offsetEncodedStream = 0;
+	(void)offsetEncodedStream;
 
 	unsigned char *pszDecodedStream = NULL;
 	unsigned long int offsetDecodedStream = 0;
