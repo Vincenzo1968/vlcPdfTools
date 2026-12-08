@@ -60,7 +60,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
     ((c) >= 0x3400 && (c) <= 0x4DBF) || \
     ((c) >= 0x4E00 && (c) <= 0x9FFF) || \
     ((c) >= 0xAC00 && (c) <= 0xD7AF) || \
-    ((c) >= 0x20000 && (c) <= 0x2FA1F)    \
+    ((uint32_t)(c) >= 0x20000 && (uint32_t)(c) <= 0x2FA1F)    \
 )
 #endif
 

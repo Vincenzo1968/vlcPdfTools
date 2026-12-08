@@ -361,6 +361,7 @@ unsigned char * ascii85Encode(unsigned char * pInputStream, size_t len, size_t *
 	size_t y;
 
 	uint32_t countBlocks = 0;
+	(void)countBlocks;
 
 	unsigned char * pStreamNew = NULL;
 	size_t lenNew;
