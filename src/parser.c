@@ -8660,6 +8660,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 
 	unsigned long int nBlockSize = pParams->nMyBlockSize;   // actual size of the buffer pParams->myBlock
 	unsigned long int x = 0;
+	(void)x;
 
 	unsigned char c = 0;
 
@@ -10776,7 +10777,7 @@ unsigned char * getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, My
 	bytesRead = fread(pszEncodedStream, 1, pContent->LengthFromPdf, pParams->fp);
 	if ( bytesRead < pContent->LengthFromPdf )
 	{
-		snprintf(pParams->szError, 8192, "\nERROR getDecodedStream: fread read %lu bytes while the pdf specifies %lu\n", bytesRead, pContent->LengthFromPdf);
+		snprintf(pParams->szError, 8192, "\nERROR getDecodedStream: fread read %zu bytes while the pdf specifies %lu\n", bytesRead, pContent->LengthFromPdf);
 		myShowErrorMessage(pParams, pParams->szError, 1);
 		goto uscita;
 	}
@@ -15533,7 +15534,7 @@ int contentkeydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char*)malloc(sizeof(char) * len + sizeof(char));
 	if ( NULL == pParams->myDataDecodeParams.pszKey )
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentkeydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+		snprintf(pParams->szError, 8192, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 		myShowErrorMessage(pParams, pParams->szError, 1);
 		return 0;
 	}
@@ -15559,7 +15560,7 @@ int contentkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char*)malloc(sizeof(char) * len + sizeof(char));
 		if ( NULL == pParams->myDataDecodeParams.pszKey )
 		{
-			snprintf(pParams->szError, 8192, "ERROR contentkeydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+			snprintf(pParams->szError, 8192, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 			myShowErrorMessage(pParams, pParams->szError, 1);
 			return 0;
 		}
@@ -17620,7 +17621,7 @@ int xobjcontentkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char*)malloc(sizeof(char) * len + sizeof(char));
 		if ( NULL == pParams->myDataDecodeParams.pszKey )
 		{
-			snprintf(pParams->szError, 8192, "ERROR xobjcontentkeydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+			snprintf(pParams->szError, 8192, "ERROR xobjcontentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 			myShowErrorMessage(pParams, pParams->szError, 1);
 			return 0;
 		}
@@ -23010,7 +23011,7 @@ int xrefstream_keydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char*)malloc(sizeof(char) * len + sizeof(char));
 	if ( NULL == pParams->myDataDecodeParams.pszKey )
 	{
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_keydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+		snprintf(pParams->szError, 8192, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 		myShowErrorMessage(pParams, pParams->szError, 1);
 		return 0;
 	}
@@ -23036,7 +23037,7 @@ int xrefstream_keydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char*)malloc(sizeof(char) * len + sizeof(char));
 		if ( NULL == pParams->myDataDecodeParams.pszKey )
 		{
-			snprintf(pParams->szError, 8192, "ERROR xrefstream_keydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+			snprintf(pParams->szError, 8192, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 			myShowErrorMessage(pParams, pParams->szError, 1);
 			return 0;
 		}
@@ -24051,7 +24052,7 @@ int stmobjkeydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char*)malloc(sizeof(char) * len + sizeof(char));
 	if ( NULL == pParams->myDataDecodeParams.pszKey )
 	{
-		snprintf(pParams->szError, 8192, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
+		snprintf(pParams->szError, 8192, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
 		myShowErrorMessage(pParams, pParams->szError, 1);
 		return 0;
 	}
@@ -24077,7 +24078,7 @@ int stmobjkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char*)malloc(sizeof(char) * len + sizeof(char));
 		if ( NULL == pParams->myDataDecodeParams.pszKey )
 		{
-			snprintf(pParams->szError, 8192, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
+			snprintf(pParams->szError, 8192, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
 			myShowErrorMessage(pParams, pParams->szError, 1);
 			//
 			//

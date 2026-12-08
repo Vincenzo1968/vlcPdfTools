@@ -54,14 +54,24 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 // The vertical "rejoining" below uses this same macro, so
 // Even that logic automatically doesn't touch Thai anymore.
 #ifndef IS_ASIAN_SCRIPT
+#if defined(_WIN32) || defined(_WIN64)
+#define IS_ASIAN_SCRIPT(c) ( \
+    ((c) >= 0x3040 && (c) <= 0x309F) || \
+    ((c) >= 0x30A0 && (c) <= 0x30FF) || \
+    ((c) >= 0x3400 && (c) <= 0x4DBF) || \
+    ((c) >= 0x4E00 && (c) <= 0x9FFF) || \
+    ((c) >= 0xAC00 && (c) <= 0xD7AF)    \
+)
+#else
 #define IS_ASIAN_SCRIPT(c) ( \
     ((c) >= 0x3040 && (c) <= 0x309F) || \
     ((c) >= 0x30A0 && (c) <= 0x30FF) || \
     ((c) >= 0x3400 && (c) <= 0x4DBF) || \
     ((c) >= 0x4E00 && (c) <= 0x9FFF) || \
     ((c) >= 0xAC00 && (c) <= 0xD7AF) || \
-    ((uint32_t)(c) >= 0x20000 && (uint32_t)(c) <= 0x2FA1F)    \
+    ((c) >= 0x20000 && (c) <= 0x2FA1F)    \
 )
+#endif
 #endif
 
 typedef struct tagFilesList
