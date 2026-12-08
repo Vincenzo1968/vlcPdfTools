@@ -2258,13 +2258,8 @@ int Parse(Params *pParams, FilesList* myFilesList)
 	pParams->myPdfTrailer.pID1Bytes = NULL;
 	pParams->myPdfTrailer.lenID1 = 0;
 
-	if ( !InitCMapHT(pParams) )
-	{
-		snprintf(pParams->szError, 8192, "ERROR Parse: InitCMapHT FAILED\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-		retValue = 0;
-		goto uscita;
-	}
+	pParams->bCMapHTInitialized = 0;
+	memset(&(pParams->myCMapHT), 0, sizeof(pParams->myCMapHT));
 
 	myobjreflist_Init(&(pParams->myXObjRefList));
 	myobjreflist_Init(&(pParams->myFontsRefList));
@@ -19471,7 +19466,9 @@ int contentfontobj(Params *pParams)
 					pmyData1 = &myData1;
 					pmyData2 = &myData2;
 
-					if ( genhtFind(&(pParams->myCMapHT), pParams->szUseCMap, sizeof(pParams->szUseCMap), (void**)&pmyData1, &myData1Size ) >= 0 )
+					if ( !pParams->bCMapHTInitialized ) { if ( !InitCMapHT(pParams) ) return 0; pParams->bCMapHTInitialized = 1; }
+					if ( !pParams->bCMapHTInitialized ) { if ( !InitCMapHT(pParams) ) return 0; pParams->bCMapHTInitialized = 1; }
+				if ( genhtFind(&(pParams->myCMapHT), pParams->szUseCMap, sizeof(pParams->szUseCMap), (void**)&pmyData1, &myData1Size ) >= 0 )
 					{
 						pParams->bEncodigArrayAlreadyInit = 0;
 						pParams->bStreamType = STREAM_TYPE_CMAP;
@@ -19560,6 +19557,7 @@ int contentfontobj(Params *pParams)
 				myData2.pszDecodedStream = NULL;
 				myData2.DecodedStreamSize = 0;
 
+				if ( !pParams->bCMapHTInitialized ) { if ( !InitCMapHT(pParams) ) return 0; pParams->bCMapHTInitialized = 1; }
 				if ( genhtFind(&(pParams->myCMapHT), pParams->szTemp, sizeof(pParams->szTemp), (void**)&pmyData1, &myData1Size ) >= 0 )
 				{
 					pParams->bEncodigArrayAlreadyInit = 0;
