@@ -24,6 +24,12 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include "mydecode.h"
 #include "vlEncoding.h"
 
+#ifdef _WIN32
+#define libiconv_open iconv_open
+#define libiconv iconv
+#define libiconv_close iconv_close
+#endif
+
 int PaethPredictor(int a, int b, int c)
 {
 	int p, pa, pb, pc;
