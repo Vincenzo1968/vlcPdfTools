@@ -85,6 +85,6 @@ dnl On Windows a program that links the static library must define VLCPDF_STATIC
 dnl (see vlcpdftools.h): without a DLL there is nothing to import.
 AM_CONDITIONAL([VLCPDF_STATIC_ONLY], [test "x$enable_shared" = "xno"])
 
-AC_CHECK_LIB([iconv], [iconv_open], [LIBS="$LIBS -liconv"], [])
+AC_CHECK_LIB([iconv], [libiconv_open], [LIBS="$LIBS -liconv"], [])
 
 AC_OUTPUT
