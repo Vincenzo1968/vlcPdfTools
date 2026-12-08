@@ -7554,28 +7554,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 	#endif
 
 	pParams->nStreamsStackTop = 0;
-
-	// Conservative initial allocation (the reallocation process below will expand it if necessary)
-	DecodedStreamSize = ( totalLengthFromPdf * 4 ) + 65536;
-
-	if ( DecodedStreamSize > 16777216 ) // Initial cap 16 MB
-		DecodedStreamSize = 16777216;
-
-	if ( DecodedStreamSize < totalLengthFromPdf )
-		DecodedStreamSize = totalLengthFromPdf + 65536;
-
 	pParams->pMyBlockSrc = NULL;
-	pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = (unsigned char *)calloc( 1, DecodedStreamSize );
-	if ( NULL == pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream )
-	{
-		snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to allocate memory for pszDecodedStream on stack %d.\n", pParams->nStreamsStackTop);
-		myShowErrorMessage(pParams, pParams->szError, 1);
-		pParams->nStreamsStackTop--;
-		retValue = 0;
-		goto uscita;
-	}
-
-	bytesAllocatedForDecodedStreamOnStack = DecodedStreamSize;
 
 	myContent.bExternalFile = 0;
 	myContent.LengthFromPdf = 0;
@@ -7585,59 +7564,95 @@ int ManageContent(Params *pParams, int nPageNumber)
 
 	pContent = &myContent;
 
-	if ( pContent->bExternalFile )
+	if ( pParams->pPagesArray[nPageNumber].queueContens.count == 1 )
 	{
-		#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ManageContent_FN)
-		wprintf(L"\nPRINTING STREAM(Page %d) *********************:\n", nPageNumber);
-		wprintf(L"The stream refers to an external file\n");
-		wprintf(L"END OF STREAM(Page %d)     *********************.\n", nPageNumber);
-		#endif
-
-		goto uscita;
-	}
-
-	offsetEncodedStream = 0;
-	while ( mycontentqueuelist_Dequeue(&(pParams->pPagesArray[nPageNumber].queueContens), &myContent) )
-	{
-		offsetEncodedStream += pContent->LengthFromPdf;
-
-		if ( NULL != pszDecodedStream )
+		if ( mycontentqueuelist_Dequeue(&(pParams->pPagesArray[nPageNumber].queueContens), &myContent) )
 		{
-			free(pszDecodedStream);
+			pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, pContent);
+			if ( NULL == pszDecodedStream )
+			{
+				retValue = 0;
+				goto uscita;
+			}
+			pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = pszDecodedStream;
 			pszDecodedStream = NULL;
+			offsetDecodedStream = DecodedStreamSize;
 		}
+	}
+	else
+	{
+		DecodedStreamSize = ( totalLengthFromPdf * 4 ) + 65536;
+		if ( DecodedStreamSize > 2097152 )
+			DecodedStreamSize = 2097152;
+		if ( DecodedStreamSize < totalLengthFromPdf )
+			DecodedStreamSize = totalLengthFromPdf + 65536;
 
-		pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, pContent);
-		if ( NULL ==  pszDecodedStream )
+		pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = (unsigned char *)malloc( DecodedStreamSize );
+		if ( NULL == pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream )
 		{
+			snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to allocate memory for pszDecodedStream on stack %d.\n", pParams->nStreamsStackTop);
+			myShowErrorMessage(pParams, pParams->szError, 1);
+			pParams->nStreamsStackTop--;
 			retValue = 0;
 			goto uscita;
 		}
 
-		if ( DecodedStreamSize >= (bytesAllocatedForDecodedStreamOnStack - offsetDecodedStream) )
+		bytesAllocatedForDecodedStreamOnStack = DecodedStreamSize;
+		offsetEncodedStream = 0;
+
+		while ( mycontentqueuelist_Dequeue(&(pParams->pPagesArray[nPageNumber].queueContens), &myContent) )
 		{
-			size_t needed = offsetDecodedStream + DecodedStreamSize + 1;
-			while ( bytesAllocatedForDecodedStreamOnStack < needed )
+			offsetEncodedStream += pContent->LengthFromPdf;
+
+			if ( NULL != pszDecodedStream )
 			{
-				bytesAllocatedForDecodedStreamOnStack *= 2;
+				free(pszDecodedStream);
+				pszDecodedStream = NULL;
 			}
 
-			pszDecodedStreamNew = (unsigned char*)realloc(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream, bytesAllocatedForDecodedStreamOnStack);
-			if ( NULL == pszDecodedStreamNew )
+			pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, pContent);
+			if ( NULL == pszDecodedStream )
 			{
-				snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to reallocate %lu bytes to read the stream\n", bytesAllocatedForDecodedStreamOnStack);
-				myShowErrorMessage(pParams, pParams->szError, 1);
-
 				retValue = 0;
 				goto uscita;
 			}
 
-			pParams->pMyBlockSrc = NULL;
-			pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = pszDecodedStreamNew;
+			if ( DecodedStreamSize >= (bytesAllocatedForDecodedStreamOnStack - offsetDecodedStream) )
+			{
+				size_t needed = offsetDecodedStream + DecodedStreamSize + 1;
+				while ( bytesAllocatedForDecodedStreamOnStack < needed )
+				{
+					bytesAllocatedForDecodedStreamOnStack *= 2;
+				}
+
+				pszDecodedStreamNew = (unsigned char*)realloc(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream, bytesAllocatedForDecodedStreamOnStack);
+				if ( NULL == pszDecodedStreamNew )
+				{
+					snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to reallocate %lu bytes to read the stream\n", bytesAllocatedForDecodedStreamOnStack);
+					myShowErrorMessage(pParams, pParams->szError, 1);
+
+					retValue = 0;
+					goto uscita;
+				}
+
+				pParams->pMyBlockSrc = NULL;
+				pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = pszDecodedStreamNew;
+			}
+
+			memcpy(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream + offsetDecodedStream, pszDecodedStream, DecodedStreamSize);
+			offsetDecodedStream += DecodedStreamSize;
+
+			free(pszDecodedStream);
+			pszDecodedStream = NULL;
 		}
 
-		memcpy(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream + offsetDecodedStream, pszDecodedStream, DecodedStreamSize);
-		offsetDecodedStream += DecodedStreamSize;
+		if ( pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream != NULL )
+		{
+			pszDecodedStreamNew = (unsigned char*)realloc(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream, offsetDecodedStream + 1);
+			if ( NULL != pszDecodedStreamNew )
+				pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = pszDecodedStreamNew;
+			pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream[offsetDecodedStream] = '\0';
+		}
 	}
 
 	pParams->myStreamsStack[pParams->nStreamsStackTop].DecodedStreamSize = offsetDecodedStream;
@@ -7703,15 +7718,25 @@ int ManageContent(Params *pParams, int nPageNumber)
 	
 	retValue = ManageDecodedContentText(pParams, nPageNumber);
 
+	while ( pParams->nStreamsStackTop >= 0 )
+	{
+		if ( NULL != pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream )
+		{
+			free(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream);
+			pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = NULL;
+		}
+		pParams->pMyBlockSrc = NULL;
+		pParams->nStreamsStackTop--;
+	}
+
 	if ( retValue && pParams->myRedBlackTree.count > 0 )
 	{
 		int bPrint = 0;
 		int bSearch = 0;
 
-		int numChars = pParams->myRedBlackTree.count;
-		numChars *= 5;
+		int numChars = (pParams->myRedBlackTree.count * 2) + 64;
 
-		pParams->pText = (wchar_t*)malloc(numChars * sizeof(wchar_t) + sizeof(wchar_t));
+		pParams->pText = (wchar_t*)calloc((size_t)numChars + 1, sizeof(wchar_t));
 		if ( NULL == pParams->pText )
 		{
 			snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to allocate bytes for the text\n");
@@ -7727,10 +7752,6 @@ int ManageContent(Params *pParams, int nPageNumber)
 			myShowErrorMessage(pParams, pParams->szError, 1);
 			retValue = 0;
 			goto uscita;
-		}
-		for ( int i = 0; i < numChars; i++ )
-		{
-			pParams->pText[i] = L'\0';
 		}
 
 		vlrbtTraverseInOrder(&(pParams->myRedBlackTree));
@@ -12509,7 +12530,14 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 								pParams->paCustomizedFont_CharSet[bfChar1] = seq[0];
 
 								if ( seqLen > 1 )
-									pParams->sequences[bfChar1] = seq;  // saves the entire sequence
+								{
+									if ( NULL == pParams->sequences )
+										pParams->sequences = (wchar_t**)calloc(0x10000, sizeof(wchar_t*));
+									if ( NULL != pParams->sequences )
+										pParams->sequences[bfChar1] = seq;  // saves the entire sequence
+									else
+										free(seq);
+								}
 								else
 								{
 									free(seq);
@@ -12685,7 +12713,14 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 								pParams->paCustomizedFont_CharSet[curCid] = seq[0];
 
 								if ( seqLen > 1 )
-									pParams->sequences[curCid] = seq;
+								{
+									if ( NULL == pParams->sequences )
+										pParams->sequences = (wchar_t**)calloc(0x10000, sizeof(wchar_t*));
+									if ( NULL != pParams->sequences )
+										pParams->sequences[curCid] = seq;
+									else
+										free(seq);
+								}
 								else
 								{
 									free(seq);
@@ -13243,7 +13278,7 @@ int ParseFontObject(Params *pParams, int objNum)
     FreeUncachedFontArrays(pParams);
 
     pParams->paCustomizedFont_CharSet = (wchar_t*)calloc(0x10000, sizeof(wchar_t));
-    pParams->sequences = (wchar_t**)calloc(0x10000, sizeof(wchar_t*));
+    pParams->sequences = NULL;
     pParams->nNonNulLSequences = 0;
 		
 	pParams->pReadNextChar = ReadNextChar;

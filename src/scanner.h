@@ -110,7 +110,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define SORT_GLYPHS_BY_APPEARANCE 2
 
 #ifndef FONT_CACHE_SIZE
-#define FONT_CACHE_SIZE 32
+#define FONT_CACHE_SIZE 8
 #endif
 
 typedef struct tagParams* ParamsPtr;

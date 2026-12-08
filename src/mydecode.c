@@ -308,17 +308,16 @@ unsigned char* DecodeStream(unsigned char *pszEncodedStream,
 					// The first filter receives EncodedStreamSize bytes.
 
 					*pDecodedStreamSize =
-						( EncodedStreamSize * sizeof(unsigned char) ) * 55
-						+ sizeof(unsigned char);
+						( EncodedStreamSize * sizeof(unsigned char) ) * 4
+						+ 65536 + sizeof(unsigned char);
 
-					if ( *pDecodedStreamSize > 409600000 )
-						*pDecodedStreamSize = 409600000;
+					if ( *pDecodedStreamSize > 67108864 )
+						*pDecodedStreamSize = 67108864;
 
 					if ( *pDecodedStreamSize < EncodedStreamSize )
-						*pDecodedStreamSize = EncodedStreamSize + (4096 * 89);
+						*pDecodedStreamSize = EncodedStreamSize + 65536;
 
-					// calloc: See above. With a factor of 55, the buffer is much larger than the actual decoded stream.
-					pszDecodedStream = (unsigned char *)calloc( 1, *pDecodedStreamSize );
+					pszDecodedStream = (unsigned char *)malloc( *pDecodedStreamSize );
 					if ( NULL == pszDecodedStream )
 					{
 						myReportError(pParams, "ERROR DecodeStream: unable to allocate memory for pszDecodedStream.\n");
@@ -1414,6 +1413,14 @@ int myInflate(unsigned char **dest, size_t *destLen, const unsigned char *source
 
     // clean up and return
     (void)inflateEnd(&strm);
+
+    if ( ret == Z_STREAM_END && *dest != NULL )
+    {
+        unsigned char *destTrim = (unsigned char*)realloc(*dest, (size_t)OffsetDest + 1);
+        if ( NULL != destTrim )
+            *dest = destTrim;
+        (*dest)[OffsetDest] = '\0';
+    }
 
     *destLen = OffsetDest;
 
