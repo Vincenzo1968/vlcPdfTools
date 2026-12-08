@@ -4,7 +4,7 @@
 # and preservation of legitimate repeated/adjacent characters.
 #
 # Exit status: 0 = all tests passed, 1 = at least one test failed,
-#              2 = setup error.
+#              2 = setup error, 77 = skipped (python3 missing).
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 2
 source "$SCRIPT_DIR/common_paths.sh"
@@ -21,7 +21,7 @@ if [ ! -x "$EXE" ]; then
 fi
 if ! command -v python3 >/dev/null 2>&1; then
 	echo "python3 not found: it is needed to generate the test PDFs."
-	exit 2
+	exit 77
 fi
 
 WORK=$(mktemp -d) || exit 2
@@ -77,20 +77,54 @@ build_pdf(os.path.join(d, "case5_different_words.pdf"),
 # Case 6: Close / tight-kerned identical glyphs that do NOT overlap ("III" and tight TJ kerning)
 build_pdf(os.path.join(d, "case6_close_non_overlapping.pdf"),
           b"BT /F1 12 Tf 100 700 Td [(III) 40 (ll) 40 (mm)] TJ ET")
+
+# Case 7: shadow copy offset by 1 pt (drop shadow)
+build_pdf(os.path.join(d, "case7_shadow_1pt.pdf"),
+          b"BT /F1 24 Tf 100 700 Td (TITOLO) Tj 1 0 0 1 101 699 Tm (TITOLO) Tj ET")
+
+# Case 8: faux bold, copy offset by 0.4 pt
+build_pdf(os.path.join(d, "case8_faux_bold.pdf"),
+          b"BT /F1 24 Tf 100 700 Td (TITOLO) Tj 1 0 0 1 100.4 700 Tm (TITOLO) Tj ET")
+
+# Case 9: same word legitimately repeated on two different lines
+build_pdf(os.path.join(d, "case9_two_lines.pdf"),
+          b"BT /F1 24 Tf 100 700 Td (CIAO) Tj 0 -30 Td (CIAO) Tj ET")
+
+# Case 10: same word legitimately repeated on the same line
+build_pdf(os.path.join(d, "case10_same_line.pdf"),
+          b"BT /F1 12 Tf 100 700 Td (ciao ciao) Tj ET")
+
+# Case 11: negative character spacing makes identical glyphs overlap partially ("eee")
+build_pdf(os.path.join(d, "case11_negative_tc.pdf"),
+          b"BT /F1 24 Tf -9 Tc 100 700 Td (eee) Tj ET")
+
+# Case 12: rotated text (90 degrees) drawn twice at the same position
+build_pdf(os.path.join(d, "case12_rotated_dup.pdf"),
+          b"BT /F1 24 Tf 0 1 -1 0 100 600 Tm (TITOLO) Tj 0 1 -1 0 100 600 Tm (TITOLO) Tj ET")
+
+# Case 13: rotated text (90 degrees) with legitimately doubled letters
+build_pdf(os.path.join(d, "case13_rotated_lettera.pdf"),
+          b"BT /F1 24 Tf 0 1 -1 0 100 600 Tm (lettera) Tj ET")
 PY
 
 passed=0
 failed=0
 
+# check_case NAME PDF EXPECTED_PATTERN EXPECTED_COUNT
+# The pattern must appear exactly EXPECTED_COUNT times in the extracted text
+# (counting separate occurrences, so "TITOLO TITOLO" and "TITOLO\nTITOLO" are
+# detected as duplicates, not only "TITOLOTITOLO").
 check_case() {
 	local name="$1"
 	local pdf="$2"
-	local expected_pattern="$3"
-	local forbidden_pattern="$4"
+	local pattern="$3"
+	local expected_count="$4"
 
 	local out
 	out=$("$EXE" -e="$pdf" -f=1 -t=1 2>/dev/null)
 	local rc=$?
+	# Drop the "File: '<name>'" header, so that the file name is not counted.
+	out=$(printf '%s\n' "$out" | sed '1,/^TEXT EXTRACTED FROM PAGE/d')
 
 	if [ $rc -ne 0 ]; then
 		echo "FAIL [$name]: exit code $rc"
@@ -98,15 +132,11 @@ check_case() {
 		return
 	fi
 
-	if ! printf '%s\n' "$out" | grep -Fq "$expected_pattern"; then
-		echo "FAIL [$name]: expected '$expected_pattern' not found in output:"
-		printf '%s\n' "$out"
-		failed=$((failed + 1))
-		return
-	fi
+	local count
+	count=$(printf '%s\n' "$out" | grep -oF -- "$pattern" | wc -l)
 
-	if [ -n "$forbidden_pattern" ] && printf '%s\n' "$out" | grep -Fq "$forbidden_pattern"; then
-		echo "FAIL [$name]: forbidden duplicate '$forbidden_pattern' found in output:"
+	if [ "$count" -ne "$expected_count" ]; then
+		echo "FAIL [$name]: '$pattern' found $count time(s), expected $expected_count. Output:"
 		printf '%s\n' "$out"
 		failed=$((failed + 1))
 		return
@@ -116,15 +146,54 @@ check_case() {
 	passed=$((passed + 1))
 }
 
-check_case "1. Stroke+Fill overlapping word"   "$WORK/case1_stroke_fill.pdf"         "TITOLO"  "TITOLOTITOLO"
-check_case "2. CHIARI twice with T* (TL=0)"     "$WORK/case2_chiari_tstar.pdf"        "CHIARI"  "CHIARICHIARI"
-check_case "3. Doubled letters (lettera)"       "$WORK/case3_lettera.pdf"             "lettera" ""
-check_case "4. Repeated digits (2022)"          "$WORK/case4_2022.pdf"                "2022"    ""
-check_case "5a. Different words same pos (1)"   "$WORK/case5_different_words.pdf"     "PRIMA"   ""
-check_case "5b. Different words same pos (2)"   "$WORK/case5_different_words.pdf"     "SECONDA" ""
-check_case "6a. Close non-overlapping (III)"    "$WORK/case6_close_non_overlapping.pdf" "III"     ""
-check_case "6b. Close non-overlapping (ll)"     "$WORK/case6_close_non_overlapping.pdf" "ll"      ""
-check_case "6c. Close non-overlapping (mm)"     "$WORK/case6_close_non_overlapping.pdf" "mm"      ""
+# check_letters NAME PDF EXPECTED
+# For rotated text the extractor may output one character per line. Remove every
+# whitespace character and compare the concatenated letters with EXPECTED, so a
+# duplicated layer ("TITOLOTITOLO") or a lost letter are both detected.
+check_letters() {
+	local name="$1"
+	local pdf="$2"
+	local expected="$3"
+
+	local out
+	out=$("$EXE" -e="$pdf" -f=1 -t=1 2>/dev/null)
+	local rc=$?
+	if [ $rc -ne 0 ]; then
+		echo "FAIL [$name]: exit code $rc"
+		failed=$((failed + 1))
+		return
+	fi
+
+	local letters
+	letters=$(printf '%s\n' "$out" | sed '1,/^TEXT EXTRACTED FROM PAGE/d' | tr -d '[:space:]')
+
+	if [ "$letters" != "$expected" ]; then
+		echo "FAIL [$name]: letters '$letters', expected '$expected'. Output:"
+		printf '%s\n' "$out"
+		failed=$((failed + 1))
+		return
+	fi
+
+	echo "PASS [$name]"
+	passed=$((passed + 1))
+}
+
+check_case "1. Stroke+Fill overlapping word"   "$WORK/case1_stroke_fill.pdf"           "TITOLO"  1
+check_case "2. CHIARI twice with T* (TL=0)"     "$WORK/case2_chiari_tstar.pdf"          "CHIARI"  1
+check_case "3. Doubled letters (lettera)"       "$WORK/case3_lettera.pdf"               "lettera" 1
+check_case "4. Repeated digits (2022)"          "$WORK/case4_2022.pdf"                  "2022"    1
+check_case "5a. Different words same pos (1)"   "$WORK/case5_different_words.pdf"       "PRIMA"   1
+check_case "5b. Different words same pos (2)"   "$WORK/case5_different_words.pdf"       "SECONDA" 1
+check_case "6a. Close non-overlapping (III)"    "$WORK/case6_close_non_overlapping.pdf" "III"     1
+check_case "6b. Close non-overlapping (ll)"     "$WORK/case6_close_non_overlapping.pdf" "ll"      1
+check_case "6c. Close non-overlapping (mm)"     "$WORK/case6_close_non_overlapping.pdf" "mm"      1
+check_case "7. Drop shadow offset 1 pt"         "$WORK/case7_shadow_1pt.pdf"            "TITOLO"  1
+check_case "8. Faux bold offset 0.4 pt"         "$WORK/case8_faux_bold.pdf"             "TITOLO"  1
+check_case "9. Same word on two lines (keep)"   "$WORK/case9_two_lines.pdf"             "CIAO"    2
+check_case "10. Same word twice on a line (keep)" "$WORK/case10_same_line.pdf"          "ciao"    2
+check_case "11. Overlapping by Tc (eee, keep)"  "$WORK/case11_negative_tc.pdf"          "eee"     1
+check_letters "12. Rotated 90 deg overlapping word" "$WORK/case12_rotated_dup.pdf"       "TITOLO"
+check_letters "13. Rotated 90 deg doubled letters (keep)" "$WORK/case13_rotated_lettera.pdf" "lettera"
 
 echo "Deduplication tests: passed=$passed, failed=$failed"
 [ $failed -eq 0 ]
