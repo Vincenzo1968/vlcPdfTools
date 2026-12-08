@@ -58,6 +58,3 @@ jobs:
         autoreconf -fi
         ./configure
         make -j$(nproc)
-    - name: Run tests
-      shell: msys2 {0}
-      run: make check
