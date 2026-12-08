@@ -34,6 +34,7 @@ VlcPdfTools is a structural text parser, not a PDF page renderer or an OCR appli
 - Optionally limit a directory search to the specified directory.
 - Optionally select text according to glyph row order.
 - Handle Unicode text mappings and several PDF font-encoding mechanisms; international-text support is still being tested and improved.
+- Recover and extract text from damaged or non-standard PDFs (corrupted `xref` tables, missing `trailer` dictionaries, omitted `endobj` keywords, or inaccurate stream `/Length` values) via automatic object-scan fallback.
 
 ## Requirements
 
@@ -236,7 +237,7 @@ VlcPdfTools undergoes rigorous regression testing to ensure cross-platform consi
 ### Isartor PDF/A Test Suite Compliance
 The parsing engine was stress-tested against the industry-standard **Isartor Test Suite (PDF/A-1b Compliance)**, analyzing 205 structural compliance files. In this test run, the parser completed the 205-file test set with **0 crashes (no segmentation faults)** and **0 memory leaks**. It also detected and isolated deliberate syntax violations, including:
 - **File Header Corruptions:** Properly intercepted and rejected invalid `%PDF-1.x` headers.
-- **Trailer & XRef Anomalies:** Safely caught corrupted cross-reference tables and malformed trailer dictionaries.
+- **Trailer & XRef Anomalies:** Safely caught corrupted cross-reference tables and malformed trailer dictionaries, automatically falling back to object-scan recovery when standard trailer parsing fails.
 - **Stream Object Violations:** Fully compliant with ISO specifications by identifying and blocking invalid whitespace characters following the `stream` keyword token.
 
 ## Text Extraction: Multilingual Support
