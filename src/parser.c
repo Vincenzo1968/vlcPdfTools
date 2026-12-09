@@ -4076,8 +4076,15 @@ int VlRbtOnTraverseFunc(void* pCurrNode)
 
 	int bPrevCJK = IS_CJK(prevChar);
 	int bCurrCJK = IS_CJK(pMyData->c);
+	int bPrevHangul = (prevChar >= 0xAC00 && prevChar <= 0xD7AF) || (prevChar >= 0x1100 && prevChar <= 0x11FF) || (prevChar >= 0x3130 && prevChar <= 0x318F);
+	int bCurrHangul = (pMyData->c >= 0xAC00 && pMyData->c <= 0xD7AF) || (pMyData->c >= 0x1100 && pMyData->c <= 0x11FF) || (pMyData->c >= 0x3130 && pMyData->c <= 0x318F);
+	int bBothHangul = (bPrevHangul && bCurrHangul);
 
-	if ( pMyData->nCurrentCIDFontSubtype != 0 && (bCurrCJK || bPrevCJK) )
+	if ( bBothHangul )
+	{
+		sogliaSpazio = pMyData->Tfs * 0.20;  // Korean Hangul uses inter-word spaces (~0.25 em)
+	}
+	else if ( pMyData->nCurrentCIDFontSubtype != 0 && (bCurrCJK || bPrevCJK) )
 	{
 		sogliaSpazio = pMyData->Tfs * 0.5;   // actual CID/CJK font: higher threshold
 	}
@@ -4169,20 +4176,22 @@ int VlRbtOnTraverseFunc(void* pCurrNode)
 	// Avoid automatic space only FIRST of a Bengal Combine Sign
 	// from /ActualText. Do not suppress the space between two blocks
 	// /ActualText distinguishes when coordinates indicate a true boundary of word.
-	int bActualTextBengaliCombiningMark = 0;
-	if (pMyData->bFromActualText)
+	int bIndicCombiningMark = 0;
 	{
-		wchar_t cActualText = pMyData->c;
-		bActualTextBengaliCombiningMark =
-			(cActualText == 0x09BC) ||
-			(cActualText >= 0x09BE && cActualText <= 0x09CD) ||
-			(cActualText == 0x09D7) ||
-			(cActualText >= 0x09E2 && cActualText <= 0x09E3);
+		wchar_t cCurr = pMyData->c;
+		bIndicCombiningMark =
+			(cCurr >= 0x0900 && cCurr <= 0x0903) || (cCurr >= 0x093A && cCurr <= 0x094F) || (cCurr >= 0x0951 && cCurr <= 0x0957) || (cCurr >= 0x0962 && cCurr <= 0x0963) ||
+			(cCurr >= 0x0981 && cCurr <= 0x0983) || (cCurr == 0x09BC) || (cCurr >= 0x09BE && cCurr <= 0x09CD) || (cCurr == 0x09D7) || (cCurr >= 0x09E2 && cCurr <= 0x09E3) ||
+			(cCurr >= 0x0B82 && cCurr <= 0x0B83) || (cCurr >= 0x0BBE && cCurr <= 0x0BCD) || (cCurr == 0x0BD7) ||
+			(cCurr >= 0x0C00 && cCurr <= 0x0C04) || (cCurr >= 0x0C3E && cCurr <= 0x0C56) || (cCurr >= 0x0C62 && cCurr <= 0x0C63) ||
+			(cCurr >= 0x0C81 && cCurr <= 0x0C83) || (cCurr == 0x0CBC) || (cCurr >= 0x0CBE && cCurr <= 0x0CCD) || (cCurr >= 0x0CD5 && cCurr <= 0x0CD6) || (cCurr >= 0x0CE2 && cCurr <= 0x0CE3);
 	}
 
-	// A Bengal combined sign should not start a new word.
-	// For other characters the normal estimate of the spaces from the coordinates remains active.
-	if ( pMyData->c != L' ' && prevChar != L' ' && prevChar != L'\0' && !bAtLineStart && !bActualTextBengaliCombiningMark )
+	// Suppress space before Indic combining marks only when xDiff is smaller than
+	// the normal font space threshold (e.g. intra-word kerning), preserving real word spaces.
+	int bSuppressIndicSpace = bIndicCombiningMark && (xDiff <= (sogliaSpazio * 0.50));
+
+	if ( pMyData->c != L' ' && prevChar != L' ' && prevChar != L'\0' && !bAtLineStart && !bSuppressIndicSpace )
 	{
 		if ( bPrevCJK != bCurrCJK )
 		{
@@ -4192,9 +4201,9 @@ int VlRbtOnTraverseFunc(void* pCurrNode)
 				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
 			pMyData->pParams->TextLength++;
 		}
-		else if ( xDiff > sogliaSpazio && !(bPrevCJK && bCurrCJK) )
+		else if ( xDiff > sogliaSpazio && (!(bPrevCJK && bCurrCJK) || bBothHangul) )
 		{
-			// Same class: only if xDiff exceeds the threshold, and never between two CJKs
+			// Same class: insert space if xDiff exceeds threshold (allowed for Hangul, suppressed for Han/Kana)
 			pMyData->pParams->pText[pMyData->pParams->TextLength] = L' ';
 			if (pMyData->pParams->pTextFromActualText != NULL)
 				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
@@ -7476,10 +7485,10 @@ static void ComposeTamilKannadaMatras(Params *pParams)
         wchar_t c2 = (i + 1 < len) ? pParams->pText[i + 1] : 0;
         wchar_t composed = 0;
 
-        // Tamil
-        if      (c1 == 0x0BC6 && c2 == 0x0BBE) composed = 0x0BCA;
-        else if (c1 == 0x0BC7 && c2 == 0x0BBE) composed = 0x0BCB;
-        else if (c1 == 0x0BC8 && c2 == 0x0BBE) composed = 0x0BCC;
+        // Tamil: compone ொ/ோ/ௌ e rimuove eventuale spazio spurio prima della matra se preceduto da consonante Tamil nuda
+        if      (c1 == 0x0BC6 && c2 == 0x0BBE) { composed = 0x0BCA; if (out > 1 && pParams->pText[out - 1] == L' ' && pParams->pText[out - 2] >= 0x0B95 && pParams->pText[out - 2] <= 0x0BB9) out--; }
+        else if (c1 == 0x0BC7 && c2 == 0x0BBE) { composed = 0x0BCB; if (out > 1 && pParams->pText[out - 1] == L' ' && pParams->pText[out - 2] >= 0x0B95 && pParams->pText[out - 2] <= 0x0BB9) out--; }
+        else if (c1 == 0x0BC8 && c2 == 0x0BBE) { composed = 0x0BCC; if (out > 1 && pParams->pText[out - 1] == L' ' && pParams->pText[out - 2] >= 0x0B95 && pParams->pText[out - 2] <= 0x0BB9) out--; }
         // Kannada
         else if (c1 == 0x0CBF && c2 == 0x0CD5) composed = 0x0CC0;
         else if (c1 == 0x0CC6 && c2 == 0x0CD5) composed = 0x0CC7;
@@ -7499,6 +7508,31 @@ static void ComposeTamilKannadaMatras(Params *pParams)
     }
     pParams->pText[out] = 0;
     pParams->TextLength = out;
+
+    // Remove spurious space between a Tamil/Bengali consonant and a two-part vowel sign
+    size_t r = 0, w = 0;
+    while (r < pParams->TextLength)
+    {
+        int bTamilTwoPart = (pParams->pText[r] >= 0x0B95 && pParams->pText[r] <= 0x0BB9 &&
+            (pParams->pText[r + 2] == 0x0BCA || pParams->pText[r + 2] == 0x0BCB || pParams->pText[r + 2] == 0x0BCC));
+        int bBengaliTwoPart = (pParams->pText[r] >= 0x0995 && pParams->pText[r] <= 0x09B9 &&
+            (pParams->pText[r + 2] == 0x09CB || pParams->pText[r + 2] == 0x09CC));
+
+        if (r + 2 < pParams->TextLength &&
+            pParams->pText[r + 1] == L' ' &&
+            (bTamilTwoPart || bBengaliTwoPart))
+        {
+            pParams->pText[w++] = pParams->pText[r];
+            pParams->pText[w++] = pParams->pText[r + 2];
+            r += 3;
+        }
+        else
+        {
+            pParams->pText[w++] = pParams->pText[r++];
+        }
+    }
+    pParams->pText[w] = 0;
+    pParams->TextLength = w;
 }
 
 // Removes spurious space between a Bengal virama (U+09CD) and consonant
