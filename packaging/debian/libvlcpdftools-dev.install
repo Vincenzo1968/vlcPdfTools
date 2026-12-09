@@ -1,0 +1,6 @@
+usr/include/*
+usr/lib/*/libvlcpdftools.a
+usr/lib/*/libvlcpdftools.so
+usr/lib/*/pkgconfig/*
+usr/share/doc/vlcpdftools/README.md
+usr/share/doc/vlcpdftools/examples/*

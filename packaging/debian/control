@@ -1,0 +1,54 @@
+Source: vlcpdftools
+Section: utils
+Priority: optional
+Maintainer: Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ libssl-dev,
+ zlib1g-dev,
+Standards-Version: 4.6.2
+Homepage: https://github.com
+Vcs-Browser: https://github.com
+Vcs-Git: https://github.com
+Rules-Requires-Root: no
+
+Package: libvlcpdftools0
+Section: libs
+Architecture: any
+Multi-Arch: same
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: standalone C library for PDF parsing and Unicode text extraction
+ VlcPdfTools is a standalone C11 library (libvlcpdftools) for structural PDF
+ parsing, CMap/ToUnicode Unicode text extraction, decryption, and direct
+ keyword searching without external PDF rendering dependencies.
+ .
+ This package contains the shared runtime library.
+
+Package: libvlcpdftools-dev
+Section: libdevel
+Architecture: any
+Multi-Arch: same
+Depends:
+ libvlcpdftools0 (= ${binary:Version}),
+ libssl-dev,
+ zlib1g-dev,
+ ${misc:Depends},
+Description: development files for libvlcpdftools
+ VlcPdfTools is a standalone C11 library (libvlcpdftools) for structural PDF
+ parsing, CMap/ToUnicode Unicode text extraction, decryption, and direct
+ keyword searching.
+ .
+ This package contains the C header file, static library, and pkg-config
+ metadata required to develop applications using libvlcpdftools.
+
+Package: vlcpdftools
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: command-line utility for PDF Unicode text extraction and search
+ VlcPdfTools extracts Unicode text from PDF documents and searches for whole
+ words or substrings (prefix, suffix, contained text) directly inside single
+ PDF files or entire directory trees.

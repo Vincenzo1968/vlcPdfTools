@@ -1,0 +1,74 @@
+Name:           vlcpdftools
+Version:        1.1.0
+Release:        1%{?dist}
+Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
+
+License:        GPL-3.0-or-later AND BSD-3-Clause AND Unicode-3.0
+URL:            https://github.com/Vincenzo1968/vlcPdfTools
+Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
+
+BuildRequires:  autoconf
+BuildRequires:  automake
+BuildRequires:  gcc
+BuildRequires:  libtool
+BuildRequires:  make
+BuildRequires:  openssl-devel
+BuildRequires:  zlib-devel
+
+Requires:       libvlcpdftools%{?_isa} = %{version}-%{release}
+
+%description
+VlcPdfTools is a command-line program and standalone C11 library (libvlcpdftools)
+for structural PDF parsing, CMap/ToUnicode text extraction, decryption, and
+direct whole-word or substring searching inside PDF documents.
+
+%package -n libvlcpdftools
+Summary:        Shared runtime library for VlcPdfTools
+
+%description -n libvlcpdftools
+Shared runtime library (libvlcpdftools) for PDF parsing, Unicode text
+extraction, and keyword searching.
+
+%package -n libvlcpdftools-devel
+Summary:        Development files for libvlcpdftools
+Requires:       libvlcpdftools%{?_isa} = %{version}-%{release}
+Requires:       openssl-devel
+Requires:       zlib-devel
+
+%description -n libvlcpdftools-devel
+Header files, pkg-config metadata, and examples for developing applications
+with libvlcpdftools.
+
+%prep
+%autosetup -n vlcPdfTools-%{version}
+
+%build
+autoreconf -fi
+%configure --disable-static
+%make_build
+
+%check
+./tests/run_tests.sh --quick
+
+%install
+%make_install
+find %{buildroot} -name "*.la" -delete
+
+%files
+%license LICENSE LICENSES/Unicode-LICENSE.txt LICENSES/Adobe-CMap-Resources-LICENSE.md
+%doc README.md
+%{_bindir}/vlcpdftools
+
+%files -n libvlcpdftools
+%license LICENSE LICENSES/Unicode-LICENSE.txt LICENSES/Adobe-CMap-Resources-LICENSE.md
+%{_libdir}/libvlcpdftools.so.0*
+
+%files -n libvlcpdftools-devel
+%doc %{_docdir}/vlcpdftools/examples
+%{_includedir}/vlcpdftools.h
+%{_libdir}/libvlcpdftools.so
+%{_libdir}/pkgconfig/vlcpdftools.pc
+
+%changelog
+* Wed Dec 09 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.0-1
+- Initial RPM package release (1.1.0)

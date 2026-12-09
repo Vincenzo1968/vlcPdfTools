@@ -1,0 +1,31 @@
+# Maintainer: Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>
+pkgname=vlcpdftools
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Standalone C library and CLI utility for PDF parsing, Unicode text extraction, and direct keyword searching"
+arch=("x86_64" "aarch64")
+url="https://github.com/Vincenzo1968/vlcPdfTools"
+license=("GPL-3.0-or-later" "BSD-3-Clause" "Unicode-3.0")
+depends=("glibc" "openssl" "zlib")
+makedepends=("autoconf" "automake" "libtool" "gcc" "make")
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=("SKIP")
+
+build() {
+  cd "vlcPdfTools-${pkgver}"
+  autoreconf -fi
+  ./configure --prefix=/usr --disable-static
+  make
+}
+
+check() {
+  cd "vlcPdfTools-${pkgver}"
+  ./tests/run_tests.sh --quick
+}
+
+package() {
+  cd "vlcPdfTools-${pkgver}"
+  make DESTDIR="${pkgdir}" install
+  install -Dm644 LICENSES/Unicode-LICENSE.txt "${pkgdir}/usr/share/licenses/${pkgname}/Unicode-LICENSE.txt"
+  install -Dm644 LICENSES/Adobe-CMap-Resources-LICENSE.md "${pkgdir}/usr/share/licenses/${pkgname}/Adobe-CMap-Resources-LICENSE.md"
+}
