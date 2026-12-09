@@ -44,12 +44,12 @@ jobs:
         run: dnf install -y rpm-build autoconf automake gcc libtool make openssl-devel zlib-devel
       - name: Build .rpm packages
         run: |
-          mkdir -p ~/rpmbuild/{SOURCES,SPECS}
+          mkdir -p $HOME/rpmbuild/{SOURCES,SPECS}
           VER=$(grep -E "^Version:" packaging/rpm/vlcpdftools.spec | awk "{print \$2}")
-          git archive --format=tar.gz --prefix="vlcPdfTools-${VER}/" HEAD > "~/rpmbuild/SOURCES/vlcpdftools-${VER}.tar.gz"
-          cp packaging/rpm/vlcpdftools.spec ~/rpmbuild/SPECS/
-          rpmbuild -bb ~/rpmbuild/SPECS/vlcpdftools.spec
-          cp ~/rpmbuild/RPMS/*/*.rpm .
+          git archive --format=tar.gz --prefix="vlcPdfTools-${VER}/" HEAD > "$HOME/rpmbuild/SOURCES/vlcpdftools-${VER}.tar.gz"
+          cp packaging/rpm/vlcpdftools.spec $HOME/rpmbuild/SPECS/
+          rpmbuild -bb $HOME/rpmbuild/SPECS/vlcpdftools.spec
+          cp $HOME/rpmbuild/RPMS/*/*.rpm .
       - uses: softprops/action-gh-release@v2
         with:
           files: "*.rpm"
