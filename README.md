@@ -2,12 +2,12 @@
 
 [![CI](https://github.com/Vincenzo1968/vlcPdfTools/actions/workflows/ci.yml/badge.svg)](https://github.com/Vincenzo1968/vlcPdfTools/actions/workflows/ci.yml)
 
-[![License: GPL v3](https://shields.io)](https://gnu.org)
-[![Language: C](https://shields.io)](https://wikipedia.org)
-[![Platform: Linux | Windows](https://shields.io)](#requirements)
-[![Dependencies: zlib | OpenSSL 3](https://shields.io)](#requirements)
-[![Release](https://shields.io)](https://github.com)
-[![PDF/A-1b Isartor](https://shields.io)](#validation-and-robustness)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://gnu.org)
+[![Language: C](https://img.shields.io/badge/Language-C11-00599C.svg?logo=c&logoColor=white)](https://wikipedia.org)
+[![Platform: Linux | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-lightgrey.svg)](#requirements)
+[![Dependencies: zlib | OpenSSL 3](https://img.shields.io/badge/Dependencies-zlib%20%7C%20OpenSSL%203-orange.svg)](#requirements)
+[![Release](https://img.shields.io/github/v/release/Vincenzo1968/vlcPdfTools?color=brightgreen)](https://github.com)
+[![PDF/A-1b Isartor](https://img.shields.io/badge/PDF%2FA--1b%20Isartor-205%2F205%20passed-success.svg)](#validation-and-robustness)
 
 
 A standalone C library and command-line utility for PDF parsing, Unicode text extraction, and direct keyword searching.
