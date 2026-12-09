@@ -13,6 +13,7 @@ BuildRequires:  gcc
 BuildRequires:  libtool
 BuildRequires:  make
 BuildRequires:  openssl-devel
+BuildRequires:  python3
 BuildRequires:  zlib-devel
 
 Requires:       libvlcpdftools%{?_isa} = %{version}-%{release}
