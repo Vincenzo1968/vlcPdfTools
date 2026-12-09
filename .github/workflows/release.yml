@@ -13,7 +13,7 @@ jobs:
   build-deb:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -39,7 +39,7 @@ jobs:
     container:
       image: fedora:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install RPM build dependencies
         run: dnf install -y rpm-build autoconf automake gcc libtool make openssl-devel zlib-devel git tar gzip
       - name: Build .rpm packages
@@ -60,7 +60,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -75,7 +75,7 @@ jobs:
           autoreconf -fi
           ./configure --prefix=/tmp/win-pkg
           make -j"$(nproc)" && make install
-          VER=$(grep -E "^AC_INIT" configure.ac | sed -E "s/.*\[([0-9.]+)\].*/\1/")
+          VER=$(grep -E "^Version:" packaging/rpm/vlcpdftools.spec | awk "{print \$2}")
           mkdir -p "vlcpdftools-${VER}-win64"
           cp -r /tmp/win-pkg/bin /tmp/win-pkg/include /tmp/win-pkg/lib LICENSE README.md LICENSES "vlcpdftools-${VER}-win64/"
           cp /ucrt64/bin/libcrypto-3-x64.dll /ucrt64/bin/zlib1.dll /ucrt64/bin/libwinpthread-1.dll /ucrt64/bin/libgcc_s_seh-1.dll "vlcpdftools-${VER}-win64/bin/" 2>/dev/null || true
