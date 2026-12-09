@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install RPM build dependencies
-        run: dnf install -y rpm-build autoconf automake gcc libtool make openssl-devel zlib-devel
+        run: dnf install -y rpm-build autoconf automake gcc libtool make openssl-devel zlib-devel git tar gzip
       - name: Build .rpm packages
         run: |
           mkdir -p $HOME/rpmbuild/{SOURCES,SPECS}
