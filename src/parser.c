@@ -8502,7 +8502,8 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
             // (Remove CJK/Thai languages from here)
 
             else if (
-                 (c >= 0x0041 && c <= 0x007A) ||
+                 (c >= 0x0041 && c <= 0x005A) ||
+                 (c >= 0x0061 && c <= 0x007A) ||
                  (c >= 0x00C0 && c <= 0x00FF) ||
                  (c >= 0x0100 && c <= 0x017F) ||
                  (c >= 0x0180 && c <= 0x024F) ||
