@@ -53,6 +53,7 @@ autoreconf -fi
 %install
 %make_install
 find %{buildroot} -name "*.la" -delete
+rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 
 %files
 %license LICENSE LICENSES/Unicode-LICENSE.txt LICENSES/Adobe-CMap-Resources-LICENSE.md
