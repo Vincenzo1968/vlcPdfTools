@@ -27,4 +27,21 @@ EXTRA_DIST = \
     tests/test_isartor.sh \
     tests/benchmark_pdftotext.sh \
     tests/genera_pdf_cf.sh \
-    tests/README.md
+    tests/README.md \
+    tests/latex/build_pdfs.sh \
+    tests/latex/lua_test.tex \
+    tests/latex/xe_test.tex \
+    tests/latex/test_bengalese.tex \
+    tests/latex/test_cinese_tradizionale.tex \
+    tests/latex/test_coreano.tex \
+    tests/latex/test_hindi.tex \
+    tests/latex/test_kannada.tex \
+    tests/latex/test_multilingua.tex \
+    tests/latex/test_multilingua_all.tex \
+    tests/latex/test_tamil.tex \
+    tests/latex/test_telugu.tex
+
+DISTCLEANFILES = AAA_vlcpdftools_parsing_errors.txt
+
+distclean-local:
+	-rm -rf test-generated-latex test-reports

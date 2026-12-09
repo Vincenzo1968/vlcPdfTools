@@ -21,12 +21,21 @@ MY_PDF_PROJECT_DIR="$(cd -- "$MY_PDF_SCRIPTS_DIR/.." && pwd -P)"
 
 : "${MY_PDF_PATH:=$MY_PDF_SCRIPTS_DIR/fixtures}"
 : "${MY_PDF_TEST_CF:=$MY_PDF_SCRIPTS_DIR/generated/crypt}"
-: "${MY_PDF_TEST_LATEX:=$MY_PDF_SCRIPTS_DIR/generated/latex}"
-: "${MY_PDF_REPORT_DIR:=$MY_PDF_SCRIPTS_DIR/reports}"
+if [[ -w "$MY_PDF_SCRIPTS_DIR" ]]; then
+    : "${MY_PDF_TEST_LATEX:=$MY_PDF_SCRIPTS_DIR/generated/latex}"
+    : "${MY_PDF_REPORT_DIR:=$MY_PDF_SCRIPTS_DIR/reports}"
+else
+    : "${MY_PDF_TEST_LATEX:=$PWD/test-generated-latex}"
+    : "${MY_PDF_REPORT_DIR:=$PWD/test-reports}"
+fi
 
-# --- Executable: installed in the system or built in the source tree ---
+# --- Executable: built in builddir/source tree first, otherwise installed in PATH ---
 if [[ -z "${MY_PDF_SEARCH_EXE:-}" ]]; then
-    if command -v vlcpdftools >/dev/null 2>&1; then
+    if [[ -x "$PWD/examples/c/console/vlcpdftools" ]]; then
+        MY_PDF_SEARCH_EXE="$PWD/examples/c/console/vlcpdftools"
+    elif [[ -x "$MY_PDF_PROJECT_DIR/examples/c/console/vlcpdftools" ]]; then
+        MY_PDF_SEARCH_EXE="$MY_PDF_PROJECT_DIR/examples/c/console/vlcpdftools"
+    elif command -v vlcpdftools >/dev/null 2>&1; then
         MY_PDF_SEARCH_EXE="$(command -v vlcpdftools)"
     else
         MY_PDF_SEARCH_EXE="$MY_PDF_PROJECT_DIR/examples/c/console/vlcpdftools"
