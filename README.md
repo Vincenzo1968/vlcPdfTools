@@ -251,6 +251,27 @@ Here is a direct comparison using a complex, commercially printed newspaper (mul
 *   **Poppler:** Fails completely on rotated text, outputting scrambled characters like `ri gra hap c ar i c he...`
 *   **VlcPdfTools:** Correctly detects the rotation and extracts the text in the exact logical order: `happy hour grattaevinci ricariche`.
 
+**Text extraction output comparison (excerpt):**
+
+*Poppler (`pdftotext`) — rotated text and merged columns:*
+```text
+ri
+gra
+hap
+c ar i c
+he
+...
+Shotokan Karate Chiari Danneggiamenti Alla Morcelli Repossi premiato per l'anno una testimonianza al reticolo irriguo agonistico 2021-2022 della roggia Baiona delle Quadre
+```
+
+*VlcPdfTools — correct rotation and separated blocks:*
+```text
+h a p p y h o u r g r a t t a e v i n c i r i c a r i c h e
+...
+Shotokan Karate Chiari premiato per l'anno agonistico 2021-2022
+Danneggiamenti al reticolo irriguo della roggia Baiona
+Alla Morcelli Repossi una testimonianza delle Quadre
+```
 **Visual Proof:**
 
 <img src="docs/images/chiari_01.png" alt="Original newspaper page layout" width="800">
