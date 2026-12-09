@@ -342,6 +342,13 @@ This document contains Italian, Arabic, Hebrew, Hindi, Thai, Japanese, and Simpl
 
 These aggregate tests demonstrate the range of scripts covered by the current test material. They should not be interpreted as proof of complete support for every PDF using those writing systems: results can vary with the PDF producer, embedded fonts, character maps, and text encoding.
 
+#### `lua_test.pdf` and `xe_test.pdf` (25-language engine comparison)
+
+Two extended test documents (`tests/latex/lua_test.tex` and `tests/latex/xe_test.tex`) exercise **25 languages and writing systems** across both LuaLaTeX and XeLaTeX engines, adding European diacritics and ligatures (French, German, Portuguese, Polish, Turkish, Romanian) as well as Tamil, Telugu, and Kannada alongside the scripts in `test_multilingua_all.pdf`.
+
+- **`lua_test.pdf` (LuaLaTeX):** VlcPdfTools extracts all 25 language sections cleanly, including complex Indic vowel signs and bidirectional RTL text.
+- **`xe_test.pdf` (XeLaTeX):** VlcPdfTools accurately reconstructs RTL ordering, Korean Hangul spacing, Tamil vowel composition, and Georgian/Armenian punctuation, even where `xdvipdfmx` emits incomplete `ToUnicode` mappings for complex Indic conjuncts.
+
 ### Current limitations and areas for improvement
 
 The examples above are encouraging, but they represent a limited set of test documents. Further testing is needed with PDFs produced by different applications, using different fonts and encoding strategies.
