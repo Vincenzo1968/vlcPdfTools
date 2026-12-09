@@ -41,6 +41,31 @@ VlcPdfTools is a structural text parser, not a PDF page renderer or an OCR appli
 - Native, clean handling of bidirectional (Bidi) text for RTL languages without invisible control-character pollution.
 - Accurate reconstruction of complex scripts (e.g., Indic ligatures, Arabic lam-alef connections).
 
+## Prebuilt Packages & Distribution Repositories
+
+### Fedora / RHEL (COPR)
+
+Official RPM packages (`vlcpdftools`, `libvlcpdftools`, and `libvlcpdftools-devel`) are available via [Fedora COPR](https://copr.fedorainfracloud.org/coprs/vincenzo1968/vlcpdftools/):
+
+```bash
+sudo dnf copr enable vincenzo1968/vlcpdftools
+sudo dnf install vlcpdftools libvlcpdftools-devel
+```
+
+### Debian / Ubuntu (`.deb` & WNPP)
+
+Prebuilt `.deb` packages (`vlcpdftools`, `libvlcpdftools0`, `libvlcpdftools-dev`) are attached to each [GitHub Release](https://github.com/Vincenzo1968/vlcPdfTools/releases/latest):
+
+```bash
+sudo apt install ./libvlcpdftools0_*.deb ./libvlcpdftools-dev_*.deb ./vlcpdftools_*.deb
+```
+
+Debian packaging files are maintained under `packaging/debian/` (tracked upstream at [Debian Bug #1156940](https://debian.org)).
+
+### Windows (`x86_64`)
+
+A standalone precompiled archive (`vlcpdftools-*-win64.zip`) including `vlcpdftools.exe`, `libvlcpdftools-0.dll`, headers, and runtime DLLs is available on the [GitHub Releases](https://github.com/Vincenzo1968/vlcPdfTools/releases/latest) page.
+
 ## Requirements
 
 The current build uses:
