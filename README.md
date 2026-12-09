@@ -4,7 +4,7 @@
 
 [![License: GPL v3](https://shields.io)](https://gnu.org)
 [![Language: C](https://shields.io)](https://wikipedia.org)
-[![Platform: Linux](https://shields.io)](https://kernel.org)
+[![Platform: Linux | Windows](https://shields.io)](#requirements)
 [![Dependencies: zlib | OpenSSL 3](https://shields.io)](#requirements)
 [![Release](https://shields.io)](https://github.com)
 [![PDF/A-1b Isartor](https://shields.io)](#validation-and-robustness)
