@@ -90,3 +90,4 @@ ltmain.sh
 *.trs
 test-suite.log
 test-driver
+src/vlcpdftools.h

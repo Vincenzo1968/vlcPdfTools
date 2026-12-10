@@ -76,9 +76,9 @@ VLCPDF_BEGIN_DECLS
 /* ---------------------------------------------------------------------------
  * 2. Version
  * -------------------------------------------------------------------------*/
-#define VLCPDF_VERSION_MAJOR 0
-#define VLCPDF_VERSION_MINOR 1
-#define VLCPDF_VERSION_PATCH 0
+#define VLCPDF_VERSION_MAJOR @VLCPDF_VERSION_MAJOR@
+#define VLCPDF_VERSION_MINOR @VLCPDF_VERSION_MINOR@
+#define VLCPDF_VERSION_PATCH @VLCPDF_VERSION_PATCH@
 
 /* Runtime version (static string, do not free), e.g., "0.1.0". 
 * Useful for verifying that the loaded .so/.dll matches the headers used. */

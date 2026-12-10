@@ -70,7 +70,7 @@ endif
 # Export list for MSVC (lib.exe /DEF:vlcpdftools.def): generated from the public header.
 #   make vlcpdftools.def
 vlcpdftools.def: vlcpdftools.h
-	( echo "EXPORTS"; sed -n 's/.*VLCPDF_CALL *\(vlcpdf_[A-Za-z0-9_]*\) *(.*/    \1/p' $(srcdir)/vlcpdftools.h ) > $@
+	( echo "EXPORTS"; sed -n 's/.*VLCPDF_CALL *\(vlcpdf_[A-Za-z0-9_]*\) *(.*/    \1/p' $< ) > $@
 
 CLEANFILES = vlcpdftools.def
 

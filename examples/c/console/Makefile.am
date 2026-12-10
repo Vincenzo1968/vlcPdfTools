@@ -9,9 +9,9 @@ vlcpdftools_SOURCES = \
 vlcpdftools_CFLAGS = -Wall -W -pedantic
 
 if DEBUG_BUILD
-vlcpdftools_CPPFLAGS = -I$(top_srcdir)/src -DVLCPDFTOOLS_BUILD_DEBUG=1
+vlcpdftools_CPPFLAGS = -I$(top_srcdir)/src -I$(top_builddir)/src -DVLCPDFTOOLS_BUILD_DEBUG=1
 else
-vlcpdftools_CPPFLAGS = -I$(top_srcdir)/src -DVLCPDFTOOLS_BUILD_RELEASE=1
+vlcpdftools_CPPFLAGS = -I$(top_srcdir)/src -I$(top_builddir)/src -DVLCPDFTOOLS_BUILD_RELEASE=1
 endif
 
 if SHOW_TIME

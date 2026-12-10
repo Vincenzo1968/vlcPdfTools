@@ -1,8 +1,21 @@
 AC_PREREQ([2.69])
 
-AC_INIT([vlcpdftools],[ 1.1.0],[vincenzolocicero68@gmail.com])
+AC_INIT([vlcpdftools],[1.1.0],[vincenzolocicero68@gmail.com])
+
+m4_define([vlcpdf_ver_major], [m4_bpatsubst(AC_PACKAGE_VERSION, [^\([0-9]+\)\..*], [\1])])
+m4_define([vlcpdf_ver_minor], [m4_bpatsubst(AC_PACKAGE_VERSION, [^[0-9]+\.\([0-9]+\)\..*], [\1])])
+m4_define([vlcpdf_ver_patch], [m4_bpatsubst(AC_PACKAGE_VERSION, [^[0-9]+\.[0-9]+\.\([0-9]+\).*], [\1])])
+
+VLCPDF_VERSION_MAJOR=vlcpdf_ver_major
+VLCPDF_VERSION_MINOR=vlcpdf_ver_minor
+VLCPDF_VERSION_PATCH=vlcpdf_ver_patch
+
+AC_SUBST([VLCPDF_VERSION_MAJOR])
+AC_SUBST([VLCPDF_VERSION_MINOR])
+AC_SUBST([VLCPDF_VERSION_PATCH])
+
 AC_CONFIG_SRCDIR([src/vlcpdf_api.c])
-AC_CONFIG_FILES([Makefile src/Makefile vlcpdftools.pc
+AC_CONFIG_FILES([Makefile src/Makefile src/vlcpdftools.h vlcpdftools.pc
                  examples/Makefile
                  examples/c/console/Makefile
                  examples/c/gtk4/Makefile
