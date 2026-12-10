@@ -9,7 +9,7 @@ license=("GPL-3.0-or-later" "BSD-3-Clause" "Unicode-3.0")
 depends=("glibc" "openssl" "zlib")
 makedepends=("autoconf" "automake" "libtool" "gcc" "make")
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=("f3ca396c15acb5e032587d69c4999ac43bb23b9dcbad9fd848a298d93cad0681")
+sha256sums=("f022e17e2769382eee3c1e56e3b8a10108df211d28365ec8feb14e15efeb4dd6")
 
 build() {
   cd "vlcPdfTools-${pkgver}"
