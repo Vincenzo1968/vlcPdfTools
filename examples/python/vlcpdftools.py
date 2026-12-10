@@ -89,6 +89,9 @@ def _sig(name, restype, *argtypes):
 
 _Ctx = ctypes.c_void_p
 _GetVersion = _sig("vlcpdf_GetVersion", ctypes.c_char_p)
+_GetVersionNumbers = _sig("vlcpdf_GetVersionNumbers", None, ctypes.POINTER(ctypes.c_int32),
+                          ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32))
+_IsCompatible = _sig("vlcpdf_IsCompatible", ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)
 _StatusString = _sig("vlcpdf_StatusString", ctypes.c_char_p, ctypes.c_int)
 _GetLastError = _sig("vlcpdf_GetLastError", ctypes.c_char_p, _Ctx)
 _Init = _sig("vlcpdf_Init", ctypes.c_int)
@@ -114,6 +117,16 @@ _init_count = 0
 
 def version():
     return _GetVersion().decode("utf-8")
+
+
+def version_numbers():
+    maj, min_, pat = ctypes.c_int32(), ctypes.c_int32(), ctypes.c_int32()
+    _GetVersionNumbers(ctypes.byref(maj), ctypes.byref(min_), ctypes.byref(pat))
+    return (maj.value, min_.value, pat.value)
+
+
+def is_compatible(major, minor=0, patch=0):
+    return bool(_IsCompatible(major, minor, patch))
 
 
 def status_string(status):

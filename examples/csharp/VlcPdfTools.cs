@@ -44,6 +44,8 @@ namespace VlcPdfTools
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void MessageCb(IntPtr user, int level, IntPtr file, IntPtr message);
 
         [DllImport(Lib)] public static extern IntPtr vlcpdf_GetVersion();
+        [DllImport(Lib)] public static extern void vlcpdf_GetVersionNumbers(out int major, out int minor, out int patch);
+        [DllImport(Lib)] public static extern int vlcpdf_IsCompatible(int reqMajor, int reqMinor, int reqPatch);
         [DllImport(Lib)] public static extern IntPtr vlcpdf_StatusString(int status);
         [DllImport(Lib)] public static extern IntPtr vlcpdf_GetLastError(IntPtr ctx);
         [DllImport(Lib)] public static extern int vlcpdf_Init();
@@ -71,6 +73,12 @@ namespace VlcPdfTools
             if (st != 0) throw new VlcPdfException((Status)st, "vlcpdf_Init failed");
         }
         public static string Version => Marshal.PtrToStringUTF8(Native.vlcpdf_GetVersion()) ?? "";
+        public static (int Major, int Minor, int Patch) VersionNumbers
+        {
+            get { Native.vlcpdf_GetVersionNumbers(out int maj, out int min, out int pat); return (maj, min, pat); }
+        }
+        public static bool IsCompatible(int reqMajor, int reqMinor = 0, int reqPatch = 0)
+            => Native.vlcpdf_IsCompatible(reqMajor, reqMinor, reqPatch) != 0;
         public static string StatusString(Status s) => Marshal.PtrToStringUTF8(Native.vlcpdf_StatusString((int)s)) ?? "";
         public void Dispose() => Native.vlcpdf_Shutdown();
     }

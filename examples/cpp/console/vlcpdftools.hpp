@@ -44,6 +44,14 @@ public:
 	Library &operator=(const Library &) = delete;
 
 	static std::string version() { return vlcpdf_GetVersion(); }
+	static void versionNumbers(std::int32_t &major, std::int32_t &minor, std::int32_t &patch)
+	{
+		vlcpdf_GetVersionNumbers(&major, &minor, &patch);
+	}
+	static bool isCompatible(std::int32_t reqMajor, std::int32_t reqMinor = 0, std::int32_t reqPatch = 0)
+	{
+		return vlcpdf_IsCompatible(reqMajor, reqMinor, reqPatch) != 0;
+	}
 };
 
 class Context

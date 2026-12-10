@@ -83,6 +83,10 @@ VLCPDF_BEGIN_DECLS
 /* Runtime version (static string, do not free), e.g., "0.1.0". 
 * Useful for verifying that the loaded .so/.dll matches the headers used. */
 VLCPDF_API const char * VLCPDF_CALL vlcpdf_GetVersion(void);
+VLCPDF_API void         VLCPDF_CALL vlcpdf_GetVersionNumbers(int32_t *major, int32_t *minor, int32_t *patch);
+VLCPDF_API int32_t      VLCPDF_CALL vlcpdf_IsCompatible(int32_t req_major, int32_t req_minor, int32_t req_patch);
+
+#define VLCPDF_CHECK_ABI() vlcpdf_IsCompatible(VLCPDF_VERSION_MAJOR, VLCPDF_VERSION_MINOR, VLCPDF_VERSION_PATCH)
 
 /* ---------------------------------------------------------------------------
  * 3. Status / errors

@@ -57,6 +57,24 @@ const char * VLCPDF_CALL vlcpdf_GetVersion(void)
 	return VERSION;
 }
 
+void VLCPDF_CALL vlcpdf_GetVersionNumbers(int32_t *major, int32_t *minor, int32_t *patch)
+{
+	if ( NULL != major ) *major = VLCPDF_VERSION_MAJOR;
+	if ( NULL != minor ) *minor = VLCPDF_VERSION_MINOR;
+	if ( NULL != patch ) *patch = VLCPDF_VERSION_PATCH;
+}
+
+int32_t VLCPDF_CALL vlcpdf_IsCompatible(int32_t req_major, int32_t req_minor, int32_t req_patch)
+{
+	if ( VLCPDF_VERSION_MAJOR != req_major )
+		return 0;
+	if ( VLCPDF_VERSION_MINOR > req_minor )
+		return 1;
+	if ( VLCPDF_VERSION_MINOR < req_minor )
+		return 0;
+	return (VLCPDF_VERSION_PATCH >= req_patch) ? 1 : 0;
+}
+
 const char * VLCPDF_CALL vlcpdf_StatusString(vlcpdf_Status status)
 {
 	switch ( status )

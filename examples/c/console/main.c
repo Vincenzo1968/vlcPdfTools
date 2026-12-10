@@ -239,6 +239,14 @@ int main(int argc, char **argv)
 	}
 #endif
 
+	if ( !VLCPDF_CHECK_ABI() )
+	{
+		fprintf(stderr, "ERROR: incompatible libvlcpdftools version (header %d.%d.%d, runtime %s).\n",
+		        VLCPDF_VERSION_MAJOR, VLCPDF_VERSION_MINOR, VLCPDF_VERSION_PATCH, vlcpdf_GetVersion());
+		retValue = EXIT_FAILURE;
+		goto uscita;
+	}
+
 	if ( VLCPDF_OK != vlcpdf_Init() )
 	{
 		fprintf(stderr, "ERROR: global OpenSSL initialization failed.\n");
