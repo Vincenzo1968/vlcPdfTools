@@ -28,7 +28,7 @@ jobs:
           tar xzf "$TARBALL" -C /tmp/deb-build
           cp -r packaging/debian "/tmp/deb-build/vlcpdftools-${VER}/"
           cd "/tmp/deb-build/vlcpdftools-${VER}" && dpkg-buildpackage -us -uc -b
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             vlcpdftools-*.tar.gz
@@ -50,7 +50,7 @@ jobs:
           cp packaging/rpm/vlcpdftools.spec $HOME/rpmbuild/SPECS/
           rpmbuild -bb $HOME/rpmbuild/SPECS/vlcpdftools.spec
           cp $HOME/rpmbuild/RPMS/*/*.rpm .
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: "*.rpm"
 
@@ -80,6 +80,6 @@ jobs:
           cp -r /tmp/win-pkg/bin /tmp/win-pkg/include /tmp/win-pkg/lib LICENSE README.md LICENSES "vlcpdftools-${VER}-win64/"
           cp /ucrt64/bin/libcrypto-3-x64.dll /ucrt64/bin/zlib1.dll /ucrt64/bin/libwinpthread-1.dll /ucrt64/bin/libgcc_s_seh-1.dll "vlcpdftools-${VER}-win64/bin/" 2>/dev/null || true
           zip -r "vlcpdftools-${VER}-win64.zip" "vlcpdftools-${VER}-win64"
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: "vlcpdftools-*-win64.zip"
