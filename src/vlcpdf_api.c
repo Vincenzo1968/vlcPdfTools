@@ -52,51 +52,66 @@ static vlcpdf_Status RunParse(vlcpdf_Context *ctx, FilesList *pList, int bSingle
 
 /* ------------------------------------------------------------------------ */
 
-const char * VLCPDF_CALL vlcpdf_GetVersion(void)
+const char *VLCPDF_CALL vlcpdf_GetVersion(void)
 {
 	return VERSION;
 }
 
 void VLCPDF_CALL vlcpdf_GetVersionNumbers(int32_t *major, int32_t *minor, int32_t *patch)
 {
-	if ( NULL != major ) *major = VLCPDF_VERSION_MAJOR;
-	if ( NULL != minor ) *minor = VLCPDF_VERSION_MINOR;
-	if ( NULL != patch ) *patch = VLCPDF_VERSION_PATCH;
+	if (NULL != major)
+		*major = VLCPDF_VERSION_MAJOR;
+	if (NULL != minor)
+		*minor = VLCPDF_VERSION_MINOR;
+	if (NULL != patch)
+		*patch = VLCPDF_VERSION_PATCH;
 }
 
 int32_t VLCPDF_CALL vlcpdf_IsCompatible(int32_t req_major, int32_t req_minor, int32_t req_patch)
 {
-	if ( VLCPDF_VERSION_MAJOR != req_major )
+	if (VLCPDF_VERSION_MAJOR != req_major)
 		return 0;
-	if ( VLCPDF_VERSION_MINOR > req_minor )
+	if (VLCPDF_VERSION_MINOR > req_minor)
 		return 1;
-	if ( VLCPDF_VERSION_MINOR < req_minor )
+	if (VLCPDF_VERSION_MINOR < req_minor)
 		return 0;
 	return (VLCPDF_VERSION_PATCH >= req_patch) ? 1 : 0;
 }
 
-const char * VLCPDF_CALL vlcpdf_StatusString(vlcpdf_Status status)
+const char *VLCPDF_CALL vlcpdf_StatusString(vlcpdf_Status status)
 {
-	switch ( status )
+	switch (status)
 	{
-		case VLCPDF_OK:                   return "OK";
-		case VLCPDF_ERR_INVALID_ARGUMENT: return "invalid argument";
-		case VLCPDF_ERR_OUT_OF_MEMORY:    return "out of memory";
-		case VLCPDF_ERR_FILE_OPEN:        return "cannot open file";
-		case VLCPDF_ERR_NOT_A_PDF:        return "not a PDF file";
-		case VLCPDF_ERR_CORRUPTED:        return "corrupted PDF structure";
-		case VLCPDF_ERR_ENCRYPTED:        return "encrypted PDF: password missing or wrong";
-		case VLCPDF_ERR_UNSUPPORTED:      return "unsupported feature";
-		case VLCPDF_ERR_CANCELLED:        return "cancelled by callback";
-		case VLCPDF_ERR_FILE_ERRORS:      return "processed, but with errors on one or more files";
-		case VLCPDF_ERR_INTERNAL:         return "internal error";
-		default:                         return "unknown status";
+	case VLCPDF_OK:
+		return "OK";
+	case VLCPDF_ERR_INVALID_ARGUMENT:
+		return "invalid argument";
+	case VLCPDF_ERR_OUT_OF_MEMORY:
+		return "out of memory";
+	case VLCPDF_ERR_FILE_OPEN:
+		return "cannot open file";
+	case VLCPDF_ERR_NOT_A_PDF:
+		return "not a PDF file";
+	case VLCPDF_ERR_CORRUPTED:
+		return "corrupted PDF structure";
+	case VLCPDF_ERR_ENCRYPTED:
+		return "encrypted PDF: password missing or wrong";
+	case VLCPDF_ERR_UNSUPPORTED:
+		return "unsupported feature";
+	case VLCPDF_ERR_CANCELLED:
+		return "cancelled by callback";
+	case VLCPDF_ERR_FILE_ERRORS:
+		return "processed, but with errors on one or more files";
+	case VLCPDF_ERR_INTERNAL:
+		return "internal error";
+	default:
+		return "unknown status";
 	}
 }
 
-const char * VLCPDF_CALL vlcpdf_GetLastError(const vlcpdf_Context *ctx)
+const char *VLCPDF_CALL vlcpdf_GetLastError(const vlcpdf_Context *ctx)
 {
-	if ( NULL == ctx )
+	if (NULL == ctx)
 		return "";
 	return ctx->szLastError;
 }
@@ -105,7 +120,7 @@ const char * VLCPDF_CALL vlcpdf_GetLastError(const vlcpdf_Context *ctx)
 
 vlcpdf_Status VLCPDF_CALL vlcpdf_Init(void)
 {
-	if ( !PdfCryptoInitialize() )
+	if (!PdfCryptoInitialize())
 		return VLCPDF_ERR_INTERNAL;
 	return VLCPDF_OK;
 }
@@ -121,10 +136,10 @@ static void FreeWordsToSearch(Params *pParams)
 {
 	int i;
 
-	if ( NULL == pParams->pWordsToSearchArray )
+	if (NULL == pParams->pWordsToSearchArray)
 		return;
 
-	for ( i = 0; i < pParams->countWordsToSearch; i++ )
+	for (i = 0; i < pParams->countWordsToSearch; i++)
 		free(pParams->pWordsToSearchArray[i]);
 
 	free(pParams->pWordsToSearchArray);
@@ -132,10 +147,10 @@ static void FreeWordsToSearch(Params *pParams)
 	pParams->countWordsToSearch = 0;
 }
 
-vlcpdf_Context * VLCPDF_CALL vlcpdf_CreateContext(void)
+vlcpdf_Context *VLCPDF_CALL vlcpdf_CreateContext(void)
 {
-	vlcpdf_Context *ctx = (vlcpdf_Context*)calloc(1, sizeof(vlcpdf_Context));
-	if ( NULL == ctx )
+	vlcpdf_Context *ctx = (vlcpdf_Context *)calloc(1, sizeof(vlcpdf_Context));
+	if (NULL == ctx)
 		return NULL;
 
 	// Same initial values ​​as the command-line program (main.c).
@@ -150,7 +165,7 @@ vlcpdf_Context * VLCPDF_CALL vlcpdf_CreateContext(void)
 	ctx->params.nSortGlyphs = SORT_GLYPHS_BY_APPEARANCE;
 	ctx->params.szOutputFile[0] = '\0';
 	ctx->params.fpOutput = NULL;
-	ctx->params.fpErrors = NULL;   // The log file, if needed, belongs to the caller (message callback)
+	ctx->params.fpErrors = NULL; // The log file, if needed, belongs to the caller (message callback)
 
 	checkEndianness(&(ctx->params));
 
@@ -159,7 +174,7 @@ vlcpdf_Context * VLCPDF_CALL vlcpdf_CreateContext(void)
 
 void VLCPDF_CALL vlcpdf_DestroyContext(vlcpdf_Context *ctx)
 {
-	if ( NULL == ctx )
+	if (NULL == ctx)
 		return;
 
 	FreeWordsToSearch(&(ctx->params));
@@ -171,46 +186,51 @@ void VLCPDF_CALL vlcpdf_DestroyContext(vlcpdf_Context *ctx)
 
 void VLCPDF_CALL vlcpdf_SetPageTextCallback(vlcpdf_Context *ctx, vlcpdf_PageTextCallback cb, void *user_data)
 {
-	if ( NULL == ctx ) return;
+	if (NULL == ctx)
+		return;
 	ctx->params.pfnPageText = cb;
 	ctx->params.pPageTextUser = user_data;
 }
 
 void VLCPDF_CALL vlcpdf_SetWordFoundCallback(vlcpdf_Context *ctx, vlcpdf_WordFoundCallback cb, void *user_data)
 {
-	if ( NULL == ctx ) return;
+	if (NULL == ctx)
+		return;
 	ctx->params.pfnWordFound = cb;
 	ctx->params.pWordFoundUser = user_data;
 }
 
 void VLCPDF_CALL vlcpdf_SetPageStartCallback(vlcpdf_Context *ctx, vlcpdf_PageStartCallback cb, void *user_data)
 {
-	if ( NULL == ctx ) return;
+	if (NULL == ctx)
+		return;
 	ctx->params.pfnPageStart = cb;
 	ctx->params.pPageStartUser = user_data;
 }
 
 void VLCPDF_CALL vlcpdf_SetFileStartCallback(vlcpdf_Context *ctx, vlcpdf_FileStartCallback cb, void *user_data)
 {
-	if ( NULL == ctx ) return;
+	if (NULL == ctx)
+		return;
 	ctx->params.pfnFileStart = cb;
 	ctx->params.pFileStartUser = user_data;
 }
 
 void VLCPDF_CALL vlcpdf_SetMessageCallback(vlcpdf_Context *ctx, vlcpdf_MessageCallback cb, void *user_data)
 {
-	if ( NULL == ctx ) return;
+	if (NULL == ctx)
+		return;
 	ctx->params.pfnMessage = cb;
 	ctx->params.pMessageUser = user_data;
 }
 
 // Adapter: from the internal callback (pUser = context) to the public one.
 static int PasswordAdapter(void *pUser, const char *pdf_filename, const char *error_msg,
-                           char *out_password, size_t max_len, size_t *out_len)
+						   char *out_password, size_t max_len, size_t *out_len)
 {
-	vlcpdf_Context *ctx = (vlcpdf_Context*)pUser;
+	vlcpdf_Context *ctx = (vlcpdf_Context *)pUser;
 
-	if ( NULL == ctx || NULL == ctx->pfnPassword )
+	if (NULL == ctx || NULL == ctx->pfnPassword)
 		return 0;
 
 	return ctx->pfnPassword(ctx->pPasswordUser, pdf_filename, error_msg, out_password, max_len, out_len);
@@ -218,7 +238,8 @@ static int PasswordAdapter(void *pUser, const char *pdf_filename, const char *er
 
 void VLCPDF_CALL vlcpdf_SetPasswordCallback(vlcpdf_Context *ctx, vlcpdf_PasswordCallback cb, void *user_data)
 {
-	if ( NULL == ctx ) return;
+	if (NULL == ctx)
+		return;
 	ctx->pfnPassword = cb;
 	ctx->pPasswordUser = user_data;
 	SetOnUserPasswordCallback(&(ctx->params), (NULL != cb) ? PasswordAdapter : NULL, ctx);
@@ -232,43 +253,63 @@ void VLCPDF_CALL vlcpdf_SetPasswordCallback(vlcpdf_Context *ctx, vlcpdf_Password
 // Returns the number of wchar_t characters written, or -1 if the sequence is invalid or does not fit within 'cap'.
 static int Utf8ToWide(const char *s, wchar_t *out, int cap)
 {
-	const unsigned char *p = (const unsigned char*)s;
+	const unsigned char *p = (const unsigned char *)s;
 	int n = 0;
 
-	while ( *p )
+	while (*p)
 	{
 		uint32_t cp;
 		int extra;
 
-		if ( *p < 0x80 )                { cp = *p; extra = 0; }
-		else if ( (*p & 0xE0) == 0xC0 ) { cp = *p & 0x1F; extra = 1; }
-		else if ( (*p & 0xF0) == 0xE0 ) { cp = *p & 0x0F; extra = 2; }
-		else if ( (*p & 0xF8) == 0xF0 ) { cp = *p & 0x07; extra = 3; }
-		else return -1;
+		if (*p < 0x80)
+		{
+			cp = *p;
+			extra = 0;
+		}
+		else if ((*p & 0xE0) == 0xC0)
+		{
+			cp = *p & 0x1F;
+			extra = 1;
+		}
+		else if ((*p & 0xF0) == 0xE0)
+		{
+			cp = *p & 0x0F;
+			extra = 2;
+		}
+		else if ((*p & 0xF8) == 0xF0)
+		{
+			cp = *p & 0x07;
+			extra = 3;
+		}
+		else
+			return -1;
 		p++;
 
-		while ( extra-- > 0 )
+		while (extra-- > 0)
 		{
-			if ( (*p & 0xC0) != 0x80 ) return -1;
+			if ((*p & 0xC0) != 0x80)
+				return -1;
 			cp = (cp << 6) | (*p & 0x3F);
 			p++;
 		}
 
-		if ( cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) )
+		if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
 			return -1;
 
-		#if defined(_WIN32) || defined(_WIN64)
-		if ( cp >= 0x10000 )   // wchar_t to 16 bit: surrogate couple
+#if defined(_WIN32) || defined(_WIN64)
+		if (cp >= 0x10000) // wchar_t to 16 bit: surrogate couple
 		{
-			if ( n + 2 > cap ) return -1;
+			if (n + 2 > cap)
+				return -1;
 			cp -= 0x10000;
 			out[n++] = (wchar_t)(0xD800 + (cp >> 10));
 			out[n++] = (wchar_t)(0xDC00 + (cp & 0x3FF));
 			continue;
 		}
-		#endif
+#endif
 
-		if ( n + 1 > cap ) return -1;
+		if (n + 1 > cap)
+			return -1;
 		out[n++] = (wchar_t)cp;
 	}
 
@@ -278,28 +319,28 @@ static int Utf8ToWide(const char *s, wchar_t *out, int cap)
 
 vlcpdf_Status VLCPDF_CALL vlcpdf_SetSearchWords(vlcpdf_Context *ctx, const char *utf8_words)
 {
-	if ( NULL == ctx )
+	if (NULL == ctx)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 
 	FreeWordsToSearch(&(ctx->params));
 	ctx->params.szWordsToSearch[0] = L'\0';
 
-	if ( NULL == utf8_words || '\0' == utf8_words[0] )
+	if (NULL == utf8_words || '\0' == utf8_words[0])
 		return VLCPDF_OK;
 
-	if ( Utf8ToWide(utf8_words, ctx->params.szWordsToSearch, MAX_LEN_STR) < 0 )
+	if (Utf8ToWide(utf8_words, ctx->params.szWordsToSearch, MAX_LEN_STR) < 0)
 	{
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "search words: invalid UTF-8 or text too long");
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 	}
 
 	// The array of words must be allocated beforehand (mySplitWords populates it), just as the command-line program does.
-	ctx->params.pWordsToSearchArray = (wchar_t**)calloc(MAX_WORDS_TO_SEARCH, sizeof(wchar_t*));
-	if ( NULL == ctx->params.pWordsToSearchArray )
+	ctx->params.pWordsToSearchArray = (wchar_t **)calloc(MAX_WORDS_TO_SEARCH, sizeof(wchar_t *));
+	if (NULL == ctx->params.pWordsToSearchArray)
 		return VLCPDF_ERR_OUT_OF_MEMORY;
 	ctx->params.countWordsToSearch = 0;
 
-	if ( !mySplitWords(&(ctx->params), ctx->params.szWordsToSearch) )
+	if (!mySplitWords(&(ctx->params), ctx->params.szWordsToSearch))
 	{
 		FreeWordsToSearch(&(ctx->params));
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "search words: cannot split the query");
@@ -311,10 +352,10 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetSearchWords(vlcpdf_Context *ctx, const char 
 
 vlcpdf_Status VLCPDF_CALL vlcpdf_SetPageRange(vlcpdf_Context *ctx, int32_t first, int32_t last)
 {
-	if ( NULL == ctx )
+	if (NULL == ctx)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 
-	if ( first > 0 && last > 0 && first > last )
+	if (first > 0 && last > 0 && first > last)
 	{
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "page range: first page greater than last page");
 		return VLCPDF_ERR_INVALID_ARGUMENT;
@@ -328,31 +369,31 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetPageRange(vlcpdf_Context *ctx, int32_t first
 
 vlcpdf_Status VLCPDF_CALL vlcpdf_SetOptionInt(vlcpdf_Context *ctx, vlcpdf_Option option, int64_t value)
 {
-	if ( NULL == ctx )
+	if (NULL == ctx)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 
-	switch ( option )
+	switch (option)
 	{
-		case VLCPDF_OPT_SORT_GLYPHS:
-			ctx->params.nSortGlyphs = value ? SORT_GLYPHS_BY_ROW : SORT_GLYPHS_BY_APPEARANCE;
-			return VLCPDF_OK;
-		case VLCPDF_OPT_SHOW_ERRORS:
-			ctx->params.bShowErrors = value ? 1 : 0;
-			return VLCPDF_OK;
-		case VLCPDF_OPT_SHOW_WARNINGS:
-			ctx->params.bShowWarnings = value ? 1 : 0;
-			return VLCPDF_OK;
-		case VLCPDF_OPT_MATCH_MODE:
-			if ( value < VLCPDF_MATCH_WORD || value > VLCPDF_MATCH_CONTAINS )
-			{
-				snprintf(ctx->szLastError, sizeof(ctx->szLastError), "invalid match mode %lld", (long long)value);
-				return VLCPDF_ERR_INVALID_ARGUMENT;
-			}
-			ctx->params.nMatchMode = (int)value;
-			return VLCPDF_OK;
-		default:
-			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "unknown option %d", (int)option);
+	case VLCPDF_OPT_SORT_GLYPHS:
+		ctx->params.nSortGlyphs = value ? SORT_GLYPHS_BY_ROW : SORT_GLYPHS_BY_APPEARANCE;
+		return VLCPDF_OK;
+	case VLCPDF_OPT_SHOW_ERRORS:
+		ctx->params.bShowErrors = value ? 1 : 0;
+		return VLCPDF_OK;
+	case VLCPDF_OPT_SHOW_WARNINGS:
+		ctx->params.bShowWarnings = value ? 1 : 0;
+		return VLCPDF_OK;
+	case VLCPDF_OPT_MATCH_MODE:
+		if (value < VLCPDF_MATCH_WORD || value > VLCPDF_MATCH_CONTAINS)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "invalid match mode %lld", (long long)value);
 			return VLCPDF_ERR_INVALID_ARGUMENT;
+		}
+		ctx->params.nMatchMode = (int)value;
+		return VLCPDF_OK;
+	default:
+		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "unknown option %d", (int)option);
+		return VLCPDF_ERR_INVALID_ARGUMENT;
 	}
 }
 
@@ -363,17 +404,17 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetOptionInt(vlcpdf_Context *ctx, vlcpdf_Option
 // List with a single file (same logic as main.c: on Linux, name and directory are separate).
 static FilesList *MakeSingleFileList(const char *path)
 {
-	FilesList *pList = (FilesList*)malloc(sizeof(FilesList));
-	if ( NULL == pList )
+	FilesList *pList = (FilesList *)malloc(sizeof(FilesList));
+	if (NULL == pList)
 		return NULL;
 
 	pList->next = NULL;
 
-	#if !defined(_WIN64) && !defined(_WIN32)
+#if !defined(_WIN64) && !defined(_WIN32)
 	{
 		const char *pSlash = strrchr(path, '/');
 
-		if ( NULL == pSlash )
+		if (NULL == pSlash)
 		{
 			// Name without a folder: Parse constructs "folder/name", so you need "./name" (using "" would result in "/name").
 			strcpy(pList->myPathName, ".");
@@ -387,9 +428,9 @@ static FilesList *MakeSingleFileList(const char *path)
 			strcpy(pList->myFileName, pSlash + 1);
 		}
 	}
-	#else
+#else
 	strcpy(pList->myFileName, path);
-	#endif
+#endif
 
 	return pList;
 }
@@ -405,20 +446,20 @@ static vlcpdf_Status RunParse(vlcpdf_Context *ctx, FilesList *pList, int bSingle
 	ctx->params.bCancelRequested = 0;
 	ctx->szLastError[0] = '\0';
 
-	if ( !Parse(&(ctx->params), pList) )
+	if (!Parse(&(ctx->params), pList))
 	{
 		st = VLCPDF_ERR_FILE_ERRORS;
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "one or more files could not be processed");
 	}
 
 	// One file skipped because it was encrypted (password missing/incorrect/cancelled): specific status.
-	if ( VLCPDF_OK == st && 1 == bSingleFile && ctx->params.nTotFilesSkippedForPassword > 0 )
+	if (VLCPDF_OK == st && 1 == bSingleFile && ctx->params.nTotFilesSkippedForPassword > 0)
 	{
 		st = VLCPDF_ERR_ENCRYPTED;
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "encrypted file skipped: password missing, wrong or request cancelled");
 	}
 
-	if ( ctx->params.bCancelRequested )
+	if (ctx->params.bCancelRequested)
 	{
 		st = VLCPDF_ERR_CANCELLED;
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cancelled by a callback");
@@ -432,14 +473,14 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ProcessFile(vlcpdf_Context *ctx, const char *ut
 	FilesList *pList;
 	vlcpdf_Status st;
 
-	if ( NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR )
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 
 	strcpy(ctx->params.szFilePdf, utf8_path);
 	ctx->params.szPath[0] = '\0';
 
 	pList = MakeSingleFileList(utf8_path);
-	if ( NULL == pList )
+	if (NULL == pList)
 		return VLCPDF_ERR_OUT_OF_MEMORY;
 
 	st = RunParse(ctx, pList, 1);
@@ -455,43 +496,43 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ProcessDirectory(vlcpdf_Context *ctx, const cha
 	vlcpdf_Status st;
 	int bIsDir;
 
-	if ( NULL == ctx || NULL == utf8_dir || '\0' == utf8_dir[0] || strlen(utf8_dir) >= MAX_LEN_STR )
+	if (NULL == ctx || NULL == utf8_dir || '\0' == utf8_dir[0] || strlen(utf8_dir) >= MAX_LEN_STR)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 
 	strcpy(ctx->params.szPath, utf8_dir);
 	ctx->params.szFilePdf[0] = '\0';
 	ctx->params.bNoSubDirs = recursive ? 0 : 1;
 
-	#if !defined(_WIN64) && !defined(_WIN32)
+#if !defined(_WIN64) && !defined(_WIN32)
 	{
 		struct stat entryInfo;
 
-		if ( lstat(utf8_dir, &entryInfo) != 0 )
+		if (lstat(utf8_dir, &entryInfo) != 0)
 		{
 			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot access '%s'", utf8_dir);
 			return VLCPDF_ERR_FILE_OPEN;
 		}
 		bIsDir = S_ISDIR(entryInfo.st_mode);
-		if ( !bIsDir && !S_ISREG(entryInfo.st_mode) )
+		if (!bIsDir && !S_ISREG(entryInfo.st_mode))
 			return VLCPDF_ERR_INVALID_ARGUMENT;
 	}
-	#else
+#else
 	{
 		DWORD attr = GetFileAttributesA(utf8_dir);
 
-		if ( INVALID_FILE_ATTRIBUTES == attr )
+		if (INVALID_FILE_ATTRIBUTES == attr)
 		{
 			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot access '%s'", utf8_dir);
 			return VLCPDF_ERR_FILE_OPEN;
 		}
 		bIsDir = (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 	}
-	#endif
+#endif
 
-	if ( bIsDir )
+	if (bIsDir)
 	{
 		pList = getFilesRecursive(&(ctx->params), ctx->params.szPath, (int)strlen(utf8_dir), ctx->params.bNoSubDirs, NULL);
-		if ( NULL == pList )
+		if (NULL == pList)
 		{
 			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot build the file list of '%s'", utf8_dir);
 			return VLCPDF_ERR_FILE_OPEN;
@@ -500,7 +541,7 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ProcessDirectory(vlcpdf_Context *ctx, const cha
 	else
 	{
 		pList = MakeSingleFileList(utf8_dir);
-		if ( NULL == pList )
+		if (NULL == pList)
 			return VLCPDF_ERR_OUT_OF_MEMORY;
 	}
 
@@ -512,13 +553,16 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ProcessDirectory(vlcpdf_Context *ctx, const cha
 }
 
 void VLCPDF_CALL vlcpdf_GetStats(const vlcpdf_Context *ctx,
-                               int64_t *files_processed,
-                               int64_t *files_with_errors,
-                               int64_t *files_with_warnings)
+								 int64_t *files_processed,
+								 int64_t *files_with_errors,
+								 int64_t *files_with_warnings)
 {
-	if ( NULL != files_processed )     *files_processed     = (NULL != ctx) ? ctx->params.nTotFilesProcessed : 0;
-	if ( NULL != files_with_errors )   *files_with_errors   = (NULL != ctx) ? ctx->params.nTotFilesWithErrors : 0;
-	if ( NULL != files_with_warnings ) *files_with_warnings = (NULL != ctx) ? ctx->params.nTotFilesWithWarnings : 0;
+	if (NULL != files_processed)
+		*files_processed = (NULL != ctx) ? ctx->params.nTotFilesProcessed : 0;
+	if (NULL != files_with_errors)
+		*files_with_errors = (NULL != ctx) ? ctx->params.nTotFilesWithErrors : 0;
+	if (NULL != files_with_warnings)
+		*files_with_warnings = (NULL != ctx) ? ctx->params.nTotFilesWithWarnings : 0;
 }
 
 void VLCPDF_CALL vlcpdf_Free(void *ptr)

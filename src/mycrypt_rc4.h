@@ -25,50 +25,51 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-// Context of the RC4 state.
-// Each independent operation must use its context.
+	// Context of the RC4 state.
+	// Each independent operation must use its context.
 
-typedef struct
-{
-    uint8_t s[256];
-    uint8_t i;
-    uint8_t j;
-} my_rc4_ctx_t;
+	typedef struct
+	{
+		uint8_t s[256];
+		uint8_t i;
+		uint8_t j;
+	} my_rc4_ctx_t;
 
-// It initiates the RC4 context.
-// Returns 1 in case of success, 0 in case of error.
-// If ctx is valid but the key is not, the context is reset.
+	// It initiates the RC4 context.
+	// Returns 1 in case of success, 0 in case of error.
+	// If ctx is valid but the key is not, the context is reset.
 
-int my_rc4_init(my_rc4_ctx_t *ctx, const uint8_t *key, size_t key_len);
+	int my_rc4_init(my_rc4_ctx_t *ctx, const uint8_t *key, size_t key_len);
 
-// Cipher or decrypt data.
-// Returns 1 in case of success, 0 in case of error.
-// Requires an initialized context correctly.
-// Supports coin input and output.
-// If len is zero, it does not change the context and returns 1,
-// provided ctx is not NULL.
+	// Cipher or decrypt data.
+	// Returns 1 in case of success, 0 in case of error.
+	// Requires an initialized context correctly.
+	// Supports coin input and output.
+	// If len is zero, it does not change the context and returns 1,
+	// provided ctx is not NULL.
 
-int my_rc4_crypt(my_rc4_ctx_t *ctx,
-                 const uint8_t *in,
-                 uint8_t *out,
-                 size_t len);
+	int my_rc4_crypt(my_rc4_ctx_t *ctx,
+					 const uint8_t *in,
+					 uint8_t *out,
+					 size_t len);
 
-// Clear the context in memory.
-// If ctx is NULL, it does not perform any operation.
+	// Clear the context in memory.
+	// If ctx is NULL, it does not perform any operation.
 
-void my_rc4_reset(my_rc4_ctx_t *ctx);
+	void my_rc4_reset(my_rc4_ctx_t *ctx);
 
-// Initialize, digit/decipher and reset the context.
-// Returns 1 in case of success, 0 in case of error.
+	// Initialize, digit/decipher and reset the context.
+	// Returns 1 in case of success, 0 in case of error.
 
-int my_rc4_process(const uint8_t *key,
-                   size_t key_len,
-                   const uint8_t *in,
-                   uint8_t *out,
-                   size_t len);
+	int my_rc4_process(const uint8_t *key,
+					   size_t key_len,
+					   const uint8_t *in,
+					   uint8_t *out,
+					   size_t len);
 
 #ifdef __cplusplus
 }

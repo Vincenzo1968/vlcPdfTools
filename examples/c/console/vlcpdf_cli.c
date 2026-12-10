@@ -56,7 +56,6 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include "vlcpdf_cli.h"
 
-
 void PrintHelpCommandLine(void)
 {
 	wprintf(L"\nUsage:\n");
@@ -104,7 +103,7 @@ void PrintHelpCommandLine(void)
 
 void PrintVersionInfo(void)
 {
-	//wprintf(L"\n   vlcpdftools version 1.0.0\n");
+	// wprintf(L"\n   vlcpdftools version 1.0.0\n");
 	wprintf(L"\n   vlcpdftools version %s\n", vlcpdf_GetVersion());
 
 	wprintf(L"\n   Copyright (C) 2026 Vincenzo Lo Cicero\n\n");
@@ -134,7 +133,7 @@ static int CliAppendWide(char *dst, size_t cap, int *pLen, wchar_t c)
 	char tmp[MB_LEN_MAX + 1];
 	int nLen = wctomb(tmp, c);
 
-	if ( nLen < 0 || (size_t)(*pLen + nLen) + 1 > cap )
+	if (nLen < 0 || (size_t)(*pLen + nLen) + 1 > cap)
 		return 0;
 
 	memcpy(dst + *pLen, tmp, (size_t)nLen);
@@ -167,19 +166,19 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 	y = 0;
 	n = 0;
 
-	//wprintf(L"pszOption = <%s>\n", pszOption);
+	// wprintf(L"pszOption = <%s>\n", pszOption);
 
 	n = strnlen(pszOption, CLI_MAX_STR);
-	if ( n < 2 )
+	if (n < 2)
 	{
 		retValue = 0;
 		wprintf(L"\n\nError: unrecognized option '%s'\n\n", pszOption);
 		goto uscita;
 	}
 
-	//pwszOption = myConvertToUtf8WideCharString(pszOption, n, "UTF-8");
+	// pwszOption = myConvertToUtf8WideCharString(pszOption, n, "UTF-8");
 	pwszOption = myMultibyteToWidechar(pszOption, n);
-	if ( NULL == pwszOption )
+	if (NULL == pwszOption)
 	{
 		retValue = 0;
 		wprintf(L"\n\nError myParseOption: myConvertToUtf8WideCharString return NULL for '%s'\n\n", pszOption);
@@ -188,10 +187,9 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 
 	n = 0;
 
-
 	x = 0;
 	c = pwszOption[x];
-	if ( c != L'-' )
+	if (c != L'-')
 	{
 		retValue = 0;
 		wprintf(L"\n\nError: invalid option '%s'\n\n", pszOption);
@@ -200,7 +198,7 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 
 	x = 1;
 	c = pwszOption[x];
-	if ( c == L'-' )
+	if (c == L'-')
 	{
 		bLongName = 1;
 		x++;
@@ -210,7 +208,7 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 		y = 1;
 		goto readlongname;
 	}
-	else if ( c == L'\0' )
+	else if (c == L'\0')
 	{
 		retValue = 0;
 		wprintf(L"\n\nError: invalid option '%s'\n\n", pszOption);
@@ -222,24 +220,24 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 		szName[1] = '\0';
 		x++;
 
-		if ( c == L'h' )
+		if (c == L'h')
 		{
 			pParams->bOptVersionOrHelp = 1;
 			PrintHelpCommandLine();
 			goto uscita;
 		}
-		else if ( c == L'v' )
+		else if (c == L'v')
 		{
 			pParams->bOptVersionOrHelp = 1;
 			PrintVersionInfo();
 			goto uscita;
 		}
-		else if ( c == L'n' )
+		else if (c == L'n')
 		{
 			pParams->bNoSubDirs = 1;
 			goto uscita;
 		}
-		else if ( c == L's' )
+		else if (c == L's')
 		{
 			pParams->bSortGlyphs = 1;
 			goto uscita;
@@ -248,27 +246,27 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 		goto readvalue;
 	}
 
-	readlongname:
+readlongname:
 
-	if ( bLongName )
+	if (bLongName)
 	{
 		c = pwszOption[x];
 
 		x++;
 		c = pwszOption[x];
-		while ( c != L'\0' )
+		while (c != L'\0')
 		{
 			szName[y] = c;
 			y++;
 
-			if ( y > CLI_MAX_STR )
+			if (y > CLI_MAX_STR)
 			{
 				retValue = 0;
 				wprintf(L"Error: option string too long.\n");
 				goto uscita;
 			}
 
-			if ( c == L'=' )
+			if (c == L'=')
 			{
 				y--;
 				break;
@@ -278,7 +276,7 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 			c = pwszOption[x];
 		}
 
-		if ( y < 0 )
+		if (y < 0)
 		{
 			retValue = 0;
 			wprintf(L"\n\nError: invalid option '%s'\n\n", pszOption);
@@ -287,83 +285,82 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 
 		szName[y] = L'\0';
 
-
-		if ( wcsncmp(szName, L"path", CLI_MAX_STR) == 0 )
+		if (wcsncmp(szName, L"path", CLI_MAX_STR) == 0)
 		{
 			goto readvalue;
 		}
-		else if ( wcsncmp(szName, L"words", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"words", CLI_MAX_STR) == 0)
 		{
 			goto readvalue;
 		}
-		else if ( wcsncmp(szName, L"nosubdirs", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"nosubdirs", CLI_MAX_STR) == 0)
 		{
 			pParams->bNoSubDirs = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"sortglyphsbyrow", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"sortglyphsbyrow", CLI_MAX_STR) == 0)
 		{
 			pParams->bSortGlyphs = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"prefix", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"prefix", CLI_MAX_STR) == 0)
 		{
 			pParams->bPrefix = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"suffix", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"suffix", CLI_MAX_STR) == 0)
 		{
 			pParams->bSuffix = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"contains", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"contains", CLI_MAX_STR) == 0)
 		{
 			pParams->bContains = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"show_errors", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"show_errors", CLI_MAX_STR) == 0)
 		{
 			pParams->bShowErrors = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"show_warnings", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"show_warnings", CLI_MAX_STR) == 0)
 		{
 			pParams->bShowWarnings = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"extracttextfrom", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"extracttextfrom", CLI_MAX_STR) == 0)
 		{
 			goto readvalue;
 		}
-		else if ( wcsncmp(szName, L"frompage", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"frompage", CLI_MAX_STR) == 0)
 		{
 			goto readvalue;
 		}
-		else if ( wcsncmp(szName, L"topage", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"topage", CLI_MAX_STR) == 0)
 		{
 			goto readvalue;
 		}
-		else if ( wcsncmp(szName, L"outputfile", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"outputfile", CLI_MAX_STR) == 0)
 		{
 			goto readvalue;
 		}
-		else if ( wcsncmp(szName, L"nosubdirs", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"nosubdirs", CLI_MAX_STR) == 0)
 		{
 			pParams->bNoSubDirs = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"sortglyphsbyrow", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"sortglyphsbyrow", CLI_MAX_STR) == 0)
 		{
 			pParams->bSortGlyphs = 1;
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"version", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"version", CLI_MAX_STR) == 0)
 		{
 			pParams->bOptVersionOrHelp = 1;
 			PrintVersionInfo();
 			goto uscita;
 		}
-		else if ( wcsncmp(szName, L"help", CLI_MAX_STR) == 0 )
+		else if (wcsncmp(szName, L"help", CLI_MAX_STR) == 0)
 		{
 			pParams->bOptVersionOrHelp = 1;
 			PrintHelpCommandLine();
@@ -377,167 +374,167 @@ int myParseOption(CliOptions *pParams, char *pszOption)
 		}
 	}
 
-	readvalue:
+readvalue:
 
 	c = szName[0];
 	y = 0;
-	switch ( c )
+	switch (c)
 	{
-		case L'p':   // path
-			c = pwszOption[x];
-			while ( c != L'\0' )
+	case L'p': // path
+		c = pwszOption[x];
+		while (c != L'\0')
+		{
+			if (!CliAppendWide(pParams->szPath, sizeof(pParams->szPath), &y, c))
 			{
-				if ( !CliAppendWide(pParams->szPath, sizeof(pParams->szPath), &y, c) )
-				{
-					retValue = 0;
-					wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
-					goto uscita;
-				}
-				if ( c == L'=' )
-				{
-					y = 0;
-					pParams->szPath[0] = '\0';
-				}
-				x++;
-				c = pwszOption[x];
+				retValue = 0;
+				wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
+				goto uscita;
 			}
-			pParams->szPath[y] = '\0';
-			break;
-		case L'w':   // words
-			c = pwszOption[x];
-			while ( c != L'\0' )
+			if (c == L'=')
 			{
-				if ( !CliAppendWide(pParams->szWords, sizeof(pParams->szWords), &y, c) )
-				{
-					retValue = 0;
-					wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
-					goto uscita;
-				}
-				if ( c == L'=' )
-				{
-					y = 0;
-					pParams->szWords[0] = '\0';
-				}
-				x++;
-				c = pwszOption[x];
+				y = 0;
+				pParams->szPath[0] = '\0';
 			}
-			pParams->szWords[y] = '\0';
+			x++;
+			c = pwszOption[x];
+		}
+		pParams->szPath[y] = '\0';
+		break;
+	case L'w': // words
+		c = pwszOption[x];
+		while (c != L'\0')
+		{
+			if (!CliAppendWide(pParams->szWords, sizeof(pParams->szWords), &y, c))
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
+				goto uscita;
+			}
+			if (c == L'=')
+			{
+				y = 0;
+				pParams->szWords[0] = '\0';
+			}
+			x++;
+			c = pwszOption[x];
+		}
+		pParams->szWords[y] = '\0';
 
-			break;
-		case L'e':   // extracttextfrom
-			c = pwszOption[x];
-			while ( c != '\0' )
+		break;
+	case L'e': // extracttextfrom
+		c = pwszOption[x];
+		while (c != '\0')
+		{
+			if (!CliAppendWide(pParams->szFilePdf, sizeof(pParams->szFilePdf), &y, c))
 			{
-				if ( !CliAppendWide(pParams->szFilePdf, sizeof(pParams->szFilePdf), &y, c) )
-				{
-					retValue = 0;
-					wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
-					goto uscita;
-				}
-				if ( c == L'=' )
-				{
-					y = 0;
-					pParams->szFilePdf[0] = '\0';
-				}
+				retValue = 0;
+				wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
+				goto uscita;
+			}
+			if (c == L'=')
+			{
+				y = 0;
+				pParams->szFilePdf[0] = '\0';
+			}
+			x++;
+			c = pwszOption[x];
+		}
+		pParams->szFilePdf[y] = '\0';
+		break;
+	case 'f': // frompage
+		n = 0;
+		c = pwszOption[x];
+		while (c != L'\0')
+		{
+			if (c >= L'0' && c <= L'9')
+			{
+				n = n * 10 + c - L'0';
 				x++;
 				c = pwszOption[x];
 			}
-			pParams->szFilePdf[y] = '\0';
-			break;
-		case 'f':   // frompage
-			n = 0;
-			c = pwszOption[x];
-			while ( c != L'\0' )
+			else if (c == L'=')
 			{
-				if ( c >= L'0' && c <= L'9' )
-				{
-					n = n * 10 + c - L'0';
-					x++;
-					c = pwszOption[x];
-				}
-				else if ( c == L'=' )
-				{
-					bEqualCharFound = 1;
-					x++;
-					c = pwszOption[x];
-				}
-				else
-				{
-					if ( bEqualCharFound )
-					{
-						retValue = 0;
-						wprintf(L"\n\nError: invalid option value -> '%s'. Must be a integer number\n\n", pszOption);
-						goto uscita;
-					}
-
-					x++;
-					c = pwszOption[x];
-				}
-			}
-			pParams->fromPage = n;
-			break;
-		case L't':   // topage
-			n = 0;
-			c = pwszOption[x];
-			while ( c != L'\0' )
-			{
-				if ( c >= L'0' && c <= L'9' )
-				{
-					n = n * 10 + c - L'0';
-					x++;
-					c = pwszOption[x];
-				}
-				else if ( c == L'=' )
-				{
-					bEqualCharFound = 1;
-					x++;
-					c = pwszOption[x];
-				}
-				else
-				{
-					if ( bEqualCharFound )
-					{
-						retValue = 0;
-						wprintf(L"\n\nError: invalid option value -> '%s'. Must be a integer number\n\n", pszOption);
-						goto uscita;
-					}
-
-					x++;
-					c = pszOption[x];
-				}
-			}
-			pParams->toPage = n;
-			break;
-		case L'o':   // outputfile
-			c = pwszOption[x];
-			while ( c != L'\0' )
-			{
-				if ( !CliAppendWide(pParams->szOutputFile, sizeof(pParams->szOutputFile), &y, c) )
-				{
-					retValue = 0;
-					wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
-					goto uscita;
-				}
-				if ( c == L'=' )
-				{
-					y = 0;
-					pParams->szOutputFile[0] = '\0';
-				}
+				bEqualCharFound = 1;
 				x++;
 				c = pwszOption[x];
 			}
-			pParams->szOutputFile[y] = '\0';
-			break;
-		default:
-			retValue = 0;
-			wprintf(L"\n\nError: unrecognized option '%s'\n\n", pszOption);
-			goto uscita;
-			break;
+			else
+			{
+				if (bEqualCharFound)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: invalid option value -> '%s'. Must be a integer number\n\n", pszOption);
+					goto uscita;
+				}
+
+				x++;
+				c = pwszOption[x];
+			}
+		}
+		pParams->fromPage = n;
+		break;
+	case L't': // topage
+		n = 0;
+		c = pwszOption[x];
+		while (c != L'\0')
+		{
+			if (c >= L'0' && c <= L'9')
+			{
+				n = n * 10 + c - L'0';
+				x++;
+				c = pwszOption[x];
+			}
+			else if (c == L'=')
+			{
+				bEqualCharFound = 1;
+				x++;
+				c = pwszOption[x];
+			}
+			else
+			{
+				if (bEqualCharFound)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: invalid option value -> '%s'. Must be a integer number\n\n", pszOption);
+					goto uscita;
+				}
+
+				x++;
+				c = pszOption[x];
+			}
+		}
+		pParams->toPage = n;
+		break;
+	case L'o': // outputfile
+		c = pwszOption[x];
+		while (c != L'\0')
+		{
+			if (!CliAppendWide(pParams->szOutputFile, sizeof(pParams->szOutputFile), &y, c))
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid or too long value in option '%s'\n\n", pszOption);
+				goto uscita;
+			}
+			if (c == L'=')
+			{
+				y = 0;
+				pParams->szOutputFile[0] = '\0';
+			}
+			x++;
+			c = pwszOption[x];
+		}
+		pParams->szOutputFile[y] = '\0';
+		break;
+	default:
+		retValue = 0;
+		wprintf(L"\n\nError: unrecognized option '%s'\n\n", pszOption);
+		goto uscita;
+		break;
 	}
 
-	uscita:
+uscita:
 
-	if ( NULL != pwszOption )
+	if (NULL != pwszOption)
 	{
 		free(pwszOption);
 		pwszOption = NULL;
@@ -555,12 +552,12 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	memset(pParams, 0, sizeof(*pParams));
 
 	x = 1;
-	if ( argc > 1 )
+	if (argc > 1)
 	{
-		while ( x < argc )
+		while (x < argc)
 		{
 			retValue = myParseOption(pParams, argv[x]);
-			if ( !retValue )
+			if (!retValue)
 				goto uscita;
 			x++;
 		}
@@ -570,43 +567,43 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 		retValue = 0;
 	}
 
-	if ( !(pParams->bOptVersionOrHelp) && (pParams->szFilePdf[0] == '\0' && pParams->szPath[0] == '\0') )
+	if (!(pParams->bOptVersionOrHelp) && (pParams->szFilePdf[0] == '\0' && pParams->szPath[0] == '\0'))
 	{
 		wprintf(L"\n\nError: exactly one (not both) of the two options must be specified: '-p (--path)' or '-e(--extracttextfrom)'\n\n");
 		return 0;
 	}
 
-	if ( !(pParams->bOptVersionOrHelp) && (pParams->szFilePdf[0] != '\0' && pParams->szPath[0] != '\0') )
+	if (!(pParams->bOptVersionOrHelp) && (pParams->szFilePdf[0] != '\0' && pParams->szPath[0] != '\0'))
 	{
 		wprintf(L"\n\nError: only one of the two mutually exclusive options must be specified: '-p (--path)' or '-e(--extracttextfrom)'\n\n");
 		return 0;
 	}
 
-	if ( !(pParams->bOptVersionOrHelp) && (pParams->toPage > 0 && pParams->toPage < pParams->fromPage) )
+	if (!(pParams->bOptVersionOrHelp) && (pParams->toPage > 0 && pParams->toPage < pParams->fromPage))
 	{
 		wprintf(L"\n\nError: the value specified for the topage option is less than the value specified for the frompage option. It must be greater than or equal.\n\n");
 		return 0;
 	}
 
-	if ( !(pParams->bOptVersionOrHelp) && (pParams->szPath[0] != '\0' && pParams->szWords[0] == '\0') )
+	if (!(pParams->bOptVersionOrHelp) && (pParams->szPath[0] != '\0' && pParams->szWords[0] == '\0'))
 	{
 		wprintf(L"\n\nError: the words to search must be specified with the option '-w (--words)'\n\n");
 		return 0;
 	}
 
-	if ( !(pParams->bOptVersionOrHelp) && (pParams->bPrefix + pParams->bSuffix + pParams->bContains) > 1 )
+	if (!(pParams->bOptVersionOrHelp) && (pParams->bPrefix + pParams->bSuffix + pParams->bContains) > 1)
 	{
 		wprintf(L"\n\nError: the options '--prefix', '--suffix' and '--contains' are mutually exclusive: specify only one of them\n\n");
 		return 0;
 	}
 
-	if ( !(pParams->bOptVersionOrHelp) && (pParams->bPrefix || pParams->bSuffix || pParams->bContains) && pParams->szWords[0] == '\0' )
+	if (!(pParams->bOptVersionOrHelp) && (pParams->bPrefix || pParams->bSuffix || pParams->bContains) && pParams->szWords[0] == '\0')
 	{
 		wprintf(L"\n\nError: '--prefix', '--suffix' and '--contains' require the words to search ('-w (--words)') and the folder ('-p (--path)')\n\n");
 		return 0;
 	}
 
-	if ( !(pParams->bOptVersionOrHelp) && (pParams->szPath[0] == '\0' && pParams->szWords[0] != '\0') )
+	if (!(pParams->bOptVersionOrHelp) && (pParams->szPath[0] == '\0' && pParams->szWords[0] != '\0'))
 	{
 		wprintf(L"\n\nError: the folder containing the pdf files must be specified with the option '-p (--path)'\n\n");
 		return 0;
@@ -623,17 +620,17 @@ int MakeAndOpenOutputFile(const char *pszOutputFile, FILE **ppFile)
 
 	*ppFile = NULL;
 
-	#if !defined(_WIN64) && !defined(_WIN32)
+#if !defined(_WIN64) && !defined(_WIN32)
 	unsigned char szBOM[21];
 	// UTF-8 BOM -> EF BB BF
 	szBOM[0] = 0xEF;
 	szBOM[1] = 0xBB;
 	szBOM[2] = 0xBF;
 	szBOM[3] = '\0';
-	#endif
+#endif
 
 	(*ppFile) = fopen(pszOutputFile, "rb");
-	if ( (*ppFile) != NULL )
+	if ((*ppFile) != NULL)
 	{
 		fclose(*ppFile);
 		*ppFile = NULL;
@@ -643,23 +640,23 @@ int MakeAndOpenOutputFile(const char *pszOutputFile, FILE **ppFile)
 	}
 
 	(*ppFile) = fopen(pszOutputFile, "wb");
-	if ( (*ppFile) == NULL )
+	if ((*ppFile) == NULL)
 	{
 		wprintf(L"\n\nERROR: unable to create the specified output file: '%s'.\n\n", pszOutputFile);
 		retValue = 0;
 		goto uscita;
 	}
 
-	#if defined(_WIN64) || defined(_WIN32)
+#if defined(_WIN64) || defined(_WIN32)
 	_setmode(_fileno((*ppFile)), _O_U8TEXT);
-	#endif
+#endif
 
-	#if !defined(_WIN64) && !defined(_WIN32)
+#if !defined(_WIN64) && !defined(_WIN32)
 	// UTF-8 BOM -> EF BB BF
 	fwprintf((*ppFile), L"%s", szBOM);
-	#endif
+#endif
 
-	uscita:
+uscita:
 
 	return retValue;
 }
@@ -668,493 +665,497 @@ int MakeAndOpenOutputFile(const char *pszOutputFile, FILE **ppFile)
 /* Legge una riga da sysfs e rimuove i terminatori. */
 static int ReadSysfsText(const char *path, char *buffer, size_t bufferSize)
 {
-    FILE *fp;
-    size_t len;
+	FILE *fp;
+	size_t len;
 
-    if (path == NULL || buffer == NULL || bufferSize == 0)
-        return 0;
+	if (path == NULL || buffer == NULL || bufferSize == 0)
+		return 0;
 
-    buffer[0] = '\0';
-    fp = fopen(path, "r");
-    if (fp == NULL)
-        return 0;
+	buffer[0] = '\0';
+	fp = fopen(path, "r");
+	if (fp == NULL)
+		return 0;
 
-    if (fgets(buffer, (int)bufferSize, fp) == NULL)
-    {
-        fclose(fp);
-        buffer[0] = '\0';
-        return 0;
-    }
+	if (fgets(buffer, (int)bufferSize, fp) == NULL)
+	{
+		fclose(fp);
+		buffer[0] = '\0';
+		return 0;
+	}
 
-    fclose(fp);
+	fclose(fp);
 
-    len = strcspn(buffer, "\r\n");
-    buffer[len] = '\0';
+	len = strcspn(buffer, "\r\n");
+	buffer[len] = '\0';
 
-    while (len > 0 && (buffer[len - 1] == ' ' || buffer[len - 1] == '\t'))
-        buffer[--len] = '\0';
+	while (len > 0 && (buffer[len - 1] == ' ' || buffer[len - 1] == '\t'))
+		buffer[--len] = '\0';
 
-    return len > 0;
+	return len > 0;
 }
 
 static const char *LinuxStorageTransport(const char *devicePath)
 {
-    char resolvedPath[PATH_MAX];
+	char resolvedPath[PATH_MAX];
 
-    if (devicePath == NULL || realpath(devicePath, resolvedPath) == NULL)
-        return "not detected";
+	if (devicePath == NULL || realpath(devicePath, resolvedPath) == NULL)
+		return "not detected";
 
-    if (strstr(resolvedPath, "/nvme") != NULL)
-        return "NVMe";
-    if (strstr(resolvedPath, "/ata") != NULL)
-        return "SATA/ATA";
-    if (strstr(resolvedPath, "/usb") != NULL)
-        return "USB";
-    if (strstr(resolvedPath, "/mmc") != NULL)
-        return "MMC/SD";
-    if (strstr(resolvedPath, "/virtio") != NULL)
-        return "VirtIO";
-    if (strstr(resolvedPath, "/sas") != NULL)
-        return "SAS";
+	if (strstr(resolvedPath, "/nvme") != NULL)
+		return "NVMe";
+	if (strstr(resolvedPath, "/ata") != NULL)
+		return "SATA/ATA";
+	if (strstr(resolvedPath, "/usb") != NULL)
+		return "USB";
+	if (strstr(resolvedPath, "/mmc") != NULL)
+		return "MMC/SD";
+	if (strstr(resolvedPath, "/virtio") != NULL)
+		return "VirtIO";
+	if (strstr(resolvedPath, "/sas") != NULL)
+		return "SAS";
 
-    return "not identified";
+	return "not identified";
 }
 
 static int IsVirtualBlockDeviceName(const char *name)
 {
-    return strncmp(name, "loop", 4) == 0 ||
-           strncmp(name, "ram", 3) == 0 ||
-           strncmp(name, "dm-", 3) == 0 ||
-           strncmp(name, "md", 2) == 0 ||
-           strncmp(name, "zram", 4) == 0;
+	return strncmp(name, "loop", 4) == 0 ||
+		   strncmp(name, "ram", 3) == 0 ||
+		   strncmp(name, "dm-", 3) == 0 ||
+		   strncmp(name, "md", 2) == 0 ||
+		   strncmp(name, "zram", 4) == 0;
 }
 
 static void PrintLinuxStorageInfo(void)
 {
-    DIR *dir;
-    struct dirent *entry;
-    int count = 0;
+	DIR *dir;
+	struct dirent *entry;
+	int count = 0;
 
-    wprintf(L"\nStorage units (sysfs information):\n");
+	wprintf(L"\nStorage units (sysfs information):\n");
 
-    dir = opendir("/sys/block");
-    if (dir == NULL)
-    {
-        wprintf(L"  Device information not available.\n");
-        return;
-    }
+	dir = opendir("/sys/block");
+	if (dir == NULL)
+	{
+		wprintf(L"  Device information not available.\n");
+		return;
+	}
 
-    while ((entry = readdir(dir)) != NULL)
-    {
-        char path[PATH_MAX];
-        char model[256] = "";
-        char vendor[128] = "";
-        char sizeText[64] = "";
-        char rotationalText[16] = "";
-        char devicePath[PATH_MAX];
-        char *endPtr;
-        unsigned long long sectors = 0;
-        int rotational = -1;
-        double sizeGiB;
+	while ((entry = readdir(dir)) != NULL)
+	{
+		char path[PATH_MAX];
+		char model[256] = "";
+		char vendor[128] = "";
+		char sizeText[64] = "";
+		char rotationalText[16] = "";
+		char devicePath[PATH_MAX];
+		char *endPtr;
+		unsigned long long sectors = 0;
+		int rotational = -1;
+		double sizeGiB;
 
-        if (entry->d_name[0] == '.' || IsVirtualBlockDeviceName(entry->d_name))
-            continue;
+		if (entry->d_name[0] == '.' || IsVirtualBlockDeviceName(entry->d_name))
+			continue;
 
-        (void)snprintf(path, sizeof(path), "/sys/block/%s/size", entry->d_name);
-        if (!ReadSysfsText(path, sizeText, sizeof(sizeText)))
-            continue;
+		(void)snprintf(path, sizeof(path), "/sys/block/%s/size", entry->d_name);
+		if (!ReadSysfsText(path, sizeText, sizeof(sizeText)))
+			continue;
 
-        errno = 0;
-        sectors = strtoull(sizeText, &endPtr, 10);
-        if (errno != 0 || endPtr == sizeText)
-            sectors = 0;
+		errno = 0;
+		sectors = strtoull(sizeText, &endPtr, 10);
+		if (errno != 0 || endPtr == sizeText)
+			sectors = 0;
 
-        (void)snprintf(path, sizeof(path), "/sys/block/%s/device/model", entry->d_name);
-        (void)ReadSysfsText(path, model, sizeof(model));
-        (void)snprintf(path, sizeof(path), "/sys/block/%s/device/vendor", entry->d_name);
-        (void)ReadSysfsText(path, vendor, sizeof(vendor));
-        (void)snprintf(path, sizeof(path), "/sys/block/%s/queue/rotational", entry->d_name);
-        if (ReadSysfsText(path, rotationalText, sizeof(rotationalText)))
-            rotational = atoi(rotationalText);
+		(void)snprintf(path, sizeof(path), "/sys/block/%s/device/model", entry->d_name);
+		(void)ReadSysfsText(path, model, sizeof(model));
+		(void)snprintf(path, sizeof(path), "/sys/block/%s/device/vendor", entry->d_name);
+		(void)ReadSysfsText(path, vendor, sizeof(vendor));
+		(void)snprintf(path, sizeof(path), "/sys/block/%s/queue/rotational", entry->d_name);
+		if (ReadSysfsText(path, rotationalText, sizeof(rotationalText)))
+			rotational = atoi(rotationalText);
 
-        (void)snprintf(devicePath, sizeof(devicePath), "/sys/block/%s/device", entry->d_name);
-        sizeGiB = ((double)sectors * 512.0) / (1024.0 * 1024.0 * 1024.0);
+		(void)snprintf(devicePath, sizeof(devicePath), "/sys/block/%s/device", entry->d_name);
+		sizeGiB = ((double)sectors * 512.0) / (1024.0 * 1024.0 * 1024.0);
 
-        wprintf(L"  Device             : /dev/%hs\n", entry->d_name);
-        if (vendor[0] != '\0')
-            wprintf(L"    Vendor           : %hs\n", vendor);
-        if (model[0] != '\0')
-            wprintf(L"    Model            : %hs\n", model);
-        wprintf(L"    Interface        : %hs\n", LinuxStorageTransport(devicePath));
+		wprintf(L"  Device             : /dev/%hs\n", entry->d_name);
+		if (vendor[0] != '\0')
+			wprintf(L"    Vendor           : %hs\n", vendor);
+		if (model[0] != '\0')
+			wprintf(L"    Model            : %hs\n", model);
+		wprintf(L"    Interface        : %hs\n", LinuxStorageTransport(devicePath));
 
-        if (sectors == 0)
-            wprintf(L"    Capacity         : not available (no media or zero capacity)\n");
-        else
-            wprintf(L"    Capacity         : %.2f GiB\n", sizeGiB);
+		if (sectors == 0)
+			wprintf(L"    Capacity         : not available (no media or zero capacity)\n");
+		else
+			wprintf(L"    Capacity         : %.2f GiB\n", sizeGiB);
 
-        if (strncmp(entry->d_name, "sr", 2) == 0)
-            wprintf(L"    Type             : optical drive\n");
-        else if (rotational == 1)
-            wprintf(L"    Media            : rotational (the kernel reports ROTA=1; typical HDD)\n");
-        else if (rotational == 0)
-            wprintf(L"    Media            : non-rotational (SSD/flash or reader)\n");
-        else
-            wprintf(L"    Media            : undetermined\n");
+		if (strncmp(entry->d_name, "sr", 2) == 0)
+			wprintf(L"    Type             : optical drive\n");
+		else if (rotational == 1)
+			wprintf(L"    Media            : rotational (the kernel reports ROTA=1; typical HDD)\n");
+		else if (rotational == 0)
+			wprintf(L"    Media            : non-rotational (SSD/flash or reader)\n");
+		else
+			wprintf(L"    Media            : undetermined\n");
 
-        count++;
-    }
+		count++;
+	}
 
-    closedir(dir);
+	closedir(dir);
 
-    if (count == 0)
-        wprintf(L"  No physical unit detected.\n");
+	if (count == 0)
+		wprintf(L"  No physical unit detected.\n");
 }
 
 static const char *PciVendorName(unsigned long vendorId)
 {
-    switch (vendorId)
-    {
-        case 0x1002: return "AMD/ATI";
-        case 0x8086: return "Intel";
-        case 0x10DE: return "NVIDIA";
-        case 0x1022: return "AMD";
-        case 0x1000: return "Broadcom/LSI";
-        default: return "vendor not mapped";
-    }
+	switch (vendorId)
+	{
+	case 0x1002:
+		return "AMD/ATI";
+	case 0x8086:
+		return "Intel";
+	case 0x10DE:
+		return "NVIDIA";
+	case 0x1022:
+		return "AMD";
+	case 0x1000:
+		return "Broadcom/LSI";
+	default:
+		return "vendor not mapped";
+	}
 }
 
 static void PrintLinuxGraphicsInfo(void)
 {
-    DIR *dir;
-    struct dirent *entry;
-    int count = 0;
+	DIR *dir;
+	struct dirent *entry;
+	int count = 0;
 
-    wprintf(L"\nGPUs and graphics controllers (PCI/sysfs):\n");
+	wprintf(L"\nGPUs and graphics controllers (PCI/sysfs):\n");
 
-    dir = opendir("/sys/bus/pci/devices");
-    if (dir == NULL)
-    {
-        wprintf(L"  PCI information not available.\n");
-        return;
-    }
+	dir = opendir("/sys/bus/pci/devices");
+	if (dir == NULL)
+	{
+		wprintf(L"  PCI information not available.\n");
+		return;
+	}
 
-    while ((entry = readdir(dir)) != NULL)
-    {
-        char path[PATH_MAX];
-        char classText[32] = "";
-        char vendorText[32] = "";
-        char deviceText[32] = "";
-        char subVendorText[32] = "";
-        char subDeviceText[32] = "";
-        char driverPath[PATH_MAX];
-        char driverName[128] = "not detected";
-        unsigned long classCode;
-        unsigned long vendorId;
-        unsigned long deviceId;
-        unsigned long subVendorId = 0;
-        unsigned long subDeviceId = 0;
-        ssize_t linkLength;
-        char *slash;
+	while ((entry = readdir(dir)) != NULL)
+	{
+		char path[PATH_MAX];
+		char classText[32] = "";
+		char vendorText[32] = "";
+		char deviceText[32] = "";
+		char subVendorText[32] = "";
+		char subDeviceText[32] = "";
+		char driverPath[PATH_MAX];
+		char driverName[128] = "not detected";
+		unsigned long classCode;
+		unsigned long vendorId;
+		unsigned long deviceId;
+		unsigned long subVendorId = 0;
+		unsigned long subDeviceId = 0;
+		ssize_t linkLength;
+		char *slash;
 
-        if (entry->d_name[0] == '.')
-            continue;
+		if (entry->d_name[0] == '.')
+			continue;
 
-        (void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/class", entry->d_name);
-        if (!ReadSysfsText(path, classText, sizeof(classText)))
-            continue;
+		(void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/class", entry->d_name);
+		if (!ReadSysfsText(path, classText, sizeof(classText)))
+			continue;
 
-        classCode = strtoul(classText, NULL, 0);
-        if (((classCode >> 16) & 0xFFUL) != 0x03UL)
-            continue;
+		classCode = strtoul(classText, NULL, 0);
+		if (((classCode >> 16) & 0xFFUL) != 0x03UL)
+			continue;
 
-        (void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/vendor", entry->d_name);
-        if (!ReadSysfsText(path, vendorText, sizeof(vendorText)))
-            continue;
-        (void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/device", entry->d_name);
-        if (!ReadSysfsText(path, deviceText, sizeof(deviceText)))
-            continue;
-        (void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/subsystem_vendor", entry->d_name);
-        (void)ReadSysfsText(path, subVendorText, sizeof(subVendorText));
-        (void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/subsystem_device", entry->d_name);
-        (void)ReadSysfsText(path, subDeviceText, sizeof(subDeviceText));
+		(void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/vendor", entry->d_name);
+		if (!ReadSysfsText(path, vendorText, sizeof(vendorText)))
+			continue;
+		(void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/device", entry->d_name);
+		if (!ReadSysfsText(path, deviceText, sizeof(deviceText)))
+			continue;
+		(void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/subsystem_vendor", entry->d_name);
+		(void)ReadSysfsText(path, subVendorText, sizeof(subVendorText));
+		(void)snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/subsystem_device", entry->d_name);
+		(void)ReadSysfsText(path, subDeviceText, sizeof(subDeviceText));
 
-        vendorId = strtoul(vendorText, NULL, 0);
-        deviceId = strtoul(deviceText, NULL, 0);
-        if (subVendorText[0] != '\0')
-            subVendorId = strtoul(subVendorText, NULL, 0);
-        if (subDeviceText[0] != '\0')
-            subDeviceId = strtoul(subDeviceText, NULL, 0);
+		vendorId = strtoul(vendorText, NULL, 0);
+		deviceId = strtoul(deviceText, NULL, 0);
+		if (subVendorText[0] != '\0')
+			subVendorId = strtoul(subVendorText, NULL, 0);
+		if (subDeviceText[0] != '\0')
+			subDeviceId = strtoul(subDeviceText, NULL, 0);
 
-        (void)snprintf(driverPath, sizeof(driverPath), "/sys/bus/pci/devices/%s/driver", entry->d_name);
-        linkLength = readlink(driverPath, driverName, sizeof(driverName) - 1);
-        if (linkLength >= 0)
-        {
-            driverName[linkLength] = '\0';
-            slash = strrchr(driverName, '/');
-            if (slash != NULL)
-                memmove(driverName, slash + 1, strlen(slash + 1) + 1);
-        }
+		(void)snprintf(driverPath, sizeof(driverPath), "/sys/bus/pci/devices/%s/driver", entry->d_name);
+		linkLength = readlink(driverPath, driverName, sizeof(driverName) - 1);
+		if (linkLength >= 0)
+		{
+			driverName[linkLength] = '\0';
+			slash = strrchr(driverName, '/');
+			if (slash != NULL)
+				memmove(driverName, slash + 1, strlen(slash + 1) + 1);
+		}
 
-        wprintf(L"  PCI address       : %hs\n", entry->d_name);
-        wprintf(L"    Class           : ");
-        if (((classCode >> 8) & 0xFFUL) == 0x00UL)
-            wprintf(L"VGA controller\n");
-        else if (((classCode >> 8) & 0xFFUL) == 0x02UL)
-            wprintf(L"3D controller\n");
-        else
-            wprintf(L"display controller\n");
-        wprintf(L"    Vendor          : %hs (PCI %04lx)\n", PciVendorName(vendorId), vendorId);
-        wprintf(L"    Device ID       : %04lx\n", deviceId);
-        if (vendorId == 0x1002 && deviceId == 0x675D)
-            wprintf(L"    Known model     : Turks PRO (Radeon HD 7570)\n");
-        if (subVendorText[0] != '\0' && subDeviceText[0] != '\0')
-            wprintf(L"    Subsystem ID    : %04lx:%04lx\n", subVendorId, subDeviceId);
-        wprintf(L"    Kernel driver   : %hs\n", driverName);
-        count++;
-    }
+		wprintf(L"  PCI address       : %hs\n", entry->d_name);
+		wprintf(L"    Class           : ");
+		if (((classCode >> 8) & 0xFFUL) == 0x00UL)
+			wprintf(L"VGA controller\n");
+		else if (((classCode >> 8) & 0xFFUL) == 0x02UL)
+			wprintf(L"3D controller\n");
+		else
+			wprintf(L"display controller\n");
+		wprintf(L"    Vendor          : %hs (PCI %04lx)\n", PciVendorName(vendorId), vendorId);
+		wprintf(L"    Device ID       : %04lx\n", deviceId);
+		if (vendorId == 0x1002 && deviceId == 0x675D)
+			wprintf(L"    Known model     : Turks PRO (Radeon HD 7570)\n");
+		if (subVendorText[0] != '\0' && subDeviceText[0] != '\0')
+			wprintf(L"    Subsystem ID    : %04lx:%04lx\n", subVendorId, subDeviceId);
+		wprintf(L"    Kernel driver   : %hs\n", driverName);
+		count++;
+	}
 
-    closedir(dir);
+	closedir(dir);
 
-    if (count == 0)
-        wprintf(L"  No PCI graphics controller detected.\n");
+	if (count == 0)
+		wprintf(L"  No PCI graphics controller detected.\n");
 }
-#endif // __linux__ 
+#endif // __linux__
 
 void PrintHardwareInfo(void)
 {
-    wprintf(L"Hardware and software information:\n");
+	wprintf(L"Hardware and software information:\n");
 
-    // Informazioni sul compilatore e sulla configurazione di build. 
+	// Informazioni sul compilatore e sulla configurazione di build.
 #if defined(__clang__)
-    wprintf(L"  Compiler           : Clang %hs\n", __VERSION__);
+	wprintf(L"  Compiler           : Clang %hs\n", __VERSION__);
 #elif defined(__GNUC__)
-    wprintf(L"  Compiler           : GCC %hs\n", __VERSION__);
+	wprintf(L"  Compiler           : GCC %hs\n", __VERSION__);
 #elif defined(_MSC_VER)
-    wprintf(L"  Compiler           : Microsoft Visual C++ (%d)\n", _MSC_VER);
+	wprintf(L"  Compiler           : Microsoft Visual C++ (%d)\n", _MSC_VER);
 #else
-    wprintf(L"  Compiler           : not identified\n");
+	wprintf(L"  Compiler           : not identified\n");
 #endif
 
 #if defined(VLCPDFTOOLS_BUILD_DEBUG)
-    wprintf(L"  Build              : DEBUG (-O0 -g)\n");
+	wprintf(L"  Build              : DEBUG (-O0 -g)\n");
 #elif defined(VLCPDFTOOLS_BUILD_RELEASE)
-    wprintf(L"  Build              : RELEASE (-O3)\n");
+	wprintf(L"  Build              : RELEASE (-O3)\n");
 #elif defined(__OPTIMIZE__)
-    wprintf(L"  Optimization       : enabled (level %d)\n", __OPTIMIZE__);
+	wprintf(L"  Optimization       : enabled (level %d)\n", __OPTIMIZE__);
 #else
-    wprintf(L"  Optimization       : not detected/disabled\n");
+	wprintf(L"  Optimization       : not detected/disabled\n");
 #endif
 
 #if defined(__STDC_VERSION__)
 #if __STDC_VERSION__ >= 201710L
 #ifdef __STRICT_ANSI__
-    wprintf(L"  C standard         : C17\n");
+	wprintf(L"  C standard         : C17\n");
 #else
-    wprintf(L"  C standard         : GNU C17\n");
+	wprintf(L"  C standard         : GNU C17\n");
 #endif
 #elif __STDC_VERSION__ >= 201112L
 #ifdef __STRICT_ANSI__
-    wprintf(L"  C standard         : C11\n");
+	wprintf(L"  C standard         : C11\n");
 #else
-    wprintf(L"  C standard         : GNU C11\n");
+	wprintf(L"  C standard         : GNU C11\n");
 #endif
 #elif __STDC_VERSION__ >= 199901L
 #ifdef __STRICT_ANSI__
-    wprintf(L"  C standard         : C99\n");
+	wprintf(L"  C standard         : C99\n");
 #else
-    wprintf(L"  C standard         : GNU C99\n");
+	wprintf(L"  C standard         : GNU C99\n");
 #endif
 #else
-    wprintf(L"  C standard         : pre-C99 version\n");
+	wprintf(L"  C standard         : pre-C99 version\n");
 #endif
 #endif
 
 #if defined(_WIN64) || defined(_WIN32)
-    SYSTEM_INFO sysInfo;
-    MEMORYSTATUSEX memStatus;
+	SYSTEM_INFO sysInfo;
+	MEMORYSTATUSEX memStatus;
 
-    GetNativeSystemInfo(&sysInfo);
-    wprintf(L"\nHardware:\n");
-    wprintf(L"  Online CPUs        : %u\n", sysInfo.dwNumberOfProcessors);
-    wprintf(L"  OS architecture    : ");
-    if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64)
-        wprintf(L"x64\n");
-    else if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL)
-        wprintf(L"x86\n");
-    else
-        wprintf(L"Unknown\n");
-    wprintf(L"  Build architecture : %ld-bit\n", (long)(sizeof(void *) * 8));
+	GetNativeSystemInfo(&sysInfo);
+	wprintf(L"\nHardware:\n");
+	wprintf(L"  Online CPUs        : %u\n", sysInfo.dwNumberOfProcessors);
+	wprintf(L"  OS architecture    : ");
+	if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64)
+		wprintf(L"x64\n");
+	else if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL)
+		wprintf(L"x86\n");
+	else
+		wprintf(L"Unknown\n");
+	wprintf(L"  Build architecture : %ld-bit\n", (long)(sizeof(void *) * 8));
 
-    // Il nome CPU viene letto dal Registro di sistema. 
-    {
-        HKEY hKey;
-        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-                          L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
-                          0, KEY_READ, &hKey) == ERROR_SUCCESS)
-        {
-            wchar_t cpuName[256] = {0};
-            DWORD bufferSize = sizeof(cpuName);
-            if (RegQueryValueExW(hKey, L"ProcessorNameString", NULL, NULL,
-                                 (LPBYTE)cpuName, &bufferSize) == ERROR_SUCCESS)
-            {
-                wprintf(L"  CPU                : %ls\n", cpuName);
-            }
-            RegCloseKey(hKey);
-        }
-    }
+	// Il nome CPU viene letto dal Registro di sistema.
+	{
+		HKEY hKey;
+		if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+						  L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
+						  0, KEY_READ, &hKey) == ERROR_SUCCESS)
+		{
+			wchar_t cpuName[256] = {0};
+			DWORD bufferSize = sizeof(cpuName);
+			if (RegQueryValueExW(hKey, L"ProcessorNameString", NULL, NULL,
+								 (LPBYTE)cpuName, &bufferSize) == ERROR_SUCCESS)
+			{
+				wprintf(L"  CPU                : %ls\n", cpuName);
+			}
+			RegCloseKey(hKey);
+		}
+	}
 
-    memStatus.dwLength = sizeof(memStatus);
-    if (GlobalMemoryStatusEx(&memStatus))
-    {
-        double totalRamGiB = (double)memStatus.ullTotalPhys / (1024.0 * 1024.0 * 1024.0);
-        double availRamGiB = (double)memStatus.ullAvailPhys / (1024.0 * 1024.0 * 1024.0);
-        wprintf(L"  Total RAM          : %.2f GiB\n", totalRamGiB);
-        wprintf(L"  Available RAM      : %.2f GiB (system usage: %lu%%)\n",
-                availRamGiB, memStatus.dwMemoryLoad);
-    }
-
+	memStatus.dwLength = sizeof(memStatus);
+	if (GlobalMemoryStatusEx(&memStatus))
+	{
+		double totalRamGiB = (double)memStatus.ullTotalPhys / (1024.0 * 1024.0 * 1024.0);
+		double availRamGiB = (double)memStatus.ullAvailPhys / (1024.0 * 1024.0 * 1024.0);
+		wprintf(L"  Total RAM          : %.2f GiB\n", totalRamGiB);
+		wprintf(L"  Available RAM      : %.2f GiB (system usage: %lu%%)\n",
+				availRamGiB, memStatus.dwMemoryLoad);
+	}
 
 #else
-    // Informazioni sul sistema operativo e sul kernel. 
-    struct utsname osInfo;
-    if (uname(&osInfo) == 0)
-    {
-        wprintf(L"\nSystem:\n");
-        wprintf(L"  Operating system  : %hs\n", osInfo.sysname);
-        wprintf(L"  Kernel             : %hs\n", osInfo.release);
-        wprintf(L"  HW architecture    : %hs\n", osInfo.machine);
-    }
+	// Informazioni sul sistema operativo e sul kernel.
+	struct utsname osInfo;
+	if (uname(&osInfo) == 0)
+	{
+		wprintf(L"\nSystem:\n");
+		wprintf(L"  Operating system  : %hs\n", osInfo.sysname);
+		wprintf(L"  Kernel             : %hs\n", osInfo.release);
+		wprintf(L"  HW architecture    : %hs\n", osInfo.machine);
+	}
 
-    // CPU logiche visibili al sistema. 
-    {
-        long numProcessors = sysconf(_SC_NPROCESSORS_ONLN);
-        if (numProcessors > 0)
-            wprintf(L"\nHardware:\n  Online CPUs        : %ld\n", numProcessors);
-        else
-            wprintf(L"\nHardware:\n  Online CPUs        : not detected\n");
-    }
+	// CPU logiche visibili al sistema.
+	{
+		long numProcessors = sysconf(_SC_NPROCESSORS_ONLN);
+		if (numProcessors > 0)
+			wprintf(L"\nHardware:\n  Online CPUs        : %ld\n", numProcessors);
+		else
+			wprintf(L"\nHardware:\n  Online CPUs        : not detected\n");
+	}
 
-    wprintf(L"  Build architecture : %ld-bit\n", (long)(sizeof(void *) * 8));
+	wprintf(L"  Build architecture : %ld-bit\n", (long)(sizeof(void *) * 8));
 
-    // CPU logiche consentite al processo secondo la CPU affinity. 
+	// CPU logiche consentite al processo secondo la CPU affinity.
 #if defined(__linux__)
-    {
-        cpu_set_t cpuSet;
-        CPU_ZERO(&cpuSet);
-        if (sched_getaffinity(0, sizeof(cpuSet), &cpuSet) == 0)
-        {
-            int allowedCpus = CPU_COUNT(&cpuSet);
-            if (allowedCpus > 0)
-                wprintf(L"  Allowed CPUs       : %d\n", allowedCpus);
-        }
-    }
+	{
+		cpu_set_t cpuSet;
+		CPU_ZERO(&cpuSet);
+		if (sched_getaffinity(0, sizeof(cpuSet), &cpuSet) == 0)
+		{
+			int allowedCpus = CPU_COUNT(&cpuSet);
+			if (allowedCpus > 0)
+				wprintf(L"  Allowed CPUs       : %d\n", allowedCpus);
+		}
+	}
 #endif
 
-    // Modello CPU letto da /proc/cpuinfo. 
-    {
-        FILE *fpCpu = fopen("/proc/cpuinfo", "r");
-        if (fpCpu != NULL)
-        {
-            char line[512];
-            while (fgets(line, sizeof(line), fpCpu) != NULL)
-            {
-                if (strncmp(line, "model name", 10) == 0)
-                {
-                    char *colon = strchr(line, ':');
-                    if (colon != NULL)
-                    {
-                        char *cpuName = colon + 1;
-                        size_t len;
-                        while (*cpuName == ' ' || *cpuName == '\t')
-                            cpuName++;
-                        len = strlen(cpuName);
-                        while (len > 0 && (cpuName[len - 1] == '\n' || cpuName[len - 1] == '\r'))
-                            cpuName[--len] = '\0';
-                        wprintf(L"  CPU                : %hs\n", cpuName);
-                    }
-                    break;
-                }
-            }
-            fclose(fpCpu);
-        }
-    }
+	// Modello CPU letto da /proc/cpuinfo.
+	{
+		FILE *fpCpu = fopen("/proc/cpuinfo", "r");
+		if (fpCpu != NULL)
+		{
+			char line[512];
+			while (fgets(line, sizeof(line), fpCpu) != NULL)
+			{
+				if (strncmp(line, "model name", 10) == 0)
+				{
+					char *colon = strchr(line, ':');
+					if (colon != NULL)
+					{
+						char *cpuName = colon + 1;
+						size_t len;
+						while (*cpuName == ' ' || *cpuName == '\t')
+							cpuName++;
+						len = strlen(cpuName);
+						while (len > 0 && (cpuName[len - 1] == '\n' || cpuName[len - 1] == '\r'))
+							cpuName[--len] = '\0';
+						wprintf(L"  CPU                : %hs\n", cpuName);
+					}
+					break;
+				}
+			}
+			fclose(fpCpu);
+		}
+	}
 
-    // Frequenza massima dichiarata dal driver cpufreq (non frequenza istantanea). 
-    {
-        FILE *fpFreq = fopen("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r");
-        if (fpFreq != NULL)
-        {
-            unsigned long maxFreqKHz;
-            if (fscanf(fpFreq, "%lu", &maxFreqKHz) == 1)
-                wprintf(L"  Max CPU frequency  : %.2f GHz (declared value)\n",
-                        (double)maxFreqKHz / 1000000.0);
-            fclose(fpFreq);
-        }
-    }
+	// Frequenza massima dichiarata dal driver cpufreq (non frequenza istantanea).
+	{
+		FILE *fpFreq = fopen("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r");
+		if (fpFreq != NULL)
+		{
+			unsigned long maxFreqKHz;
+			if (fscanf(fpFreq, "%lu", &maxFreqKHz) == 1)
+				wprintf(L"  Max CPU frequency  : %.2f GHz (declared value)\n",
+						(double)maxFreqKHz / 1000000.0);
+			fclose(fpFreq);
+		}
+	}
 
-    // Memoria complessiva del sistema: fotografia al termine del test. 
-    {
-        FILE *fpMem = fopen("/proc/meminfo", "r");
-        if (fpMem != NULL)
-        {
-            char line[256];
-            unsigned long long memTotal = 0;
-            unsigned long long memAvailable = 0;
+	// Memoria complessiva del sistema: fotografia al termine del test.
+	{
+		FILE *fpMem = fopen("/proc/meminfo", "r");
+		if (fpMem != NULL)
+		{
+			char line[256];
+			unsigned long long memTotal = 0;
+			unsigned long long memAvailable = 0;
 
-            while (fgets(line, sizeof(line), fpMem) != NULL)
-            {
-                if (strncmp(line, "MemTotal:", 9) == 0)
-                    (void)sscanf(line, "MemTotal: %llu", &memTotal);
-                else if (strncmp(line, "MemAvailable:", 13) == 0)
-                    (void)sscanf(line, "MemAvailable: %llu", &memAvailable);
+			while (fgets(line, sizeof(line), fpMem) != NULL)
+			{
+				if (strncmp(line, "MemTotal:", 9) == 0)
+					(void)sscanf(line, "MemTotal: %llu", &memTotal);
+				else if (strncmp(line, "MemAvailable:", 13) == 0)
+					(void)sscanf(line, "MemAvailable: %llu", &memAvailable);
 
-                if (memTotal > 0 && memAvailable > 0)
-                    break;
-            }
-            fclose(fpMem);
+				if (memTotal > 0 && memAvailable > 0)
+					break;
+			}
+			fclose(fpMem);
 
-            if (memTotal > 0)
-            {
-                double totalRamGiB = (double)memTotal / (1024.0 * 1024.0);
-                double availRamGiB = (double)memAvailable / (1024.0 * 1024.0);
-                double usedPercent = 0.0;
-                if (memAvailable <= memTotal)
-                    usedPercent = ((double)(memTotal - memAvailable) / (double)memTotal) * 100.0;
+			if (memTotal > 0)
+			{
+				double totalRamGiB = (double)memTotal / (1024.0 * 1024.0);
+				double availRamGiB = (double)memAvailable / (1024.0 * 1024.0);
+				double usedPercent = 0.0;
+				if (memAvailable <= memTotal)
+					usedPercent = ((double)(memTotal - memAvailable) / (double)memTotal) * 100.0;
 
-                wprintf(L"  Total RAM          : %.2f GiB\n", totalRamGiB);
-                wprintf(L"  Available RAM      : %.2f GiB (estimated system usage: %.1f%%)\n",
-                        availRamGiB, usedPercent);
-            }
-        }
-    }
+				wprintf(L"  Total RAM          : %.2f GiB\n", totalRamGiB);
+				wprintf(L"  Available RAM      : %.2f GiB (estimated system usage: %.1f%%)\n",
+						availRamGiB, usedPercent);
+			}
+		}
+	}
 
-    // Picco di memoria residente (RSS) del solo processo corrente. 
-    {
-        struct rusage processUsage;
-        if (getrusage(RUSAGE_SELF, &processUsage) == 0)
-        {
-            // Linux esprime ru_maxrss in KiB; macOS lo esprime in byte. 
+	// Picco di memoria residente (RSS) del solo processo corrente.
+	{
+		struct rusage processUsage;
+		if (getrusage(RUSAGE_SELF, &processUsage) == 0)
+		{
+			// Linux esprime ru_maxrss in KiB; macOS lo esprime in byte.
 #if defined(__APPLE__)
-            wprintf(L"  Process peak RSS   : %.2f MiB\n",
-                    (double)processUsage.ru_maxrss / (1024.0 * 1024.0));
+			wprintf(L"  Process peak RSS   : %.2f MiB\n",
+					(double)processUsage.ru_maxrss / (1024.0 * 1024.0));
 #else
-            wprintf(L"  Process peak RSS   : %.2f MiB\n",
-                    (double)processUsage.ru_maxrss / 1024.0);
+			wprintf(L"  Process peak RSS   : %.2f MiB\n",
+					(double)processUsage.ru_maxrss / 1024.0);
 #endif
-        }
-    }
+		}
+	}
 
 #if defined(__linux__)
-    PrintLinuxStorageInfo();
-    PrintLinuxGraphicsInfo();
+	PrintLinuxStorageInfo();
+	PrintLinuxGraphicsInfo();
 #endif
 #endif
 
-// I dati sui worker saranno aggiunti quando verrà introdotto il thread pool.
-// Non stampiamo il numero di thread attivi a fine main(): a quel punto
-// eventuali worker sono già stati terminati e uniti.
+	// I dati sui worker saranno aggiunti quando verrà introdotto il thread pool.
+	// Non stampiamo il numero di thread attivi a fine main(): a quel punto
+	// eventuali worker sono già stati terminati e uniti.
 }
-
 
 /* ------------------------------------------------------------------------------------------------ */
 /* Callback di uscita (stesso output di prima: con -o il testo va sia nel file sia a video,          */
@@ -1163,45 +1164,45 @@ void PrintHardwareInfo(void)
 
 void VLCPDF_CALL CliOnFileStart(void *pUser, const char *pszFile)
 {
-	CliOutput *pOut = (CliOutput*)pUser;
+	CliOutput *pOut = (CliOutput *)pUser;
 	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
 
-	#if !defined(_WIN64) && !defined(_WIN32)
-	if ( NULL != fp )
+#if !defined(_WIN64) && !defined(_WIN32)
+	if (NULL != fp)
 		fwprintf(fp, L"File: '%s'\n", pszFile);
 	else
 		wprintf(L"File: '%s'\n", pszFile);
-	#else
+#else
 	{
 		size_t lung = strnlen(pszFile, PATH_MAX);
 		size_t idx;
 
-		if ( NULL != fp )
+		if (NULL != fp)
 		{
 			fwprintf(fp, L"FILE = <");
-			for ( idx = 0; idx < lung; idx++ )
+			for (idx = 0; idx < lung; idx++)
 				fwprintf(fp, L"%c", pszFile[idx]);
 			fwprintf(fp, L">\n");
 		}
 		else
 		{
 			wprintf(L"FILE = <");
-			for ( idx = 0; idx < lung; idx++ )
+			for (idx = 0; idx < lung; idx++)
 				wprintf(L"%c", pszFile[idx]);
 			wprintf(L">\n");
 		}
 	}
-	#endif
+#endif
 }
 
 void VLCPDF_CALL CliOnPageStart(void *pUser, const char *pszFile, int32_t nPage)
 {
-	CliOutput *pOut = (CliOutput*)pUser;
+	CliOutput *pOut = (CliOutput *)pUser;
 	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
 
 	CLI_UNUSED(pszFile);
 
-	if ( NULL != fp )
+	if (NULL != fp)
 		fwprintf(fp, L"\n\nTEXT EXTRACTED FROM PAGE %d:\n\n", (int)nPage);
 	else
 		wprintf(L"\n\nTEXT EXTRACTED FROM PAGE %d:\n\n", (int)nPage);
@@ -1209,14 +1210,14 @@ void VLCPDF_CALL CliOnPageStart(void *pUser, const char *pszFile, int32_t nPage)
 
 int VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, const char *pszText, size_t nLen)
 {
-	CliOutput *pOut = (CliOutput*)pUser;
+	CliOutput *pOut = (CliOutput *)pUser;
 	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
 
 	CLI_UNUSED(pszFile);
 	CLI_UNUSED(nPage);
 	CLI_UNUSED(nLen);
 
-	if ( NULL != fp )
+	if (NULL != fp)
 		fwprintf(fp, L"%s", pszText);
 	wprintf(L"%s", pszText);
 
@@ -1225,12 +1226,12 @@ int VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, c
 
 int VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, const char *pszWord)
 {
-	CliOutput *pOut = (CliOutput*)pUser;
+	CliOutput *pOut = (CliOutput *)pUser;
 	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
 
 	CLI_UNUSED(pszFile);
 
-	if ( NULL != fp )
+	if (NULL != fp)
 		fwprintf(fp, L"\tKey '%s' found on page %d\n", pszWord, (int)nPage);
 	else
 		wprintf(L"\tKey '%s' found on page %d\n", pszWord, (int)nPage);
@@ -1238,22 +1239,22 @@ int VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, 
 	return 0;
 }
 
-wchar_t* myMultibyteToWidechar(const char *psz, size_t mbslen)
+wchar_t *myMultibyteToWidechar(const char *psz, size_t mbslen)
 {
 	wchar_t *wcs = NULL;
 
 	wcs = calloc(mbslen + 1, sizeof(wchar_t));
 	if (wcs == NULL)
 	{
-		//perror("calloc");
+		// perror("calloc");
 		wprintf(L"ERROR myMultibyteToWidechar calloc: %s \n", strerror(errno));
 
 		return NULL;
 	}
 
-	if (mbstowcs(wcs, (char*)psz, mbslen + 1) == (size_t) -1)
+	if (mbstowcs(wcs, (char *)psz, mbslen + 1) == (size_t)-1)
 	{
-		//perror("mbstowcs");
+		// perror("mbstowcs");
 		wprintf(L"ERROR myMultibyteToWidechar mbstowcs: %s \n", strerror(errno));
 
 		free(wcs);
@@ -1264,31 +1265,30 @@ wchar_t* myMultibyteToWidechar(const char *psz, size_t mbslen)
 	return wcs;
 }
 
-
 // Messaggi della libreria:
 //   - ERROR / WARNING relativi a un file  -> file di log "AAA_vlcpdftools_parsing_errors.txt" (aperto al primo messaggio);
 //   - messaggi senza file (opzioni, elenco dei file) -> stderr;
 //   - INFO (riepiloghi richiesti con --show_errors / --show_warnings) -> stderr.
 void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char *pszFile, const char *pszMessage)
 {
-	CliOutput *pOut = (CliOutput*)pUser;
+	CliOutput *pOut = (CliOutput *)pUser;
 
-	if ( NULL == pOut )
+	if (NULL == pOut)
 	{
 		fprintf(stderr, "%s\n", pszMessage);
 		return;
 	}
 
-	if ( VLCPDF_MSG_INFO == level )
+	if (VLCPDF_MSG_INFO == level)
 	{
-		if ( 0 == strncmp(pszMessage, "ERRORS (", 8) || 0 == strncmp(pszMessage, "WARNING (", 9) )
+		if (0 == strncmp(pszMessage, "ERRORS (", 8) || 0 == strncmp(pszMessage, "WARNING (", 9))
 			fprintf(stderr, "%s (dettagli in AAA_vlcpdftools_parsing_errors.txt)\n", pszMessage);
 		else
 			fprintf(stderr, "%s\n", pszMessage);
 		return;
 	}
 
-	if ( NULL == pszFile || '\0' == pszFile[0] )
+	if (NULL == pszFile || '\0' == pszFile[0])
 	{
 		fprintf(stderr, "%s\n", pszMessage);
 		return;
@@ -1297,40 +1297,40 @@ void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char
 	// Solo gli avvisi "WARNING: ..." (PDF saltato per la password) si vedono anche a video, su stderr: il testo su stdout
 	// resta pulito. Gli altri avvisi del parser (es. "WARNING OBJECT(...)") vanno solo nel file di log;
 	// il riepilogo si ottiene con --show_warnings.
-	if ( VLCPDF_MSG_WARNING == level && 0 == strncmp(pszMessage, "WARNING: ", 9) )
+	if (VLCPDF_MSG_WARNING == level && 0 == strncmp(pszMessage, "WARNING: ", 9))
 		fprintf(stderr, "File '%s': %s\n", pszFile, pszMessage);
 
-	if ( NULL == pOut->fpErrors )
+	if (NULL == pOut->fpErrors)
 	{
 		pOut->fpErrors = fopen("AAA_vlcpdftools_parsing_errors.txt", "a");
-		if ( NULL == pOut->fpErrors )
+		if (NULL == pOut->fpErrors)
 		{
 			fwprintf(stderr, L"\n\nERROR: unable to create the specified error messages file.\n\n");
 			fprintf(stderr, "%s\n", pszMessage);
 			return;
 		}
 
-		#if defined(_WIN64) || defined(_WIN32)
+#if defined(_WIN64) || defined(_WIN32)
 		_setmode(_fileno(pOut->fpErrors), _O_U8TEXT);
-		#else
+#else
 		// BOM UTF-8
 		fwprintf(pOut->fpErrors, L"%s", "\xEF\xBB\xBF");
-		#endif
+#endif
 	}
 
-	#if !defined(_WIN64) && !defined(_WIN32)
+#if !defined(_WIN64) && !defined(_WIN32)
 	fwprintf(pOut->fpErrors, L"\nFile: '%s'\n", pszFile);
-	#else
+#else
 	{
 		size_t lung = strnlen(pszFile, PATH_MAX);
 		size_t idx;
 
 		fwprintf(pOut->fpErrors, L"\nFILE = <");
-		for ( idx = 0; idx < lung; idx++ )
+		for (idx = 0; idx < lung; idx++)
 			fwprintf(pOut->fpErrors, L"%c", pszFile[idx]);
 		fwprintf(pOut->fpErrors, L">\n");
 	}
-	#endif
+#endif
 
 	fwprintf(pOut->fpErrors, L"\t%s\n", pszMessage);
 }

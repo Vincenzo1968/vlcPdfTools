@@ -18,41 +18,43 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	VL_REDBLACKTREE_INCLUDED
-#define	VL_REDBLACKTREE_INCLUDED
+#ifndef VL_REDBLACKTREE_INCLUDED
+#define VL_REDBLACKTREE_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
 #ifdef _MSC_VER
 #define INLINE __forceinline /* use   forceinline (VC++ specific) */
 #else
-#define INLINE inline        /* use standard inline */
+#define INLINE inline /* use standard inline */
 #endif
 
 #include <stdint.h>
 #include "vlcpdf_internal.h"
 
-typedef int (*pfnVlRbtOnTraverse)(void* pCurrNode);
+typedef int (*pfnVlRbtOnTraverse)(void *pCurrNode);
 
-typedef int (*pfnVlRbtCompareFunc)(const void* pKey1, uint32_t keysize1, const void* pKey2, uint32_t keysize2);
+typedef int (*pfnVlRbtCompareFunc)(const void *pKey1, uint32_t keysize1, const void *pKey2, uint32_t keysize2);
 
 #define VLRBT_MAX_STACK 1024
 
 typedef struct tag_vlrbtTreeNode
 {
-	//date;
-	void*    pKey;
+	// date;
+	void *pKey;
 	uint32_t keysize;
-	void*    pData;
+	void *pData;
 	uint32_t datasize;
 
-	//char color;
+	// char color;
 	int32_t color;
 
 	struct tag_vlrbtTreeNode *father;
@@ -78,12 +80,11 @@ typedef struct tag_vlRedBlackTree
 	int bHasHeapNodes;
 } vlRedBlackTree;
 
-
 BEGIN_C_DECLS
 
-int vlrbtInit(vlRedBlackTree* pTree, pfnVlRbtCompareFunc CompareFunc, pfnVlRbtOnTraverse OnTraverseFunc);
+int vlrbtInit(vlRedBlackTree *pTree, pfnVlRbtCompareFunc CompareFunc, pfnVlRbtOnTraverse OnTraverseFunc);
 
-vlrbtTreeNode *vlrbtInsertNode(vlRedBlackTree *pTree, const void* pKey, uint32_t keySize, void* pData, uint32_t dataSize);
+vlrbtTreeNode *vlrbtInsertNode(vlRedBlackTree *pTree, const void *pKey, uint32_t keySize, void *pData, uint32_t dataSize);
 vlrbtTreeNode *vlrbtDeleteNode(vlRedBlackTree *pTree, vlrbtTreeNode *z);
 
 void vlrbtTraverseReverseInOrder(vlRedBlackTree *pTree);
@@ -92,13 +93,13 @@ void vlrbtTraverseInOrder(vlRedBlackTree *pTree);
 void vlrbtTreeSuccessor(vlrbtTreeNode *current, vlrbtTreeNode **result);
 void vlrbtTreePredecessor(vlrbtTreeNode *current, vlrbtTreeNode **result);
 
-int vlrbtSetCompareFunc(vlRedBlackTree* pTree, pfnVlRbtCompareFunc CompareFunc);
-int vlrbtSetOnTraverseFunc(vlRedBlackTree* pTree, pfnVlRbtOnTraverse OnTraverseFunc);
+int vlrbtSetCompareFunc(vlRedBlackTree *pTree, pfnVlRbtCompareFunc CompareFunc);
+int vlrbtSetOnTraverseFunc(vlRedBlackTree *pTree, pfnVlRbtOnTraverse OnTraverseFunc);
 
 void vlrbtFree(vlRedBlackTree *pTree);
 // ------------------------------------------------------------------------------------------------------------------------------------------------
 
-vlrbtTreeNode *vlrbtNewNode(const void* pKey, uint32_t keySize, void* pData, uint32_t dataSize);
+vlrbtTreeNode *vlrbtNewNode(const void *pKey, uint32_t keySize, void *pData, uint32_t dataSize);
 
 void vlrbtInsertFixup(vlrbtTreeNode **head, vlrbtTreeNode **z);
 void vlrbtDeleteFixup(vlrbtTreeNode **head, vlrbtTreeNode **x);

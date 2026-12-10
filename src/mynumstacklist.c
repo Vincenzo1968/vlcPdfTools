@@ -28,7 +28,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include "mynumstacklist.h"
 
-int mynumstacklist_Init(MyNumStackList_t* p)
+int mynumstacklist_Init(MyNumStackList_t *p)
 {
 	p->head = NULL;
 	p->tail = NULL;
@@ -38,17 +38,17 @@ int mynumstacklist_Init(MyNumStackList_t* p)
 	return 1;
 }
 
-void mynumstacklist_Free(MyNumStackList_t* p)
+void mynumstacklist_Free(MyNumStackList_t *p)
 {
-	MyNumStackItem_t* n1;
-	MyNumStackItem_t* n2;
+	MyNumStackItem_t *n1;
+	MyNumStackItem_t *n2;
 
-	if ( NULL == p )
+	if (NULL == p)
 		return;
 
 	n1 = p->head;
 
-	while ( n1 != NULL )
+	while (n1 != NULL)
 	{
 		n2 = n1->next;
 		free(n1);
@@ -56,20 +56,20 @@ void mynumstacklist_Free(MyNumStackList_t* p)
 	}
 
 	mynumstacklist_Init(p);
-	//p->count = 0;
+	// p->count = 0;
 }
 
-int mynumstacklist_IsEmpty(MyNumStackList_t* p)
+int mynumstacklist_IsEmpty(MyNumStackList_t *p)
 {
 	return (NULL == p->head);
 }
 
-MyNumStackItem_t* mynumstacklist_NewNode(double num)
+MyNumStackItem_t *mynumstacklist_NewNode(double num)
 {
-	MyNumStackItem_t* n;
+	MyNumStackItem_t *n;
 
-	n = (MyNumStackItem_t*)malloc(sizeof(MyNumStackItem_t));
-	if( NULL == n )
+	n = (MyNumStackItem_t *)malloc(sizeof(MyNumStackItem_t));
+	if (NULL == n)
 		return NULL;
 
 	n->num = num;
@@ -79,16 +79,16 @@ MyNumStackItem_t* mynumstacklist_NewNode(double num)
 	return n;
 }
 
-int mynumstacklist_Push(MyNumStackList_t* p, double num)
+int mynumstacklist_Push(MyNumStackList_t *p, double num)
 {
-	MyNumStackItem_t* n;
+	MyNumStackItem_t *n;
 
-	//wprintf(L"PUSH '%f'\n", num);
+	// wprintf(L"PUSH '%f'\n", num);
 
-	if ( NULL == p->head )
+	if (NULL == p->head)
 	{
 		p->head = mynumstacklist_NewNode(num);
-		if ( NULL == p->head )
+		if (NULL == p->head)
 			return 0;
 
 		p->count++;
@@ -97,7 +97,7 @@ int mynumstacklist_Push(MyNumStackList_t* p, double num)
 	}
 
 	n = mynumstacklist_NewNode(num);
-	if ( NULL == n )
+	if (NULL == n)
 		return 0;
 
 	n->next = p->head;
@@ -108,16 +108,16 @@ int mynumstacklist_Push(MyNumStackList_t* p, double num)
 	return 1;
 }
 
-int mynumstacklist_Pop(MyNumStackList_t* p, double *num)
+int mynumstacklist_Pop(MyNumStackList_t *p, double *num)
 {
-	MyNumStackItem_t* n;
+	MyNumStackItem_t *n;
 
-	if ( NULL == p->head )
+	if (NULL == p->head)
 		return 0;
 
 	*num = p->head->num;
 
-	//wprintf(L"POP '%f'\n", *num);
+	// wprintf(L"POP '%f'\n", *num);
 
 	n = p->head;
 
@@ -131,9 +131,9 @@ int mynumstacklist_Pop(MyNumStackList_t* p, double *num)
 	return 1;
 }
 
-int mynumstacklist_Peek(MyNumStackList_t* p, double *num)
+int mynumstacklist_Peek(MyNumStackList_t *p, double *num)
 {
-	if ( NULL == p->head )
+	if (NULL == p->head)
 		return 0;
 
 	*num = p->head->num;

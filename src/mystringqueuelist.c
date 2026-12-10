@@ -28,9 +28,9 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include "mystringqueuelist.h"
 
-int mystringqueuelist_Init(MyStringQueueList_t* p)
+int mystringqueuelist_Init(MyStringQueueList_t *p)
 {
-	if ( NULL == p )
+	if (NULL == p)
 		return 0;
 
 	p->head = NULL;
@@ -41,20 +41,20 @@ int mystringqueuelist_Init(MyStringQueueList_t* p)
 	return 1;
 }
 
-void mystringqueuelist_Free(MyStringQueueList_t* p)
+void mystringqueuelist_Free(MyStringQueueList_t *p)
 {
-	MyStringQueueItem_t* n1 = NULL;
-	MyStringQueueItem_t* n2 = NULL;
+	MyStringQueueItem_t *n1 = NULL;
+	MyStringQueueItem_t *n2 = NULL;
 
-	if ( NULL == p )
+	if (NULL == p)
 		return;
 
 	n1 = p->head;
 
-	while ( n1 != NULL )
+	while (n1 != NULL)
 	{
 		n2 = n1->next;
-		if ( NULL != n1->szItem )
+		if (NULL != n1->szItem)
 		{
 			free(n1->szItem);
 		}
@@ -65,29 +65,29 @@ void mystringqueuelist_Free(MyStringQueueList_t* p)
 
 	mystringqueuelist_Init(p);
 
-	//p->count = 0;
+	// p->count = 0;
 }
 
-int mystringqueuelist_IsEmpty(MyStringQueueList_t* p)
+int mystringqueuelist_IsEmpty(MyStringQueueList_t *p)
 {
 	return (NULL != p && NULL == p->head);
 }
 
-MyStringQueueItem_t* mystringqueuelist_NewNode(const char *s)
+MyStringQueueItem_t *mystringqueuelist_NewNode(const char *s)
 {
-	MyStringQueueItem_t* n = NULL;
+	MyStringQueueItem_t *n = NULL;
 	int len = 0;
 
-	n = (MyStringQueueItem_t*)malloc(sizeof(MyStringQueueItem_t));
-	if( NULL == n )
+	n = (MyStringQueueItem_t *)malloc(sizeof(MyStringQueueItem_t));
+	if (NULL == n)
 		return NULL;
 
-	if ( NULL != s )
+	if (NULL != s)
 	{
 		len = strnlen(s, MAX_STRLEN);
 
-		n->szItem = (char*)malloc(sizeof(char) * len + sizeof(char));
-		if ( NULL == n->szItem )
+		n->szItem = (char *)malloc(sizeof(char) * len + sizeof(char));
+		if (NULL == n->szItem)
 		{
 			free(n);
 			n = NULL;
@@ -106,17 +106,17 @@ MyStringQueueItem_t* mystringqueuelist_NewNode(const char *s)
 	return n;
 }
 
-int mystringqueuelist_Enqueue(MyStringQueueList_t* p, const char *s)
+int mystringqueuelist_Enqueue(MyStringQueueList_t *p, const char *s)
 {
-	if ( NULL == p )
+	if (NULL == p)
 	{
 		return 0;
 	}
 
-	if ( NULL == p->head )
+	if (NULL == p->head)
 	{
 		p->head = mystringqueuelist_NewNode(s);
-		if ( NULL == p->head )
+		if (NULL == p->head)
 			return 0;
 
 		p->tail = p->head;
@@ -124,13 +124,13 @@ int mystringqueuelist_Enqueue(MyStringQueueList_t* p, const char *s)
 		return 1;
 	}
 
-	if ( NULL == p->tail )
+	if (NULL == p->tail)
 	{
 		return 0;
 	}
 
 	p->tail->next = mystringqueuelist_NewNode(s);
-	if (NULL == p->tail->next )
+	if (NULL == p->tail->next)
 	{
 		return 0;
 	}
@@ -139,38 +139,37 @@ int mystringqueuelist_Enqueue(MyStringQueueList_t* p, const char *s)
 	p->count++;
 
 	return 1;
-
 }
 
-int mystringqueuelist_Dequeue(MyStringQueueList_t* p, char *s)
+int mystringqueuelist_Dequeue(MyStringQueueList_t *p, char *s)
 {
 	int len = 0;
 
-	MyStringQueueItem_t* n = NULL;
+	MyStringQueueItem_t *n = NULL;
 
-	if ( NULL != p && NULL == p->head )
+	if (NULL != p && NULL == p->head)
 		return 0;
 
-	//wprintf(L'mystringqueuelist Dequeue -> p->szItem -> '%s'\n, p->head->szItem);
+	// wprintf(L'mystringqueuelist Dequeue -> p->szItem -> '%s'\n, p->head->szItem);
 
-	if ( NULL != p->head->szItem )
+	if (NULL != p->head->szItem)
 	{
 		len = strnlen(p->head->szItem, MAX_STRLEN);
 		strncpy(s, p->head->szItem, len + 1);
 	}
 	else
 	{
-		if ( NULL != s )
+		if (NULL != s)
 			s[0] = '\0';
 	}
 
-	//wprintf(L"mystringqueuelist Dequeue -> s -> '%s'\n", s);
+	// wprintf(L"mystringqueuelist Dequeue -> s -> '%s'\n", s);
 
 	n = p->head;
 
 	p->head = p->head->next;
 
-	if ( NULL != n->szItem )
+	if (NULL != n->szItem)
 		free(n->szItem);
 	n->szItem = NULL;
 	free(n);
@@ -181,21 +180,21 @@ int mystringqueuelist_Dequeue(MyStringQueueList_t* p, char *s)
 	return 1;
 }
 
-int mystringqueuelist_Peek(MyStringQueueList_t* p, char *s)
+int mystringqueuelist_Peek(MyStringQueueList_t *p, char *s)
 {
 	int len = 0;
 
-	if ( NULL != p && NULL == p->head )
+	if (NULL != p && NULL == p->head)
 		return 0;
 
-	if ( NULL != p->head->szItem )
+	if (NULL != p->head->szItem)
 	{
 		len = strnlen(p->head->szItem, MAX_STRLEN);
 		strncpy(s, p->head->szItem, len + 1);
 	}
 	else
 	{
-		if ( NULL != s )
+		if (NULL != s)
 			s[0] = '\0';
 	}
 

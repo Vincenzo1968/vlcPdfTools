@@ -18,16 +18,18 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MYOBJREFQUEUELIST_INCLUDED
-#define	MYOBJREFQUEUELIST_INCLUDED
+#ifndef MYOBJREFQUEUELIST_INCLUDED
+#define MYOBJREFQUEUELIST_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
 #ifndef MAX_STRLEN
 #define MAX_STRLEN 4096
@@ -36,26 +38,25 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 typedef struct _MyObjRefItem
 {
 	char *szKey;
-	int  numObjRef;
-	struct _MyObjRefItem* next;
+	int numObjRef;
+	struct _MyObjRefItem *next;
 } MyObjRefItem_t;
 
 typedef struct _MyObjRefList
 {
 	unsigned int count;
-	MyObjRefItem_t* head;
-	MyObjRefItem_t* tail;
+	MyObjRefItem_t *head;
+	MyObjRefItem_t *tail;
 } MyObjRefList_t;
-
 
 BEGIN_C_DECLS
 
-int  myobjreflist_Init(MyObjRefList_t* p);
-void myobjreflist_Free(MyObjRefList_t* p);
-int  myobjreflist_IsEmpty(MyObjRefList_t* p);
-int  myobjreflist_Enqueue(MyObjRefList_t* p, const char *s, int num);
-int  myobjreflist_Dequeue(MyObjRefList_t* p, char *s, int *pNum);
-int  myobjreflist_Peek(MyObjRefList_t* p, char *s, int *pNum);
+int myobjreflist_Init(MyObjRefList_t *p);
+void myobjreflist_Free(MyObjRefList_t *p);
+int myobjreflist_IsEmpty(MyObjRefList_t *p);
+int myobjreflist_Enqueue(MyObjRefList_t *p, const char *s, int num);
+int myobjreflist_Dequeue(MyObjRefList_t *p, char *s, int *pNum);
+int myobjreflist_Peek(MyObjRefList_t *p, char *s, int *pNum);
 
 END_C_DECLS
 

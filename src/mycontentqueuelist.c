@@ -28,9 +28,9 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 // --------------------------------------------------------------------------------------------------------------------------------
 
-int mycontentqueuelist_Init(MyContentQueueList_t* p)
+int mycontentqueuelist_Init(MyContentQueueList_t *p)
 {
-	if ( NULL == p )
+	if (NULL == p)
 		return 0;
 
 	p->head = NULL;
@@ -41,19 +41,19 @@ int mycontentqueuelist_Init(MyContentQueueList_t* p)
 	return 1;
 }
 
-void mycontentqueuelist_Free(MyContentQueueList_t* p)
+void mycontentqueuelist_Free(MyContentQueueList_t *p)
 {
-	MyContentQueueItem_t* n1 = NULL;
-	MyContentQueueItem_t* n2 = NULL;
+	MyContentQueueItem_t *n1 = NULL;
+	MyContentQueueItem_t *n2 = NULL;
 
-	if ( NULL == p )
+	if (NULL == p)
 	{
 		return;
 	}
 
 	n1 = p->head;
 
-	while ( n1 != NULL )
+	while (n1 != NULL)
 	{
 		n2 = n1->next;
 
@@ -68,29 +68,29 @@ void mycontentqueuelist_Free(MyContentQueueList_t* p)
 	mycontentqueuelist_Init(p);
 }
 
-int mycontentqueuelist_IsEmpty(MyContentQueueList_t* p)
+int mycontentqueuelist_IsEmpty(MyContentQueueList_t *p)
 {
 	return (NULL != p && NULL == p->head);
 }
 
-MyContentQueueItem_t* mycontentqueuelist_NewNode(MyContent_t* pContent)
+MyContentQueueItem_t *mycontentqueuelist_NewNode(MyContent_t *pContent)
 {
-	MyContentQueueItem_t* n = NULL;
+	MyContentQueueItem_t *n = NULL;
 
-	MyStringQueueItem_t* pQueueFilters = NULL;
+	MyStringQueueItem_t *pQueueFilters = NULL;
 
-	MyDictionaryQueueItem_t* pDecodeParms = NULL;
+	MyDictionaryQueueItem_t *pDecodeParms = NULL;
 
 	int len = 0;
 
 	char szTemp[128];
 	szTemp[0] = '\0';
 
-	if ( NULL == pContent )
+	if (NULL == pContent)
 		return NULL;
 
-	n = (MyContentQueueItem_t*)malloc(sizeof(MyContentQueueItem_t));
-	if ( NULL == n )
+	n = (MyContentQueueItem_t *)malloc(sizeof(MyContentQueueItem_t));
+	if (NULL == n)
 		return NULL;
 	n->next = NULL;
 
@@ -98,7 +98,7 @@ MyContentQueueItem_t* mycontentqueuelist_NewNode(MyContent_t* pContent)
 
 	n->myContent.bExternalFile = pContent->bExternalFile;
 	n->myContent.LengthFromPdf = pContent->LengthFromPdf;
-	//n->myContent.Length = pContent->Length;
+	// n->myContent.Length = pContent->Length;
 	n->myContent.Offset = pContent->Offset;
 
 	// Keep the PDF object identifier.
@@ -106,9 +106,9 @@ MyContentQueueItem_t* mycontentqueuelist_NewNode(MyContent_t* pContent)
 	n->myContent.GenerationNumber = pContent->GenerationNumber;
 
 	pQueueFilters = pContent->queueFilters.head;
-	while( pQueueFilters != NULL )
+	while (pQueueFilters != NULL)
 	{
-		if ( NULL != pQueueFilters->szItem )
+		if (NULL != pQueueFilters->szItem)
 		{
 			len = strnlen(pQueueFilters->szItem, 128);
 			strncpy(szTemp, pQueueFilters->szItem, len + 1);
@@ -118,11 +118,10 @@ MyContentQueueItem_t* mycontentqueuelist_NewNode(MyContent_t* pContent)
 		pQueueFilters = pQueueFilters->next;
 	}
 
-
 	mydictionaryqueuelist_Init(&(n->myContent.decodeParms), 1, 1);
 
 	pDecodeParms = pContent->decodeParms.head;
-	while ( pDecodeParms != NULL )
+	while (pDecodeParms != NULL)
 	{
 		mydictionaryqueuelist_Enqueue(&(n->myContent.decodeParms), &(pDecodeParms->myDataItem));
 
@@ -134,17 +133,17 @@ MyContentQueueItem_t* mycontentqueuelist_NewNode(MyContent_t* pContent)
 	return n;
 }
 
-int mycontentqueuelist_Enqueue(MyContentQueueList_t* p, MyContent_t* pContent)
+int mycontentqueuelist_Enqueue(MyContentQueueList_t *p, MyContent_t *pContent)
 {
-	if ( NULL == p )
+	if (NULL == p)
 	{
 		return 0;
 	}
 
-	if ( NULL == p->head )
+	if (NULL == p->head)
 	{
 		p->head = mycontentqueuelist_NewNode(pContent);
-		if ( NULL == p->head )
+		if (NULL == p->head)
 			return 0;
 
 		p->tail = p->head;
@@ -153,7 +152,7 @@ int mycontentqueuelist_Enqueue(MyContentQueueList_t* p, MyContent_t* pContent)
 	}
 
 	p->tail->next = mycontentqueuelist_NewNode(pContent);
-	if ( NULL == p->tail->next )
+	if (NULL == p->tail->next)
 	{
 		return 0;
 	}
@@ -162,12 +161,11 @@ int mycontentqueuelist_Enqueue(MyContentQueueList_t* p, MyContent_t* pContent)
 	p->count++;
 
 	return 1;
-
 }
 
-int mycontentqueuelist_Dequeue(MyContentQueueList_t* p, MyContent_t* pContent)
+int mycontentqueuelist_Dequeue(MyContentQueueList_t *p, MyContent_t *pContent)
 {
-	MyContentQueueItem_t* n = NULL;
+	MyContentQueueItem_t *n = NULL;
 
 	MyData_t myDataTemp;
 
@@ -175,36 +173,36 @@ int mycontentqueuelist_Dequeue(MyContentQueueList_t* p, MyContent_t* pContent)
 
 	szTemp[0] = '\0';
 
-	if (NULL != p && NULL == p->head )
+	if (NULL != p && NULL == p->head)
 		return 0;
 
 	pContent->bExternalFile = p->head->myContent.bExternalFile;
 	pContent->LengthFromPdf = p->head->myContent.LengthFromPdf;
-	//pContent->Length = p->head->myContent.Length;
+	// pContent->Length = p->head->myContent.Length;
 	pContent->Offset = p->head->myContent.Offset;
 
 	// Recovers the PDF object identifier.
 	pContent->ObjectNumber = p->head->myContent.ObjectNumber;
 	pContent->GenerationNumber = p->head->myContent.GenerationNumber;
 
-	if ( pContent->queueFilters.count > 0 )
+	if (pContent->queueFilters.count > 0)
 	{
 		mystringqueuelist_Free(&(pContent->queueFilters));
 	}
 
-	while ( mystringqueuelist_Dequeue(&(p->head->myContent.queueFilters), szTemp) )
+	while (mystringqueuelist_Dequeue(&(p->head->myContent.queueFilters), szTemp))
 	{
 		mystringqueuelist_Enqueue(&(pContent->queueFilters), szTemp);
 	}
 
-	if ( pContent->decodeParms.count > 0 )
+	if (pContent->decodeParms.count > 0)
 	{
 		mydictionaryqueuelist_Free(&(pContent->decodeParms));
 	}
 
 	myDataTemp.pszKey = NULL;
 	myDataTemp.tok.vString = NULL;
-	while ( mydictionaryqueuelist_Dequeue(&(p->head->myContent.decodeParms), &myDataTemp) )
+	while (mydictionaryqueuelist_Dequeue(&(p->head->myContent.decodeParms), &myDataTemp))
 	{
 		mydictionaryqueuelist_Enqueue(&(pContent->decodeParms), &myDataTemp);
 	}
@@ -225,32 +223,32 @@ int mycontentqueuelist_Dequeue(MyContentQueueList_t* p, MyContent_t* pContent)
 	return 1;
 }
 
-int mycontentqueuelist_Peek(MyContentQueueList_t* p, MyContent_t* pContent)
+int mycontentqueuelist_Peek(MyContentQueueList_t *p, MyContent_t *pContent)
 {
-	MyStringQueueItem_t* pQueueFilters;
+	MyStringQueueItem_t *pQueueFilters;
 
-	MyDictionaryQueueItem_t* pDecodeParmsItem = NULL;
+	MyDictionaryQueueItem_t *pDecodeParmsItem = NULL;
 
 	char szTemp[128];
 	int len = 0;
 
 	szTemp[0] = '\0';
 
-	if (NULL != p && NULL == p->head )
+	if (NULL != p && NULL == p->head)
 		return 0;
 
 	pContent->bExternalFile = p->head->myContent.bExternalFile;
 	pContent->LengthFromPdf = p->head->myContent.LengthFromPdf;
-	//pContent->Length = p->head->myContent.Length;
+	// pContent->Length = p->head->myContent.Length;
 	pContent->Offset = p->head->myContent.Offset;
 
-	if ( pContent->queueFilters.count > 0 )
+	if (pContent->queueFilters.count > 0)
 	{
 		mystringqueuelist_Free(&(pContent->queueFilters));
 	}
 
 	pQueueFilters = p->head->myContent.queueFilters.head;
-	while( pQueueFilters != NULL )
+	while (pQueueFilters != NULL)
 	{
 		len = strnlen(pQueueFilters->szItem, 128);
 		strncpy(szTemp, pQueueFilters->szItem, len + 1);
@@ -260,9 +258,8 @@ int mycontentqueuelist_Peek(MyContentQueueList_t* p, MyContent_t* pContent)
 		pQueueFilters = pQueueFilters->next;
 	}
 
-
 	pDecodeParmsItem = p->head->myContent.decodeParms.head;
-	while ( NULL != pDecodeParmsItem )
+	while (NULL != pDecodeParmsItem)
 	{
 		mydictionaryqueuelist_Enqueue(&(pContent->decodeParms), &(pDecodeParmsItem->myDataItem));
 		pDecodeParmsItem = pDecodeParmsItem->next;

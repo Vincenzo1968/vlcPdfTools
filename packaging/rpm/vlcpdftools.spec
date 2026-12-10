@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.1.0
+Version:        1.1.1
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -72,5 +72,8 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Thu Dec 10 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.1-1
+- Format C/H source files to Allman style with tabs
+
 * Wed Dec 09 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.0-1
 - Initial RPM package release (1.1.0)

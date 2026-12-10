@@ -18,18 +18,20 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MY_INIT__PREDEFINED_CMAP_HASHTABLE_INCLUDED
-#define	MY_INIT__PREDEFINED_CMAP_HASHTABLE_INCLUDED
+#ifndef MY_INIT__PREDEFINED_CMAP_HASHTABLE_INCLUDED
+#define MY_INIT__PREDEFINED_CMAP_HASHTABLE_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
-//#includes "scanner. h"
+// #includes "scanner. h"
 
 BEGIN_C_DECLS
 

@@ -18,16 +18,18 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MYDICTIONARYQUEUELIST_INCLUDED
-#define	MYDICTIONARYQUEUELIST_INCLUDED
+#ifndef MYDICTIONARYQUEUELIST_INCLUDED
+#define MYDICTIONARYQUEUELIST_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
 #ifndef MAX_STRLEN
 #define MAX_STRLEN 4096
@@ -35,15 +37,15 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 typedef struct tagToken2
 {
-	//TokenTypeEnum Type;
+	// TokenTypeEnum Type;
 	int Type;
-	//Union tag MyValue
+	// Union tag MyValue
 	//{
 	char vChar;
 	int vInt;
 	double vDouble;
 	char *vString;
-	//Value
+	// Value
 } Token2;
 
 typedef struct _MyData
@@ -56,7 +58,7 @@ typedef struct _MyData
 typedef struct _MyDictionaryQueueItem
 {
 	MyData_t myDataItem;
-	struct _MyDictionaryQueueItem* next;
+	struct _MyDictionaryQueueItem *next;
 } MyDictionaryQueueItem_t;
 
 typedef struct _MyDictionaryQueueList
@@ -64,22 +66,21 @@ typedef struct _MyDictionaryQueueList
 	unsigned int count;
 	unsigned int bFreeUserDataOnEnqueue;
 	unsigned int bAllocUserDataOnDequeue;
-	MyDictionaryQueueItem_t* head;
-	MyDictionaryQueueItem_t* tail;
+	MyDictionaryQueueItem_t *head;
+	MyDictionaryQueueItem_t *tail;
 } MyDictionaryQueueList_t;
-
 
 BEGIN_C_DECLS
 
-int  mydictionaryqueuelist_Init(MyDictionaryQueueList_t* p, int bFreeUserDataOnEnqueue, int bAllocUserDataOnDequeue);
-int mydictionaryqueuelist_GetUserDataParams(MyDictionaryQueueList_t* p, int *bFreeUserDataOnEnqueue, int *bAllocUserDataOnDequeue);
-int mydictionaryqueuelist_SetUserDataParams(MyDictionaryQueueList_t* p, int bFreeUserDataOnEnqueue, int bAllocUserDataOnDequeue);
-void mydictionaryqueuelist_Free(MyDictionaryQueueList_t* p);
-int  mydictionaryqueuelist_IsEmpty(MyDictionaryQueueList_t* p);
-MyDictionaryQueueItem_t* mydictionaryqueuelist_NewNode(MyData_t *pDataItem);
-int  mydictionaryqueuelist_Enqueue(MyDictionaryQueueList_t* p, /*cons*/ MyData_t *pDataItem);
-int  mydictionaryqueuelist_Dequeue(MyDictionaryQueueList_t* p, MyData_t *pDataItem);
-int  mydictionaryqueuelist_Peek(MyDictionaryQueueList_t* p, MyData_t *pDataItem);
+int mydictionaryqueuelist_Init(MyDictionaryQueueList_t *p, int bFreeUserDataOnEnqueue, int bAllocUserDataOnDequeue);
+int mydictionaryqueuelist_GetUserDataParams(MyDictionaryQueueList_t *p, int *bFreeUserDataOnEnqueue, int *bAllocUserDataOnDequeue);
+int mydictionaryqueuelist_SetUserDataParams(MyDictionaryQueueList_t *p, int bFreeUserDataOnEnqueue, int bAllocUserDataOnDequeue);
+void mydictionaryqueuelist_Free(MyDictionaryQueueList_t *p);
+int mydictionaryqueuelist_IsEmpty(MyDictionaryQueueList_t *p);
+MyDictionaryQueueItem_t *mydictionaryqueuelist_NewNode(MyData_t *pDataItem);
+int mydictionaryqueuelist_Enqueue(MyDictionaryQueueList_t *p, /*cons*/ MyData_t *pDataItem);
+int mydictionaryqueuelist_Dequeue(MyDictionaryQueueList_t *p, MyData_t *pDataItem);
+int mydictionaryqueuelist_Peek(MyDictionaryQueueList_t *p, MyData_t *pDataItem);
 
 END_C_DECLS
 

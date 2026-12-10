@@ -18,16 +18,18 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MYSTRINGQUEUELIST_INCLUDED
-#define	MYSTRINGQUEUELIST_INCLUDED
+#ifndef MYSTRINGQUEUELIST_INCLUDED
+#define MYSTRINGQUEUELIST_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
 #ifndef MAX_STRLEN
 #define MAX_STRLEN 4096
@@ -36,25 +38,24 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 typedef struct _MyStringQueueItem
 {
 	char *szItem;
-	struct _MyStringQueueItem* next;
+	struct _MyStringQueueItem *next;
 } MyStringQueueItem_t;
 
 typedef struct _MyStringQueueList
 {
 	unsigned int count;
-	MyStringQueueItem_t* head;
-	MyStringQueueItem_t* tail;
+	MyStringQueueItem_t *head;
+	MyStringQueueItem_t *tail;
 } MyStringQueueList_t;
-
 
 BEGIN_C_DECLS
 
-int  mystringqueuelist_Init(MyStringQueueList_t* p);
-void mystringqueuelist_Free(MyStringQueueList_t* p);
-int  mystringqueuelist_IsEmpty(MyStringQueueList_t* p);
-int  mystringqueuelist_Enqueue(MyStringQueueList_t* p, const char *s);
-int  mystringqueuelist_Dequeue(MyStringQueueList_t* p, char *s);
-int  mystringqueuelist_Peek(MyStringQueueList_t* p, char *s);
+int mystringqueuelist_Init(MyStringQueueList_t *p);
+void mystringqueuelist_Free(MyStringQueueList_t *p);
+int mystringqueuelist_IsEmpty(MyStringQueueList_t *p);
+int mystringqueuelist_Enqueue(MyStringQueueList_t *p, const char *s);
+int mystringqueuelist_Dequeue(MyStringQueueList_t *p, char *s);
+int mystringqueuelist_Peek(MyStringQueueList_t *p, char *s);
 
 END_C_DECLS
 

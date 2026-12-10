@@ -18,16 +18,18 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MY_TERNARY_SEARCH_TREE_INCLUDED
-#define	MY_TERNARY_SEARCH_TREE_INCLUDED
+#ifndef MY_TERNARY_SEARCH_TREE_INCLUDED
+#define MY_TERNARY_SEARCH_TREE_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else  
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif 
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif
 
 #define BUFFER_SIZE 4096
 
@@ -35,65 +37,62 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 typedef struct _tdata
 {
-	wchar_t*    key;
-	uint8_t* data;
+	wchar_t *key;
+	uint8_t *data;
 	uint32_t dataSize;
 } tdata_t;
 
 typedef struct tnode
 {
 	wchar_t splitchar;
-	//tdata t *pData;
-	struct tnode* lokid;
-	struct tnode* eqkid;
-	struct tnode* hikid;
+	// tdata t *pData;
+	struct tnode *lokid;
+	struct tnode *eqkid;
+	struct tnode *hikid;
 } tnode_t;
 
 typedef struct _TernarySearchTree
 {
-	tnode_t* pRoot;
+	tnode_t *pRoot;
 } TernarySearchTree_t;
-
 
 BEGIN_C_DECLS
 
+typedef int (*pfnOnTraverseTst)(const wchar_t *key, void *data, uint32_t dataSize);
 
-typedef int (*pfnOnTraverseTst)(const wchar_t* key, void* data, uint32_t dataSize);
+void tstInit(TernarySearchTree_t *pTree);
 
+tnode_t *tstInsertRecursive(tnode_t *p, const wchar_t *s, const void *pData, uint32_t dataSize, wchar_t *pReserved);
 
-void tstInit(TernarySearchTree_t* pTree);
+int tstSearchRecursive(tnode_t *p, const wchar_t *s, void *pData, uint32_t *dataSize);
 
-tnode_t* tstInsertRecursive(tnode_t* p, const wchar_t *s, const void* pData, uint32_t dataSize, wchar_t* pReserved);
+uint32_t tstPartialMatchSearchRecursive(tnode_t *p, const wchar_t *s, pfnOnTraverseTst OnTraverse, uint32_t count);
 
-int tstSearchRecursive(tnode_t* p, const wchar_t* s, void* pData, uint32_t* dataSize);
+uint32_t tstNearNeighborSearchRecursive(tnode_t *p, const wchar_t *s, int d, pfnOnTraverseTst OnTraverse, uint32_t count);
 
-uint32_t tstPartialMatchSearchRecursive(tnode_t* p, const wchar_t* s, pfnOnTraverseTst OnTraverse, uint32_t count);
+void tstFreeRecursive(TernarySearchTree_t *pTree, tnode_t *p);
 
-uint32_t tstNearNeighborSearchRecursive(tnode_t* p, const wchar_t* s, int d, pfnOnTraverseTst OnTraverse, uint32_t count);
+uint32_t tstTraverseRecursive(tnode_t *p, pfnOnTraverseTst OnTraverse, uint32_t count);
 
-void tstFreeRecursive(TernarySearchTree_t* pTree, tnode_t* p);
+uint32_t tstTraverseDescRecursive(tnode_t *p, pfnOnTraverseTst OnTraverse, uint32_t count);
 
-uint32_t tstTraverseRecursive(tnode_t* p, pfnOnTraverseTst OnTraverse, uint32_t count);
+int tstDeleteKey(TernarySearchTree_t *pTree, const wchar_t *s);
 
-uint32_t tstTraverseDescRecursive(tnode_t* p, pfnOnTraverseTst OnTraverse, uint32_t count);
+tnode_t *tstPrefixSearchRoot(tnode_t *p, const wchar_t *s);
 
-int tstDeleteKey(TernarySearchTree_t* pTree, const wchar_t* s);
-
-tnode_t* tstPrefixSearchRoot(tnode_t* p, const wchar_t* s);
-
-uint32_t tstPrefixSearch(tnode_t* p, const wchar_t* s, pfnOnTraverseTst OnTraverse);
+uint32_t tstPrefixSearch(tnode_t *p, const wchar_t *s, pfnOnTraverseTst OnTraverse);
 
 // Enumeration of the words contained in the tree (keys are not stored in the nodes; they are
 // reconstructed while traversing the tree). The callback receives the complete word; a return value != 0 stops the process.
 // Words are yielded in ascending order. Words longer than TST_ENUM_MAX_WORD are ignored.
 #define TST_ENUM_MAX_WORD 4096
-typedef int (*pfnOnTstWord)(const wchar_t* word, void* user);
+typedef int (*pfnOnTstWord)(const wchar_t *word, void *user);
 
 // All the words in the tree. Returns the non-zero value that interrupted the enumeration, or 0 if completed (or in the event of a memory error).
-int tstEnumWords(tnode_t* p, pfnOnTstWord OnWord, void* user);
+int tstEnumWords(tnode_t *p, pfnOnTstWord OnWord, void *user);
 
 // Only words that begin with 'prefix' (including the word equal to the prefix itself). 'prefix' is non-empty.
-int tstEnumPrefixWords(tnode_t* p, const wchar_t* prefix, pfnOnTstWord OnWord, void* user);
+int tstEnumPrefixWords(tnode_t *p, const wchar_t *prefix, pfnOnTstWord OnWord, void *user);
 
 END_C_DECLS
 

@@ -41,7 +41,7 @@ static void AppendText(App *app, const char *text, size_t len)
 	GtkTextIter end;
 
 	gtk_text_buffer_get_end_iter(app->buffer, &end);
-	gtk_text_buffer_insert(app->buffer, &end, text, (gint)len);   /* the library gives valid UTF-8 */
+	gtk_text_buffer_insert(app->buffer, &end, text, (gint)len); /* the library gives valid UTF-8 */
 }
 
 static void AppendString(App *app, const char *text)
@@ -58,7 +58,7 @@ static void PumpEvents(void)
 
 static void VLCPDF_CALL OnFileStart(void *user, const char *file)
 {
-	App *app = (App*)user;
+	App *app = (App *)user;
 	char *line = g_strdup_printf("\n=== %s ===\n", file);
 
 	AppendString(app, line);
@@ -67,7 +67,7 @@ static void VLCPDF_CALL OnFileStart(void *user, const char *file)
 
 static int VLCPDF_CALL OnPageText(void *user, const char *file, int32_t page, const char *text, size_t len)
 {
-	App *app = (App*)user;
+	App *app = (App *)user;
 	char *head = g_strdup_printf("\n--- page %d ---\n", (int)page);
 
 	(void)file;
@@ -76,12 +76,12 @@ static int VLCPDF_CALL OnPageText(void *user, const char *file, int32_t page, co
 	AppendText(app, text, len);
 
 	PumpEvents();
-	return app->bStop ? 1 : 0;      /* nonzero: stop */
+	return app->bStop ? 1 : 0; /* nonzero: stop */
 }
 
 static int VLCPDF_CALL OnWordFound(void *user, const char *file, int32_t page, const char *word)
 {
-	App *app = (App*)user;
+	App *app = (App *)user;
 	char *line = g_strdup_printf("  '%s' found on page %d\n", word, (int)page);
 
 	(void)file;
@@ -94,8 +94,9 @@ static int VLCPDF_CALL OnWordFound(void *user, const char *file, int32_t page, c
 
 static void VLCPDF_CALL OnMessage(void *user, vlcpdf_MessageLevel level, const char *file, const char *message)
 {
-	App *app = (App*)user;
-	const char *tag = (VLCPDF_MSG_ERROR == level) ? "ERROR" : (VLCPDF_MSG_WARNING == level) ? "WARNING" : "INFO";
+	App *app = (App *)user;
+	const char *tag = (VLCPDF_MSG_ERROR == level) ? "ERROR" : (VLCPDF_MSG_WARNING == level) ? "WARNING"
+																							: "INFO";
 	char *line = g_strdup_printf("[%s] %s%s%s\n", tag, file ? file : "", (file && file[0]) ? ": " : "", message);
 
 	AppendString(app, line);
@@ -105,7 +106,12 @@ static void VLCPDF_CALL OnMessage(void *user, vlcpdf_MessageLevel level, const c
 /* Encrypted PDFs: this example does not ask for the password (returning 0 skips the file). */
 static int VLCPDF_CALL OnPassword(void *user, const char *file, const char *reason, char *out, size_t max, size_t *outLen)
 {
-	(void)user; (void)file; (void)reason; (void)out; (void)max; (void)outLen;
+	(void)user;
+	(void)file;
+	(void)reason;
+	(void)out;
+	(void)max;
+	(void)outLen;
 	return 0;
 }
 
@@ -118,7 +124,7 @@ static void SetRunning(App *app, gboolean bRunning)
 
 static void OnStart(GtkButton *button, gpointer data)
 {
-	App *app = (App*)data;
+	App *app = (App *)data;
 	const char *path = gtk_editable_get_text(GTK_EDITABLE(app->entryPath));
 	const char *words = gtk_editable_get_text(GTK_EDITABLE(app->entryWords));
 	vlcpdf_Status st;
@@ -161,7 +167,7 @@ static void OnStart(GtkButton *button, gpointer data)
 
 		vlcpdf_GetStats(app->ctx, &done, &withErrors, &withWarnings);
 		status = g_strdup_printf("%s - %lld file(s), %lld with errors, %lld with warnings",
-		                         vlcpdf_StatusString(st), (long long)done, (long long)withErrors, (long long)withWarnings);
+								 vlcpdf_StatusString(st), (long long)done, (long long)withErrors, (long long)withWarnings);
 	}
 	gtk_label_set_text(GTK_LABEL(app->labelStatus), status);
 	g_free(status);
@@ -172,12 +178,12 @@ static void OnStart(GtkButton *button, gpointer data)
 static void OnStop(GtkButton *button, gpointer data)
 {
 	(void)button;
-	((App*)data)->bStop = TRUE;
+	((App *)data)->bStop = TRUE;
 }
 
 static void OnActivate(GtkApplication *gtkApp, gpointer data)
 {
-	App *app = (App*)data;
+	App *app = (App *)data;
 	GtkWidget *box, *row, *scrolled, *textView;
 
 	app->window = gtk_application_window_new(gtkApp);

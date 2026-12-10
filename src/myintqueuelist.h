@@ -18,16 +18,18 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MYINTQUEUELIST_INCLUDED
-#define	MYINTQUEUELIST_INCLUDED
+#ifndef MYINTQUEUELIST_INCLUDED
+#define MYINTQUEUELIST_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
 #ifndef MAX_STRLEN
 #define MAX_STRLEN 4096
@@ -36,25 +38,24 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 typedef struct _MyIntQueueItem
 {
 	int nItem;
-	struct _MyIntQueueItem* next;
+	struct _MyIntQueueItem *next;
 } MyIntQueueItem_t;
 
 typedef struct _MyIntQueueList
 {
 	unsigned int count;
-	MyIntQueueItem_t* head;
-	MyIntQueueItem_t* tail;
+	MyIntQueueItem_t *head;
+	MyIntQueueItem_t *tail;
 } MyIntQueueList_t;
-
 
 BEGIN_C_DECLS
 
-int  myintqueuelist_Init(MyIntQueueList_t* p);
-void myintqueuelist_Free(MyIntQueueList_t* p);
-int  myintqueuelist_IsEmpty(MyIntQueueList_t* p);
-int  myintqueuelist_Enqueue(MyIntQueueList_t* p, int num);
-int  myintqueuelist_Dequeue(MyIntQueueList_t* p, int* pNum);
-int  myintqueuelist_Peek(MyIntQueueList_t* p, int* pNum);
+int myintqueuelist_Init(MyIntQueueList_t *p);
+void myintqueuelist_Free(MyIntQueueList_t *p);
+int myintqueuelist_IsEmpty(MyIntQueueList_t *p);
+int myintqueuelist_Enqueue(MyIntQueueList_t *p, int num);
+int myintqueuelist_Dequeue(MyIntQueueList_t *p, int *pNum);
+int myintqueuelist_Peek(MyIntQueueList_t *p, int *pNum);
 
 END_C_DECLS
 

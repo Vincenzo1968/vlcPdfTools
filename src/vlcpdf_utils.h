@@ -30,7 +30,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include "vlcpdf_internal.h"
 #include "scanner.h"
 
-FilesList* addFileToFilesList(FilesList *first, FilesList *newFile);
+FilesList *addFileToFilesList(FilesList *first, FilesList *newFile);
 void freeFilesList(FilesList *first);
 
 #if defined(_WIN64) || defined(_WIN32)
@@ -41,7 +41,7 @@ void freeFilesList(FilesList *first);
 void GetErrorString(DWORD err, char *szError, int len);
 #endif
 
-FilesList* getFilesRecursive(Params *pParams, char *dirName, int lenOrig, int bNoSubDirs, FilesList* myFilesList);
+FilesList *getFilesRecursive(Params *pParams, char *dirName, int lenOrig, int bNoSubDirs, FilesList *myFilesList);
 
 long GetProcessors(void);
 

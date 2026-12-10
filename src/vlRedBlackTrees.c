@@ -32,11 +32,11 @@ static void *vlrbtArenaAlloc(vlRedBlackTree *pTree, size_t size)
 	size_t aligned = (size + 7u) & ~(size_t)7u;
 	vlrbtArenaBlock *blk = pTree->pArenaHead;
 
-	if ( NULL == blk || (blk->used + aligned) > blk->cap )
+	if (NULL == blk || (blk->used + aligned) > blk->cap)
 	{
 		size_t cap = (aligned > VLRBT_ARENA_BLOCK_SIZE) ? aligned : VLRBT_ARENA_BLOCK_SIZE;
 		vlrbtArenaBlock *newBlk = (vlrbtArenaBlock *)malloc(sizeof(vlrbtArenaBlock) + cap);
-		if ( NULL == newBlk )
+		if (NULL == newBlk)
 			return NULL;
 		newBlk->next = blk;
 		newBlk->used = 0;
@@ -50,19 +50,19 @@ static void *vlrbtArenaAlloc(vlRedBlackTree *pTree, size_t size)
 	return ptr;
 }
 
-static vlrbtTreeNode *vlrbtNewNodeArena(vlRedBlackTree *pTree, const void* pKey, uint32_t keySize, void* pData, uint32_t dataSize)
+static vlrbtTreeNode *vlrbtNewNodeArena(vlRedBlackTree *pTree, const void *pKey, uint32_t keySize, void *pData, uint32_t dataSize)
 {
 	size_t nodeSz = (sizeof(vlrbtTreeNode) + 7u) & ~(size_t)7u;
-	size_t keySz  = (keySize + 7u) & ~(size_t)7u;
+	size_t keySz = (keySize + 7u) & ~(size_t)7u;
 	size_t dataSz = (NULL != pData && dataSize > 0) ? ((dataSize + 7u) & ~(size_t)7u) : 0;
 	unsigned char *mem;
 	vlrbtTreeNode *r;
 
-	if ( NULL == pKey )
+	if (NULL == pKey)
 		return NULL;
 
 	mem = (unsigned char *)vlrbtArenaAlloc(pTree, nodeSz + keySz + dataSz);
-	if ( NULL == mem )
+	if (NULL == mem)
 		return NULL;
 
 	r = (vlrbtTreeNode *)mem;
@@ -70,7 +70,7 @@ static vlrbtTreeNode *vlrbtNewNodeArena(vlRedBlackTree *pTree, const void* pKey,
 	memcpy(r->pKey, pKey, keySize);
 	r->keysize = keySize;
 
-	if ( dataSz > 0 )
+	if (dataSz > 0)
 	{
 		r->pData = mem + nodeSz + keySz;
 		memcpy(r->pData, pData, dataSize);
@@ -90,9 +90,9 @@ static vlrbtTreeNode *vlrbtNewNodeArena(vlRedBlackTree *pTree, const void* pKey,
 	return r;
 }
 
-int vlrbtInit(vlRedBlackTree* pTree, pfnVlRbtCompareFunc CompareFunc, pfnVlRbtOnTraverse OnTraverseFunc)
+int vlrbtInit(vlRedBlackTree *pTree, pfnVlRbtCompareFunc CompareFunc, pfnVlRbtOnTraverse OnTraverseFunc)
 {
-	if ( NULL == pTree )
+	if (NULL == pTree)
 		return 0;
 
 	pTree->pRoot = NULL;
@@ -105,48 +105,48 @@ int vlrbtInit(vlRedBlackTree* pTree, pfnVlRbtCompareFunc CompareFunc, pfnVlRbtOn
 	return 1;
 }
 
-int vlrbtSetCompareFunc(vlRedBlackTree* pTree, pfnVlRbtCompareFunc CompareFunc)
+int vlrbtSetCompareFunc(vlRedBlackTree *pTree, pfnVlRbtCompareFunc CompareFunc)
 {
 	pTree->pCompareFunc = CompareFunc;
 
 	return 1;
 }
 
-int vlrbtSetOnTraverseFunc(vlRedBlackTree* pTree, pfnVlRbtOnTraverse OnTraverseFunc)
+int vlrbtSetOnTraverseFunc(vlRedBlackTree *pTree, pfnVlRbtOnTraverse OnTraverseFunc)
 {
 	pTree->pOnTraverseFunc = OnTraverseFunc;
 
 	return 1;
 }
 
-vlrbtTreeNode *vlrbtNewNode(const void* pKey, uint32_t keySize, void* pData, uint32_t dataSize)
+vlrbtTreeNode *vlrbtNewNode(const void *pKey, uint32_t keySize, void *pData, uint32_t dataSize)
 {
 	vlrbtTreeNode *r;
 
-	r = (vlrbtTreeNode *) malloc(sizeof(vlrbtTreeNode));
+	r = (vlrbtTreeNode *)malloc(sizeof(vlrbtTreeNode));
 
-	if( !r )
+	if (!r)
 	{
-		//printf("Insufficient memory. \n);
+		// printf("Insufficient memory. \n);
 		return NULL;
 	}
 
-	if ( NULL == pKey )
+	if (NULL == pKey)
 		return NULL;
 
-	//r->data = info;
-	r->pKey = (void*)malloc(keySize);
-	if ( NULL == r->pKey )
+	// r->data = info;
+	r->pKey = (void *)malloc(keySize);
+	if (NULL == r->pKey)
 	{
 		return NULL;
 	}
 	memcpy(r->pKey, pKey, keySize);
 	r->keysize = keySize;
 
-	if ( NULL != pData )
+	if (NULL != pData)
 	{
-		r->pData = (void*)malloc(dataSize);
-		if ( NULL == r->pData )
+		r->pData = (void *)malloc(dataSize);
+		if (NULL == r->pData)
 		{
 			free(r->pKey);
 			r->pKey = NULL;
@@ -161,7 +161,7 @@ vlrbtTreeNode *vlrbtNewNode(const void* pKey, uint32_t keySize, void* pData, uin
 		r->datasize = 0;
 	}
 
-	r->color = 'b'; // 'b' = Black; 'r' = Red 
+	r->color = 'b'; // 'b' = Black; 'r' = Red
 
 	r->father = NULL;
 	r->left = NULL;
@@ -170,7 +170,7 @@ vlrbtTreeNode *vlrbtNewNode(const void* pKey, uint32_t keySize, void* pData, uin
 	return r;
 }
 
-vlrbtTreeNode *vlrbtInsertNode(vlRedBlackTree *pTree, const void* pKey, uint32_t keySize, void* pData, uint32_t dataSize)
+vlrbtTreeNode *vlrbtInsertNode(vlRedBlackTree *pTree, const void *pKey, uint32_t keySize, void *pData, uint32_t dataSize)
 {
 	vlrbtTreeNode *node = pTree->pRoot;
 	vlrbtTreeNode *z = NULL;
@@ -178,43 +178,43 @@ vlrbtTreeNode *vlrbtInsertNode(vlRedBlackTree *pTree, const void* pKey, uint32_t
 	vlrbtTreeNode *pRadice = NULL;
 
 	z = vlrbtNewNodeArena(pTree, pKey, keySize, pData, dataSize);
-	if ( z == NULL )
+	if (z == NULL)
 		return NULL;
 
 	pRadice = node;
 
-	while ( pRadice != NULL )
+	while (pRadice != NULL)
 	{
 		y = pRadice;
-		//if
-		if ( pTree->pCompareFunc(z->pKey, z->keysize, pRadice->pKey, pRadice->keysize) < 0 )
+		// if
+		if (pTree->pCompareFunc(z->pKey, z->keysize, pRadice->pKey, pRadice->keysize) < 0)
 			pRadice = pRadice->left;
 		else
 			pRadice = pRadice->right;
 	}
 
 	z->father = y;
-	if ( y == NULL )
+	if (y == NULL)
 	{
-		//printf("I insert the root -> %dX1X", key);
-		//wprintf(L"I insert the root -> '%lc'\n", ((vlrbtData t*)(pData))->c);
+		// printf("I insert the root -> %dX1X", key);
+		// wprintf(L"I insert the root -> '%lc'\n", ((vlrbtData t*)(pData))->c);
 
 		node = z;
 	}
 	else
 	{
-		//if
-		if ( pTree->pCompareFunc(z->pKey, z->keysize, y->pKey, y->keysize) < 0 )
+		// if
+		if (pTree->pCompareFunc(z->pKey, z->keysize, y->pKey, y->keysize) < 0)
 		{
-			//printf("I insert %d to the left of %d\n", z->data, y->data);
-			//wprintf(L"I insert '%lc' to the left of '%lc'\n", ((vlrbtData t*)(pData)))->c, (vlrbtData t*)(y->pData))->c);
+			// printf("I insert %d to the left of %d\n", z->data, y->data);
+			// wprintf(L"I insert '%lc' to the left of '%lc'\n", ((vlrbtData t*)(pData)))->c, (vlrbtData t*)(y->pData))->c);
 
 			y->left = z;
 		}
 		else
 		{
-			//printf("I insert %d to the right of %d\n", z->data, y->data);
-			//wprintf(L"I insert '%lc' to the right of '%lc'\n", ((vlrbtData t*)(pData)))->c, (vlrbtData t*)(y->pData))->c);
+			// printf("I insert %d to the right of %d\n", z->data, y->data);
+			// wprintf(L"I insert '%lc' to the right of '%lc'\n", ((vlrbtData t*)(pData)))->c, (vlrbtData t*)(y->pData))->c);
 
 			y->right = z;
 		}
@@ -237,12 +237,12 @@ void vlrbtInsertFixup(vlrbtTreeNode **head, vlrbtTreeNode **z)
 {
 	vlrbtTreeNode *y = NULL;
 
-	while ( (*z != NULL ) && ((*z)->father != NULL) && ((*z)->father->color == 'r') )
+	while ((*z != NULL) && ((*z)->father != NULL) && ((*z)->father->color == 'r'))
 	{
-		if ( (*z)->father == (*z)->father->father->left )
+		if ((*z)->father == (*z)->father->father->left)
 		{
 			y = (*z)->father->father->right;
-			if ( y != NULL && y->color == 'r' )
+			if (y != NULL && y->color == 'r')
 			{
 				(*z)->father->color = 'b';
 				y->color = 'b';
@@ -251,7 +251,7 @@ void vlrbtInsertFixup(vlrbtTreeNode **head, vlrbtTreeNode **z)
 			}
 			else
 			{
-				if ( *z == (*z)->father->right )
+				if (*z == (*z)->father->right)
 				{
 					*z = (*z)->father;
 					*head = vlrbtTreeRotateLeft(*head, *z);
@@ -264,7 +264,7 @@ void vlrbtInsertFixup(vlrbtTreeNode **head, vlrbtTreeNode **z)
 		else
 		{
 			y = (*z)->father->father->left;
-			if ( y != NULL && y->color == 'r' )
+			if (y != NULL && y->color == 'r')
 			{
 				(*z)->father->color = 'b';
 				y->color = 'b';
@@ -273,7 +273,7 @@ void vlrbtInsertFixup(vlrbtTreeNode **head, vlrbtTreeNode **z)
 			}
 			else
 			{
-				if ( *z == (*z)->father->left )
+				if (*z == (*z)->father->left)
 				{
 					*z = (*z)->father;
 					*head = vlrbtTreeRotateRight(*head, *z);
@@ -294,56 +294,56 @@ vlrbtTreeNode *vlrbtDeleteNode(vlRedBlackTree *pTree, vlrbtTreeNode *z)
 	vlrbtTreeNode *y = NULL;
 	vlrbtTreeNode *x = NULL;
 
-	if ( root == NULL || z == NULL )
+	if (root == NULL || z == NULL)
 		return root;
 
-	if ( z->left == NULL || z->right == NULL )
+	if (z->left == NULL || z->right == NULL)
 		y = z;
 	else
 		vlrbtTreeSuccessor(z, &y);
 
-	if ( y->left != NULL )
+	if (y->left != NULL)
 		x = y->left;
 	else
 		x = y->right;
 
-	if ( NULL != x )
+	if (NULL != x)
 		x->father = y->father;
 
-	if ( y->father == NULL )
+	if (y->father == NULL)
 	{
 		root = x;
 	}
 	else
 	{
-		if ( y == y->father->left )
+		if (y == y->father->left)
 			y->father->left = x;
 		else
 			y->father->right = x;
 	}
 
-	if ( y != z )
+	if (y != z)
 	{
-		//z->data = y->data;
-		if ( z->keysize < y->keysize )
+		// z->data = y->data;
+		if (z->keysize < y->keysize)
 		{
 			free(z->pKey);
 			z->pKey = NULL;
-			z->pKey = (void*)malloc(y->keysize);
-			if ( NULL == z->pKey )
+			z->pKey = (void *)malloc(y->keysize);
+			if (NULL == z->pKey)
 				return NULL;
 		}
 		memcpy(z->pKey, y->pKey, y->keysize);
 		z->keysize = y->keysize;
 
-		if ( NULL != y->pData )
+		if (NULL != y->pData)
 		{
-			if ( z->datasize < y->datasize )
+			if (z->datasize < y->datasize)
 			{
 				free(z->pData);
 				z->pData = NULL;
-				z->pData = (void*)malloc(y->datasize);
-				if ( NULL == z->pData )
+				z->pData = (void *)malloc(y->datasize);
+				if (NULL == z->pData)
 				{
 					free(z->pKey);
 					z->pKey = NULL;
@@ -355,7 +355,7 @@ vlrbtTreeNode *vlrbtDeleteNode(vlRedBlackTree *pTree, vlrbtTreeNode *z)
 		}
 		else
 		{
-			if ( NULL != z->pData )
+			if (NULL != z->pData)
 			{
 				free(z->pData);
 				z->pData = NULL;
@@ -364,7 +364,7 @@ vlrbtTreeNode *vlrbtDeleteNode(vlRedBlackTree *pTree, vlrbtTreeNode *z)
 		}
 	}
 
-	if ( y->color == 'b' )
+	if (y->color == 'b')
 		vlrbtDeleteFixup(&root, &x);
 
 	free(y);
@@ -378,12 +378,12 @@ void vlrbtDeleteFixup(vlrbtTreeNode **head, vlrbtTreeNode **x)
 {
 	vlrbtTreeNode *w = NULL;
 
-	while ( (*x != NULL) && (*x != *head && (*x)->color == 'b') )
+	while ((*x != NULL) && (*x != *head && (*x)->color == 'b'))
 	{
-		if ( *x == (*x)->father->left )
+		if (*x == (*x)->father->left)
 		{
 			w = (*x)->father->right;
-			if ( w->color == 'r' )
+			if (w->color == 'r')
 			{
 				w->color = 'b';
 				(*x)->father->color = 'r';
@@ -391,14 +391,14 @@ void vlrbtDeleteFixup(vlrbtTreeNode **head, vlrbtTreeNode **x)
 				w = (*x)->father->right;
 			}
 
-			if ( w->left->color == 'b' && w->right->color == 'b' )
+			if (w->left->color == 'b' && w->right->color == 'b')
 			{
 				w->color = 'r';
 				(*x) = (*x)->father;
 			}
 			else
 			{
-				if ( w->right->color == 'b' )
+				if (w->right->color == 'b')
 				{
 					w->left->color = 'b';
 					w->color = 'r';
@@ -416,7 +416,7 @@ void vlrbtDeleteFixup(vlrbtTreeNode **head, vlrbtTreeNode **x)
 		else
 		{
 			w = (*x)->father->left;
-			if ( w->color == 'r' )
+			if (w->color == 'r')
 			{
 				w->color = 'b';
 				(*x)->father->color = 'r';
@@ -424,14 +424,14 @@ void vlrbtDeleteFixup(vlrbtTreeNode **head, vlrbtTreeNode **x)
 				w = (*x)->father->left;
 			}
 
-			if ( w->right->color == 'b' && w->left->color == 'b' )
+			if (w->right->color == 'b' && w->left->color == 'b')
 			{
 				w->color = 'r';
 				(*x) = (*x)->father;
 			}
 			else
 			{
-				if ( w->left->color == 'b' )
+				if (w->left->color == 'b')
 				{
 					w->right->color = 'b';
 					w->color = 'r';
@@ -448,7 +448,7 @@ void vlrbtDeleteFixup(vlrbtTreeNode **head, vlrbtTreeNode **x)
 		}
 	}
 
-	if ( (*x) != NULL )
+	if ((*x) != NULL)
 		(*x)->color = 'b';
 }
 
@@ -456,11 +456,11 @@ void vlrbtFree(vlRedBlackTree *pTree)
 {
 	vlrbtArenaBlock *blk;
 
-	if ( NULL == pTree )
+	if (NULL == pTree)
 		return;
 
 	blk = pTree->pArenaHead;
-	while ( NULL != blk )
+	while (NULL != blk)
 	{
 		vlrbtArenaBlock *next = blk->next;
 		free(blk);
@@ -476,29 +476,29 @@ vlrbtTreeNode *vlrbtTreeRotateLeft(vlrbtTreeNode *head, vlrbtTreeNode *node)
 {
 	vlrbtTreeNode *y;
 
-	if ( head == NULL || node == NULL )
+	if (head == NULL || node == NULL)
 		return head;
 
-	if ( node->right == NULL )
+	if (node->right == NULL)
 		return head;
 
 	y = node->right;
 	node->right = y->left;
 
-	if ( y->left != NULL )
+	if (y->left != NULL)
 	{
 		y->left->father = node;
 	}
 
 	y->father = node->father;
 
-	if ( node->father == NULL )
+	if (node->father == NULL)
 	{
 		head = y;
 	}
 	else
 	{
-		if ( node == node->father->left )
+		if (node == node->father->left)
 		{
 			node->father->left = y;
 		}
@@ -518,29 +518,29 @@ vlrbtTreeNode *vlrbtTreeRotateRight(vlrbtTreeNode *head, vlrbtTreeNode *node)
 {
 	vlrbtTreeNode *y;
 
-	if ( head == NULL || node == NULL )
+	if (head == NULL || node == NULL)
 		return head;
 
-	if ( node->left == NULL )
+	if (node->left == NULL)
 		return head;
 
 	y = node->left;
 	node->left = y->right;
 
-	if ( y->right != NULL )
+	if (y->right != NULL)
 	{
 		y->right->father = node;
 	}
 
 	y->father = node->father;
 
-	if ( node->father == NULL )
+	if (node->father == NULL)
 	{
 		head = y;
 	}
 	else
 	{
-		if ( node == node->father->right )
+		if (node == node->father->right)
 		{
 			node->father->right = y;
 		}
@@ -562,13 +562,13 @@ void vlrbtTreeSuccessor(vlrbtTreeNode *current, vlrbtTreeNode **result)
 
 	*result = NULL;
 
-	if ( nodo == NULL )
+	if (nodo == NULL)
 		return;
 
-	if ( nodo->right != NULL )
+	if (nodo->right != NULL)
 	{
 		nodo = nodo->right;
-		while ( nodo != NULL )
+		while (nodo != NULL)
 		{
 			*result = nodo;
 			nodo = nodo->left;
@@ -577,7 +577,7 @@ void vlrbtTreeSuccessor(vlrbtTreeNode *current, vlrbtTreeNode **result)
 	else
 	{
 		*result = nodo->father;
-		while ( *result != NULL && nodo == (*result)->right )
+		while (*result != NULL && nodo == (*result)->right)
 		{
 			nodo = *result;
 			*result = (*result)->father;
@@ -591,13 +591,13 @@ void vlrbtTreePredecessor(vlrbtTreeNode *current, vlrbtTreeNode **result)
 
 	*result = NULL;
 
-	if ( nodo == NULL )
+	if (nodo == NULL)
 		return;
 
-	if ( nodo->left != NULL )
+	if (nodo->left != NULL)
 	{
 		nodo = nodo->left;
-		while ( nodo != NULL )
+		while (nodo != NULL)
 		{
 			*result = nodo;
 			nodo = nodo->right;
@@ -606,7 +606,7 @@ void vlrbtTreePredecessor(vlrbtTreeNode *current, vlrbtTreeNode **result)
 	else
 	{
 		*result = nodo->father;
-		while ( *result != NULL && nodo == (*result)->left )
+		while (*result != NULL && nodo == (*result)->left)
 		{
 			nodo = *result;
 			*result = (*result)->father;
@@ -623,33 +623,33 @@ void vlrbtTraverseReverseInOrder(vlRedBlackTree *pTree)
 	int top;
 	top = -1;
 
-	if ( head == NULL )
+	if (head == NULL)
 		return;
 
 	temp = head;
 
-	while ( 1 )
+	while (1)
 	{
-		if ( temp != NULL )
+		if (temp != NULL)
 		{
-			if ( top < VLRBT_MAX_STACK )
+			if (top < VLRBT_MAX_STACK)
 			{
-				stack[++top] = temp; // Push 
+				stack[++top] = temp; // Push
 				temp = temp->right;
 			}
 			else
 			{
-				//printf("Error: the stack is full.\n");
+				// printf("Error: the stack is full.\n");
 				return;
 			}
 		}
 		else
 		{
-			if ( top >= 0 )
+			if (top >= 0)
 			{
-				temp = stack[top--]; // Pop 
-				//printf("%d\n", temp->data);
-				pTree->pOnTraverseFunc((void*)temp);
+				temp = stack[top--]; // Pop
+				// printf("%d\n", temp->data);
+				pTree->pOnTraverseFunc((void *)temp);
 				temp = temp->left;
 			}
 			else
@@ -669,33 +669,33 @@ void vlrbtTraverseInOrder(vlRedBlackTree *pTree)
 	int top;
 	top = -1;
 
-	if ( head == NULL )
+	if (head == NULL)
 		return;
 
 	temp = head;
 
-	while ( 1 )
+	while (1)
 	{
-		if ( temp != NULL )
+		if (temp != NULL)
 		{
-			if ( top < VLRBT_MAX_STACK )
+			if (top < VLRBT_MAX_STACK)
 			{
-				stack[++top] = temp; // Push 
+				stack[++top] = temp; // Push
 				temp = temp->left;
 			}
 			else
 			{
-				//printf("Error: the stack is full.\n");
+				// printf("Error: the stack is full.\n");
 				return;
 			}
 		}
 		else
 		{
-			if ( top >= 0 )
+			if (top >= 0)
 			{
-				temp = stack[top--]; // Pop 
-				//printf("%d\n", temp->data);
-				pTree->pOnTraverseFunc((void*)temp);
+				temp = stack[top--]; // Pop
+				// printf("%d\n", temp->data);
+				pTree->pOnTraverseFunc((void *)temp);
 				temp = temp->right;
 			}
 			else

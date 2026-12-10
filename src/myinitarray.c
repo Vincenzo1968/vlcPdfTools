@@ -25,11 +25,10 @@
 #include <math.h>
 #include <string.h>
 
-
-//#include "vlcpdf_internal.h"
-//#include "scanner.h"
+// #include "vlcpdf_internal.h"
+// #include "scanner.h"
 #include "parser.h"
-//#include "mydecode.h"
+// #include "mydecode.h"
 
 int InitializeUnicodeArray(Params *pParams)
 {
@@ -37,8 +36,8 @@ int InitializeUnicodeArray(Params *pParams)
 
 	pParams->dimCustomizedFont_CharSet = 16729;
 
-	pParams->pArrayUnicode = (wchar_t*)malloc(0x10000 * sizeof(wchar_t));
-	if ( NULL == pParams->pArrayUnicode )
+	pParams->pArrayUnicode = (wchar_t *)malloc(0x10000 * sizeof(wchar_t));
+	if (NULL == pParams->pArrayUnicode)
 	{
 		snprintf(pParams->szError, 4096, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->pArrayUnicode\n");
 		myShowErrorMessage(pParams, pParams->szError, 1);
@@ -46,8 +45,8 @@ int InitializeUnicodeArray(Params *pParams)
 	}
 
 	// sequences allocation (parallel array of pointers)
-	pParams->sequences = (wchar_t**)calloc(0x10000, sizeof(wchar_t*));
-	if ( NULL == pParams->sequences )
+	pParams->sequences = (wchar_t **)calloc(0x10000, sizeof(wchar_t *));
+	if (NULL == pParams->sequences)
 	{
 		snprintf(pParams->szError, 4096, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->sequences\n");
 		myShowErrorMessage(pParams, pParams->szError, 1);
@@ -56,8 +55,8 @@ int InitializeUnicodeArray(Params *pParams)
 		return 0;
 	}
 
-	pParams->paCustomizedFont_CharSet = (wchar_t*)malloc(0x10000 * sizeof(wchar_t));
-	if ( NULL == pParams->paCustomizedFont_CharSet )
+	pParams->paCustomizedFont_CharSet = (wchar_t *)malloc(0x10000 * sizeof(wchar_t));
+	if (NULL == pParams->paCustomizedFont_CharSet)
 	{
 		snprintf(pParams->szError, 4096, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->paCustomizedFont_CharSet\n");
 		myShowErrorMessage(pParams, pParams->szError, 1);
@@ -16801,15 +16800,15 @@ int InitializeUnicodeArray(Params *pParams)
 	pParams->pArrayUnicode[16727] = 0xFFFC;
 	pParams->pArrayUnicode[16728] = 0xFFFD;
 
-	for ( i = 0; i < pParams->dimCustomizedFont_CharSet; i++ )
+	for (i = 0; i < pParams->dimCustomizedFont_CharSet; i++)
 	{
-		//pParams->paCustomizedFont_CharSet[i] = 0;
+		// pParams->paCustomizedFont_CharSet[i] = 0;
 		pParams->paCustomizedFont_CharSet[i] = pParams->pArrayUnicode[i];
 	}
 
 	// i < 0x10000
-	//for ( i = pParams->dimCustomizedFont_CharSet; i < 0xFFFF; i++ )
-	for ( i = pParams->dimCustomizedFont_CharSet; i < 0x10000; i++ )
+	// for ( i = pParams->dimCustomizedFont_CharSet; i < 0xFFFF; i++ )
+	for (i = pParams->dimCustomizedFont_CharSet; i < 0x10000; i++)
 	{
 		pParams->paCustomizedFont_CharSet[i] = pParams->pArrayUnicode[i] = L' ';
 	}
@@ -16824,7 +16823,7 @@ int InitializeCharSetHashTable(Params *pParams)
 
 	uint32_t nData;
 
-	if ( !htInit(&(pParams->myCharSetHashTable), 8191, StringHashFunc, StringCompareFunc) )
+	if (!htInit(&(pParams->myCharSetHashTable), 8191, StringHashFunc, StringCompareFunc))
 	{
 		snprintf(pParams->szError, 4096, "ERROR InitializeCharSetHashTable -> htInit.\n");
 		myShowErrorMessage(pParams, pParams->szError, 1);
@@ -24390,7 +24389,7 @@ int InitializeCharSetHashTable(Params *pParams)
 	sizekey = strlen(szKey) + sizeof(char);
 	nData = 0xFB04;
 	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
-	
+
 	strcpy(szKey, "f_f");
 	sizekey = strlen(szKey) + sizeof(char);
 	nData = 0xFB00;
@@ -26021,10 +26020,10 @@ int InitializeCharSetHashTable(Params *pParams)
 	nData = 0x05DC;
 	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
 
-	//strcpy(szKey, "lamedholamdagesh");
-	//sizekey = strlen(szKey) + sizeof(char);
-	//nData = 0x05DC05B905BC;
-	//htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+	// strcpy(szKey, "lamedholamdagesh");
+	// sizekey = strlen(szKey) + sizeof(char);
+	// nData = 0x05DC05B905BC;
+	// htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
 
 	strcpy(szKey, "lamedholamhebrew");
 	sizekey = strlen(szKey) + sizeof(char);
@@ -26051,10 +26050,10 @@ int InitializeCharSetHashTable(Params *pParams)
 	nData = 0xFD88;
 	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
 
-	//strcpy(szKey, "lammeemjeeminitialarabic");
-	//sizekey = strlen(szKey) + sizeof(char);
-	//nData = 0xFEDFFEE4FEA0;
-	//htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+	// strcpy(szKey, "lammeemjeeminitialarabic");
+	// sizekey = strlen(szKey) + sizeof(char);
+	// nData = 0xFEDFFEE4FEA0;
+	// htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
 
 	strcpy(szKey, "largecircle");
 	sizekey = strlen(szKey) + sizeof(char);
@@ -27961,10 +27960,10 @@ int InitializeCharSetHashTable(Params *pParams)
 	nData = 0xFEAE;
 	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
 
-	//strcpy(szKey, "rehyehaleflamarabic");
-	//sizekey = strlen(szKey) + sizeof(char);
-	//nData = 0x0631FEF3FE8E0644;
-	//htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+	// strcpy(szKey, "rehyehaleflamarabic");
+	// sizekey = strlen(szKey) + sizeof(char);
+	// nData = 0x0631FEF3FE8E0644;
+	// htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
 
 	strcpy(szKey, "rekatakanahalfwidth");
 	sizekey = strlen(szKey) + sizeof(char);
@@ -30558,7 +30557,7 @@ void InitializeCharSetArrays(Params *pParams)
 {
 	uint32_t k;
 
-	for ( k = 0; k < 32; k++ )
+	for (k = 0; k < 32; k++)
 		pParams->aUtf8CharSet[k] = k;
 
 	pParams->aUtf8CharSet[32] = (int)L' ';
@@ -30658,39 +30657,39 @@ void InitializeCharSetArrays(Params *pParams)
 	pParams->aUtf8CharSet[126] = (int)L'~';
 	pParams->aUtf8CharSet[127] = 0x7F;
 
-	pParams->aUtf8CharSet[128] = (int)L'€';   // €   Euro sign
-	pParams->aUtf8CharSet[129] = (int)L'\0';  //     UNDEFINED
-	pParams->aUtf8CharSet[130] = (int)L'‚';   // ‚   Single low-9 quotation mark
-	pParams->aUtf8CharSet[131] = (int)L'ƒ';   // ƒ   Latin small letter f with hook
-	pParams->aUtf8CharSet[132] = (int)L'„';   // „   Double low-9 quotation mark
-	pParams->aUtf8CharSet[133] = (int)L'…';   // …   Horizontal ellipsis
-	pParams->aUtf8CharSet[134] = (int)L'†';   // †   Dagger
-	pParams->aUtf8CharSet[135] = (int)L'‡';   // ‡   Double dagger
-	pParams->aUtf8CharSet[136] = (int)L'ˆ';   // ˆ   Modifier letter circumflex accent
-	pParams->aUtf8CharSet[137] = (int)L'‰';   // ‰   Per mille sign
-	pParams->aUtf8CharSet[138] = (int)L'Š';   // Š   Latin capital letter S with caron
-	pParams->aUtf8CharSet[139] = (int)L'‹';   // ‹   Single left-pointing angle quotation
-	pParams->aUtf8CharSet[140] = (int)L'Œ';   // Œ   Latin capital ligature OE
-	pParams->aUtf8CharSet[141] = (int)L'\0';  //     UNDEFINED
-	pParams->aUtf8CharSet[142] = (int)L'Ž';   // Ž   Latin captial letter Z with caron
-	pParams->aUtf8CharSet[143] = (int)L'\0';  //     UNDEFINED
-	pParams->aUtf8CharSet[144] = (int)L'\0';  //     UNDEFINED
-	pParams->aUtf8CharSet[145] = (int)L'‘';   // ‘   Left single quotation mark
-	pParams->aUtf8CharSet[146] = (int)L'’';   // ’   Right single quotation mark
-	pParams->aUtf8CharSet[147] = (int)L'“';   // “   Left double quotation mark
-	pParams->aUtf8CharSet[148] = (int)L'”';   // ”   Right double quotation mark
-	pParams->aUtf8CharSet[149] = (int)L'•';   // •   Bullet
-	pParams->aUtf8CharSet[150] = (int)L'–';   // –   En dash
-	pParams->aUtf8CharSet[151] = (int)L'—';   // —   Em dash
-	pParams->aUtf8CharSet[152] = (int)L'˜';   // ˜   Small tilde
-	pParams->aUtf8CharSet[153] = (int)L'™';   // ™   Trade mark sign
-	pParams->aUtf8CharSet[154] = (int)L'š';   // š   Latin small letter S with caron
-	pParams->aUtf8CharSet[155] = (int)L'›';   // ›   Single right-pointing angle quotation mark
-	pParams->aUtf8CharSet[156] = (int)L'œ';   // œ   Latin small ligature oe
-	pParams->aUtf8CharSet[157] = (int)L'\0';  //     UNDEFINED
-	pParams->aUtf8CharSet[158] = (int)L'ž';   // ž   Latin small letter z with caron
-	pParams->aUtf8CharSet[159] = (int)L'Ÿ';   // Ÿ   Latin capital letter Y with diaeresis
-	pParams->aUtf8CharSet[160] = 0x00A0;      //     NON BREAKING SPACE
+	pParams->aUtf8CharSet[128] = (int)L'€';	 // €   Euro sign
+	pParams->aUtf8CharSet[129] = (int)L'\0'; //     UNDEFINED
+	pParams->aUtf8CharSet[130] = (int)L'‚';	 // ‚   Single low-9 quotation mark
+	pParams->aUtf8CharSet[131] = (int)L'ƒ';	 // ƒ   Latin small letter f with hook
+	pParams->aUtf8CharSet[132] = (int)L'„';	 // „   Double low-9 quotation mark
+	pParams->aUtf8CharSet[133] = (int)L'…';	 // …   Horizontal ellipsis
+	pParams->aUtf8CharSet[134] = (int)L'†';	 // †   Dagger
+	pParams->aUtf8CharSet[135] = (int)L'‡';	 // ‡   Double dagger
+	pParams->aUtf8CharSet[136] = (int)L'ˆ';	 // ˆ   Modifier letter circumflex accent
+	pParams->aUtf8CharSet[137] = (int)L'‰';	 // ‰   Per mille sign
+	pParams->aUtf8CharSet[138] = (int)L'Š';	 // Š   Latin capital letter S with caron
+	pParams->aUtf8CharSet[139] = (int)L'‹';	 // ‹   Single left-pointing angle quotation
+	pParams->aUtf8CharSet[140] = (int)L'Œ';	 // Œ   Latin capital ligature OE
+	pParams->aUtf8CharSet[141] = (int)L'\0'; //     UNDEFINED
+	pParams->aUtf8CharSet[142] = (int)L'Ž';	 // Ž   Latin captial letter Z with caron
+	pParams->aUtf8CharSet[143] = (int)L'\0'; //     UNDEFINED
+	pParams->aUtf8CharSet[144] = (int)L'\0'; //     UNDEFINED
+	pParams->aUtf8CharSet[145] = (int)L'‘';	 // ‘   Left single quotation mark
+	pParams->aUtf8CharSet[146] = (int)L'’';	 // ’   Right single quotation mark
+	pParams->aUtf8CharSet[147] = (int)L'“';	 // “   Left double quotation mark
+	pParams->aUtf8CharSet[148] = (int)L'”';	 // ”   Right double quotation mark
+	pParams->aUtf8CharSet[149] = (int)L'•';	 // •   Bullet
+	pParams->aUtf8CharSet[150] = (int)L'–';	 // –   En dash
+	pParams->aUtf8CharSet[151] = (int)L'—';	 // —   Em dash
+	pParams->aUtf8CharSet[152] = (int)L'˜';	 // ˜   Small tilde
+	pParams->aUtf8CharSet[153] = (int)L'™';	 // ™   Trade mark sign
+	pParams->aUtf8CharSet[154] = (int)L'š';	 // š   Latin small letter S with caron
+	pParams->aUtf8CharSet[155] = (int)L'›';	 // ›   Single right-pointing angle quotation mark
+	pParams->aUtf8CharSet[156] = (int)L'œ';	 // œ   Latin small ligature oe
+	pParams->aUtf8CharSet[157] = (int)L'\0'; //     UNDEFINED
+	pParams->aUtf8CharSet[158] = (int)L'ž';	 // ž   Latin small letter z with caron
+	pParams->aUtf8CharSet[159] = (int)L'Ÿ';	 // Ÿ   Latin capital letter Y with diaeresis
+	pParams->aUtf8CharSet[160] = 0x00A0;	 //     NON BREAKING SPACE
 
 	pParams->aUtf8CharSet[161] = (int)L'¡';
 	pParams->aUtf8CharSet[162] = (int)L'¢';
@@ -30788,14 +30787,14 @@ void InitializeCharSetArrays(Params *pParams)
 	pParams->aUtf8CharSet[254] = (int)L'þ';
 	pParams->aUtf8CharSet[255] = (int)L'ÿ';
 
-	for ( k = 0; k < 256; k++ )
+	for (k = 0; k < 256; k++)
 	{
-		pParams->aSTD_CharSet[k]  =  pParams->aUtf8CharSet[k];
-		pParams->aMAC_CharSet[k]  =  pParams->aUtf8CharSet[k];
-		pParams->aWIN_CharSet[k]  =  pParams->aUtf8CharSet[k];
-		pParams->aPDF_CharSet[k]  =  pParams->aUtf8CharSet[k];
+		pParams->aSTD_CharSet[k] = pParams->aUtf8CharSet[k];
+		pParams->aMAC_CharSet[k] = pParams->aUtf8CharSet[k];
+		pParams->aWIN_CharSet[k] = pParams->aUtf8CharSet[k];
+		pParams->aPDF_CharSet[k] = pParams->aUtf8CharSet[k];
 
-		pParams->aMACEXP_CharSet[k]  =  pParams->aUtf8CharSet[k];
+		pParams->aMACEXP_CharSet[k] = pParams->aUtf8CharSet[k];
 	}
 
 	MakeDifferencesArrayCodes(pParams);
@@ -30805,350 +30804,350 @@ void InitializeCharSetArrays(Params *pParams)
 
 void MakeDifferencesArrayCodes(Params *pParams)
 {
-	pParams->aSTD_CharSet[0341]  =  (int)L'Æ';   // AE
-	pParams->aMAC_CharSet[0256]  =  (int)L'Æ';
+	pParams->aSTD_CharSet[0341] = (int)L'Æ'; // AE
+	pParams->aMAC_CharSet[0256] = (int)L'Æ';
 
-	pParams->aMAC_CharSet[0347]  =  (int)L'Á';   // Aacute
+	pParams->aMAC_CharSet[0347] = (int)L'Á'; // Aacute
 
-	pParams->aMAC_CharSet[0345]  =  (int)L'Â';   // Acircumflex
+	pParams->aMAC_CharSet[0345] = (int)L'Â'; // Acircumflex
 
-	pParams->aMAC_CharSet[0200]  =  (int)L'Ä';   // Adieresis
+	pParams->aMAC_CharSet[0200] = (int)L'Ä'; // Adieresis
 
-	pParams->aMAC_CharSet[0313]  =  (int)L'À';   // Agrave
+	pParams->aMAC_CharSet[0313] = (int)L'À'; // Agrave
 
-	pParams->aMAC_CharSet[0201]  =  (int)L'Å';   // Aring
+	pParams->aMAC_CharSet[0201] = (int)L'Å'; // Aring
 
-	pParams->aMAC_CharSet[0314]  =  (int)L'Ã';   // Atilde
+	pParams->aMAC_CharSet[0314] = (int)L'Ã'; // Atilde
 
-	pParams->aMAC_CharSet[0202]  =  (int)L'Ç';   // Ccedilla
+	pParams->aMAC_CharSet[0202] = (int)L'Ç'; // Ccedilla
 
-	pParams->aMAC_CharSet[0203]  =  (int)L'É';   // Eacute
+	pParams->aMAC_CharSet[0203] = (int)L'É'; // Eacute
 
-	pParams->aMAC_CharSet[0346]  =  (int)L'Ê';   // Ecircumflex
+	pParams->aMAC_CharSet[0346] = (int)L'Ê'; // Ecircumflex
 
-	pParams->aMAC_CharSet[0350]  =  (int)L'Ë';   // Edieresis
+	pParams->aMAC_CharSet[0350] = (int)L'Ë'; // Edieresis
 
-	pParams->aMAC_CharSet[0351]  =  (int)L'È';   // Egrave
+	pParams->aMAC_CharSet[0351] = (int)L'È'; // Egrave
 
-	pParams->aWIN_CharSet[0200]  =  (int)L'€';   // Euro
-	pParams->aPDF_CharSet[0240]  =  (int)L'€';
+	pParams->aWIN_CharSet[0200] = (int)L'€'; // Euro
+	pParams->aPDF_CharSet[0240] = (int)L'€';
 
-	pParams->aMAC_CharSet[0352]  =  (int)L'Í';   // Iacute
+	pParams->aMAC_CharSet[0352] = (int)L'Í'; // Iacute
 
-	pParams->aMAC_CharSet[0353]  =  (int)L'Î';   // Icircumflex
+	pParams->aMAC_CharSet[0353] = (int)L'Î'; // Icircumflex
 
-	pParams->aMAC_CharSet[0354]  =  (int)L'Ï';   // Idieresis
+	pParams->aMAC_CharSet[0354] = (int)L'Ï'; // Idieresis
 
-	pParams->aMAC_CharSet[0355]  =  (int)L'Ì';   // Igrave
+	pParams->aMAC_CharSet[0355] = (int)L'Ì'; // Igrave
 
-	pParams->aSTD_CharSet[0350]  =  (int)L'Ł';   // Lslash
-	pParams->aMAC_CharSet[0225]  =  (int)L'Ł';
+	pParams->aSTD_CharSet[0350] = (int)L'Ł'; // Lslash
+	pParams->aMAC_CharSet[0225] = (int)L'Ł';
 
-	pParams->aMAC_CharSet[0204]  =  (int)L'Ñ';   // Ntilde
+	pParams->aMAC_CharSet[0204] = (int)L'Ñ'; // Ntilde
 
-	pParams->aSTD_CharSet[0352]  =  (int)L'Œ';   // OE
-	pParams->aMAC_CharSet[0316]  =  (int)L'Œ';
-	pParams->aWIN_CharSet[0214]  =  (int)L'Œ';
-	pParams->aPDF_CharSet[0226]  =  (int)L'Œ';
+	pParams->aSTD_CharSet[0352] = (int)L'Œ'; // OE
+	pParams->aMAC_CharSet[0316] = (int)L'Œ';
+	pParams->aWIN_CharSet[0214] = (int)L'Œ';
+	pParams->aPDF_CharSet[0226] = (int)L'Œ';
 
-	pParams->aMAC_CharSet[0356]  =  (int)L'Ó';   // Oacute
+	pParams->aMAC_CharSet[0356] = (int)L'Ó'; // Oacute
 
-	pParams->aMAC_CharSet[0357]  =  (int)L'Ô';   // Ocircumflex
+	pParams->aMAC_CharSet[0357] = (int)L'Ô'; // Ocircumflex
 
-	pParams->aMAC_CharSet[0205]  =  (int)L'Ö';   // Odieresis
+	pParams->aMAC_CharSet[0205] = (int)L'Ö'; // Odieresis
 
-	pParams->aMAC_CharSet[0361]  =  (int)L'Ò';   // Ograve
+	pParams->aMAC_CharSet[0361] = (int)L'Ò'; // Ograve
 
-	pParams->aSTD_CharSet[0351]  =  (int)L'Ø';   // Oslash
-	pParams->aMAC_CharSet[0257]  =  (int)L'Ø';
+	pParams->aSTD_CharSet[0351] = (int)L'Ø'; // Oslash
+	pParams->aMAC_CharSet[0257] = (int)L'Ø';
 
-	pParams->aMAC_CharSet[0315]  =  (int)L'Õ';   // Otilde
+	pParams->aMAC_CharSet[0315] = (int)L'Õ'; // Otilde
 
-	pParams->aWIN_CharSet[0212]  =  (int)L'Š';   // Scaron
-	pParams->aPDF_CharSet[0227]  =  (int)L'Š';
+	pParams->aWIN_CharSet[0212] = (int)L'Š'; // Scaron
+	pParams->aPDF_CharSet[0227] = (int)L'Š';
 
-	pParams->aMAC_CharSet[0362]  =  (int)L'Ú';   // Uacute
+	pParams->aMAC_CharSet[0362] = (int)L'Ú'; // Uacute
 
-	pParams->aMAC_CharSet[0363]  =  (int)L'Û';   // Ucircumflex
+	pParams->aMAC_CharSet[0363] = (int)L'Û'; // Ucircumflex
 
-	pParams->aMAC_CharSet[0206]  =  (int)L'Ü';   // Udieresis
+	pParams->aMAC_CharSet[0206] = (int)L'Ü'; // Udieresis
 
-	pParams->aMAC_CharSet[0364]  =  (int)L'Ù';   // Ugrave
+	pParams->aMAC_CharSet[0364] = (int)L'Ù'; // Ugrave
 
-	pParams->aMAC_CharSet[0331]  =  (int)L'Ÿ';   // Ydieresis
-	pParams->aWIN_CharSet[0237]  =  (int)L'Ÿ';
-	pParams->aPDF_CharSet[0230]  =  (int)L'Ÿ';
+	pParams->aMAC_CharSet[0331] = (int)L'Ÿ'; // Ydieresis
+	pParams->aWIN_CharSet[0237] = (int)L'Ÿ';
+	pParams->aPDF_CharSet[0230] = (int)L'Ÿ';
 
-	pParams->aWIN_CharSet[0216]  =  (int)L'Ž';   // Zcaron
-	pParams->aPDF_CharSet[0231]  =  (int)L'Ž';
+	pParams->aWIN_CharSet[0216] = (int)L'Ž'; // Zcaron
+	pParams->aPDF_CharSet[0231] = (int)L'Ž';
 
-	pParams->aMAC_CharSet[0207]  =  (int)L'á';   // aacute
+	pParams->aMAC_CharSet[0207] = (int)L'á'; // aacute
 
-	pParams->aMAC_CharSet[0211]  =  (int)L'â';   // acircumflex
+	pParams->aMAC_CharSet[0211] = (int)L'â'; // acircumflex
 
-	pParams->aSTD_CharSet[0302]  =  (int)L'´';   // acute
-	pParams->aMAC_CharSet[0253]  =  (int)L'´';
+	pParams->aSTD_CharSet[0302] = (int)L'´'; // acute
+	pParams->aMAC_CharSet[0253] = (int)L'´';
 
-	pParams->aMAC_CharSet[0212]  =  (int)L'ä';   // adieresis
+	pParams->aMAC_CharSet[0212] = (int)L'ä'; // adieresis
 
-	pParams->aSTD_CharSet[0361]  =  (int)L'æ';   // ae
-	pParams->aMAC_CharSet[0276]  =  (int)L'æ';
+	pParams->aSTD_CharSet[0361] = (int)L'æ'; // ae
+	pParams->aMAC_CharSet[0276] = (int)L'æ';
 
-	pParams->aMAC_CharSet[0210]  =  (int)L'à';   // agrave
+	pParams->aMAC_CharSet[0210] = (int)L'à'; // agrave
 
-	pParams->aMAC_CharSet[0214]  =  (int)L'å';   // aring
+	pParams->aMAC_CharSet[0214] = (int)L'å'; // aring
 
-	pParams->aMAC_CharSet[0213]  =  (int)L'ã';   // atilde
+	pParams->aMAC_CharSet[0213] = (int)L'ã'; // atilde
 
-	pParams->aSTD_CharSet[0306]  =  (int)L'˘';   // breve
-	pParams->aMAC_CharSet[0371]  =  (int)L'˘';
-	pParams->aPDF_CharSet[0030]  =  (int)L'˘';
+	pParams->aSTD_CharSet[0306] = (int)L'˘'; // breve
+	pParams->aMAC_CharSet[0371] = (int)L'˘';
+	pParams->aPDF_CharSet[0030] = (int)L'˘';
 
-	pParams->aSTD_CharSet[0267]  =  (int)L'•';   // bullet
-	pParams->aMAC_CharSet[0245]  =  (int)L'•';
-	pParams->aWIN_CharSet[0225]  =  (int)L'•';
-	pParams->aPDF_CharSet[0200]  =  (int)L'•';
+	pParams->aSTD_CharSet[0267] = (int)L'•'; // bullet
+	pParams->aMAC_CharSet[0245] = (int)L'•';
+	pParams->aWIN_CharSet[0225] = (int)L'•';
+	pParams->aPDF_CharSet[0200] = (int)L'•';
 
-	pParams->aSTD_CharSet[0317]  =  (int)L'ˇ';   // caron
-	pParams->aMAC_CharSet[0377]  =  (int)L'ˇ';
-	pParams->aPDF_CharSet[0031]  =  (int)L'ˇ';
+	pParams->aSTD_CharSet[0317] = (int)L'ˇ'; // caron
+	pParams->aMAC_CharSet[0377] = (int)L'ˇ';
+	pParams->aPDF_CharSet[0031] = (int)L'ˇ';
 
-	pParams->aMAC_CharSet[0215]  =  (int)L'ç';   // ccedilla
+	pParams->aMAC_CharSet[0215] = (int)L'ç'; // ccedilla
 
-	pParams->aSTD_CharSet[0313]  =  (int)L'¸';   // cedilla
-	pParams->aMAC_CharSet[0374]  =  (int)L'¸';
+	pParams->aSTD_CharSet[0313] = (int)L'¸'; // cedilla
+	pParams->aMAC_CharSet[0374] = (int)L'¸';
 
-	pParams->aSTD_CharSet[0303]  =  (int)L'ˆ';   // circumflex
-	pParams->aMAC_CharSet[0366]  =  (int)L'ˆ';   //
-	pParams->aWIN_CharSet[0210]  =  (int)L'ˆ';   //
-	pParams->aPDF_CharSet[0032]  =  (int)L'ˆ';   //
+	pParams->aSTD_CharSet[0303] = (int)L'ˆ'; // circumflex
+	pParams->aMAC_CharSet[0366] = (int)L'ˆ'; //
+	pParams->aWIN_CharSet[0210] = (int)L'ˆ'; //
+	pParams->aPDF_CharSet[0032] = (int)L'ˆ'; //
 
-	pParams->aSTD_CharSet[0250]  =  (int)L'¤';   // currency
-	pParams->aMAC_CharSet[0333]  =  (int)L'¤';   //
+	pParams->aSTD_CharSet[0250] = (int)L'¤'; // currency
+	pParams->aMAC_CharSet[0333] = (int)L'¤'; //
 
-	pParams->aSTD_CharSet[0262]  =  (int)L'†';   // dagger
-	pParams->aMAC_CharSet[0240]  =  (int)L'†';   //
-	pParams->aWIN_CharSet[0206]  =  (int)L'†';   //
-	pParams->aPDF_CharSet[0201]  =  (int)L'†';   //
+	pParams->aSTD_CharSet[0262] = (int)L'†'; // dagger
+	pParams->aMAC_CharSet[0240] = (int)L'†'; //
+	pParams->aWIN_CharSet[0206] = (int)L'†'; //
+	pParams->aPDF_CharSet[0201] = (int)L'†'; //
 
-	pParams->aSTD_CharSet[0263]  =  (int)L'‡';   // daggerdbl
-	pParams->aMAC_CharSet[0340]  =  (int)L'‡';   //
-	pParams->aWIN_CharSet[0207]  =  (int)L'‡';   //
-	pParams->aPDF_CharSet[0202]  =  (int)L'‡';   //
+	pParams->aSTD_CharSet[0263] = (int)L'‡'; // daggerdbl
+	pParams->aMAC_CharSet[0340] = (int)L'‡'; //
+	pParams->aWIN_CharSet[0207] = (int)L'‡'; //
+	pParams->aPDF_CharSet[0202] = (int)L'‡'; //
 
-	pParams->aMAC_CharSet[0241]  =  (int)L'°';   // degree
+	pParams->aMAC_CharSet[0241] = (int)L'°'; // degree
 
-	pParams->aSTD_CharSet[0310]  =  (int)L'¨';   // dieresis
-	pParams->aMAC_CharSet[0254]  =  (int)L'¨';
+	pParams->aSTD_CharSet[0310] = (int)L'¨'; // dieresis
+	pParams->aMAC_CharSet[0254] = (int)L'¨';
 
-	pParams->aMAC_CharSet[0326]  =  (int)L'÷';   // divide
+	pParams->aMAC_CharSet[0326] = (int)L'÷'; // divide
 
-	pParams->aSTD_CharSet[0307]  =  (int)L'˙';   // dotaccent
-	pParams->aMAC_CharSet[0372]  =  (int)L'˙';
-	pParams->aPDF_CharSet[0033]  =  (int)L'˙';
+	pParams->aSTD_CharSet[0307] = (int)L'˙'; // dotaccent
+	pParams->aMAC_CharSet[0372] = (int)L'˙';
+	pParams->aPDF_CharSet[0033] = (int)L'˙';
 
-	pParams->aSTD_CharSet[0365]  =  (int)L'ı';   // dotlessi
-	pParams->aMAC_CharSet[0365]  =  (int)L'ı';
-	pParams->aPDF_CharSet[0232]  =  (int)L'ı';
+	pParams->aSTD_CharSet[0365] = (int)L'ı'; // dotlessi
+	pParams->aMAC_CharSet[0365] = (int)L'ı';
+	pParams->aPDF_CharSet[0232] = (int)L'ı';
 
-	pParams->aMAC_CharSet[0216]  =  (int)L'é';   // eacute
+	pParams->aMAC_CharSet[0216] = (int)L'é'; // eacute
 
-	pParams->aMAC_CharSet[0220]  =  (int)L'ê';   // ecircumflex
+	pParams->aMAC_CharSet[0220] = (int)L'ê'; // ecircumflex
 
-	pParams->aMAC_CharSet[0221]  =  (int)L'ë';   // edieresis
+	pParams->aMAC_CharSet[0221] = (int)L'ë'; // edieresis
 
-	pParams->aMAC_CharSet[0217]  =  (int)L'è';   // egrave
+	pParams->aMAC_CharSet[0217] = (int)L'è'; // egrave
 
-	pParams->aSTD_CharSet[0274]  =  (int)L'…';   // ellipsis
-	pParams->aMAC_CharSet[0311]  =  (int)L'…';
-	pParams->aWIN_CharSet[0205]  =  (int)L'…';
-	pParams->aPDF_CharSet[0203]  =  (int)L'…';
+	pParams->aSTD_CharSet[0274] = (int)L'…'; // ellipsis
+	pParams->aMAC_CharSet[0311] = (int)L'…';
+	pParams->aWIN_CharSet[0205] = (int)L'…';
+	pParams->aPDF_CharSet[0203] = (int)L'…';
 
-	pParams->aSTD_CharSet[0320]  =  (int)L'—';   // emdash
-	pParams->aMAC_CharSet[0321]  =  (int)L'—';   // emdash
-	pParams->aWIN_CharSet[0227]  =  (int)L'—';   // emdash
-	pParams->aPDF_CharSet[0204]  =  (int)L'—';   // emdash
+	pParams->aSTD_CharSet[0320] = (int)L'—'; // emdash
+	pParams->aMAC_CharSet[0321] = (int)L'—'; // emdash
+	pParams->aWIN_CharSet[0227] = (int)L'—'; // emdash
+	pParams->aPDF_CharSet[0204] = (int)L'—'; // emdash
 
-	pParams->aSTD_CharSet[0261]  =  (int)L'–';   // endash
-	pParams->aWIN_CharSet[0320]  =  (int)L'–';   // endash
-	pParams->aMAC_CharSet[0320]  =  (int)L'–';   // endash
-	pParams->aPDF_CharSet[0205]  =  (int)L'–';   // endash
+	pParams->aSTD_CharSet[0261] = (int)L'–'; // endash
+	pParams->aWIN_CharSet[0320] = (int)L'–'; // endash
+	pParams->aMAC_CharSet[0320] = (int)L'–'; // endash
+	pParams->aPDF_CharSet[0205] = (int)L'–'; // endash
 
-	pParams->aMAC_CharSet[0301]  =  (int)L'¡';   // exclamdown
+	pParams->aMAC_CharSet[0301] = (int)L'¡'; // exclamdown
 
-	pParams->aSTD_CharSet[0256]  =  (int)L'ﬁ';   // fi
-	pParams->aMAC_CharSet[0336]  =  (int)L'ﬁ';
-	pParams->aPDF_CharSet[0223]  =  (int)L'ﬁ';
+	pParams->aSTD_CharSet[0256] = (int)L'ﬁ'; // fi
+	pParams->aMAC_CharSet[0336] = (int)L'ﬁ';
+	pParams->aPDF_CharSet[0223] = (int)L'ﬁ';
 
-	pParams->aSTD_CharSet[0257]  =  (int)L'ﬂ';   // fl
-	pParams->aMAC_CharSet[0337]  =  (int)L'ﬂ';
-	pParams->aPDF_CharSet[0224]  =  (int)L'ﬂ';
+	pParams->aSTD_CharSet[0257] = (int)L'ﬂ'; // fl
+	pParams->aMAC_CharSet[0337] = (int)L'ﬂ';
+	pParams->aPDF_CharSet[0224] = (int)L'ﬂ';
 
-	pParams->aSTD_CharSet[0246]  =  (int)L'ƒ';   // florin
-	pParams->aMAC_CharSet[0304]  =  (int)L'ƒ';   //
-	pParams->aWIN_CharSet[0203]  =  (int)L'ƒ';   //
-	pParams->aPDF_CharSet[0206]  =  (int)L'ƒ';   //
+	pParams->aSTD_CharSet[0246] = (int)L'ƒ'; // florin
+	pParams->aMAC_CharSet[0304] = (int)L'ƒ'; //
+	pParams->aWIN_CharSet[0203] = (int)L'ƒ'; //
+	pParams->aPDF_CharSet[0206] = (int)L'ƒ'; //
 
-	pParams->aSTD_CharSet[0244]  =  (int)L'⁄';   // fraction
-	pParams->aMAC_CharSet[0332]  =  (int)L'⁄';
-	pParams->aPDF_CharSet[0207]  =  (int)L'⁄';
+	pParams->aSTD_CharSet[0244] = (int)L'⁄'; // fraction
+	pParams->aMAC_CharSet[0332] = (int)L'⁄';
+	pParams->aPDF_CharSet[0207] = (int)L'⁄';
 
-	pParams->aSTD_CharSet[0373]  =  (int)L'ß';   // germandbls
-	pParams->aMAC_CharSet[0247]  =  (int)L'ß';
+	pParams->aSTD_CharSet[0373] = (int)L'ß'; // germandbls
+	pParams->aMAC_CharSet[0247] = (int)L'ß';
 
-	pParams->aSTD_CharSet[0301]  =  (int)L'`';   // grave
+	pParams->aSTD_CharSet[0301] = (int)L'`'; // grave
 
-	pParams->aSTD_CharSet[0253]  =  (int)L'«';   // guillemotleft
-	pParams->aMAC_CharSet[0307]  =  (int)L'«';   //
+	pParams->aSTD_CharSet[0253] = (int)L'«'; // guillemotleft
+	pParams->aMAC_CharSet[0307] = (int)L'«'; //
 
-	pParams->aSTD_CharSet[0273]  =  (int)L'»';   // guillemotright
-	pParams->aMAC_CharSet[0310]  =  (int)L'»';   //
+	pParams->aSTD_CharSet[0273] = (int)L'»'; // guillemotright
+	pParams->aMAC_CharSet[0310] = (int)L'»'; //
 
-	pParams->aSTD_CharSet[0254]  =  (int)L'‹';   // guilsinglleft
-	pParams->aMAC_CharSet[0334]  =  (int)L'‹';   //
-	pParams->aWIN_CharSet[0213]  =  (int)L'‹';   //
-	pParams->aPDF_CharSet[0210]  =  (int)L'‹';   //
+	pParams->aSTD_CharSet[0254] = (int)L'‹'; // guilsinglleft
+	pParams->aMAC_CharSet[0334] = (int)L'‹'; //
+	pParams->aWIN_CharSet[0213] = (int)L'‹'; //
+	pParams->aPDF_CharSet[0210] = (int)L'‹'; //
 
-	pParams->aSTD_CharSet[0255]  =  (int)L'›';   // guilsinglright
-	pParams->aMAC_CharSet[0335]  =  (int)L'›';   //
-	pParams->aWIN_CharSet[0233]  =  (int)L'›';   //
-	pParams->aPDF_CharSet[0211]  =  (int)L'›';   //
+	pParams->aSTD_CharSet[0255] = (int)L'›'; // guilsinglright
+	pParams->aMAC_CharSet[0335] = (int)L'›'; //
+	pParams->aWIN_CharSet[0233] = (int)L'›'; //
+	pParams->aPDF_CharSet[0211] = (int)L'›'; //
 
-	pParams->aSTD_CharSet[0315]  =  0x02DD; //  (int)L'̋ '  // hungarumlaut
-	pParams->aMAC_CharSet[0375]  =  0x02DD; //  (int)L'̋ '
-	pParams->aPDF_CharSet[0034]  =  0x02DD; //  (int)L'̋ '
+	pParams->aSTD_CharSet[0315] = 0x02DD; //  (int)L'̋ '  // hungarumlaut
+	pParams->aMAC_CharSet[0375] = 0x02DD; //  (int)L'̋ '
+	pParams->aPDF_CharSet[0034] = 0x02DD; //  (int)L'̋ '
 
-	pParams->aMAC_CharSet[0222]  =  (int)L'í';   // iacute
+	pParams->aMAC_CharSet[0222] = (int)L'í'; // iacute
 
-	pParams->aMAC_CharSet[0224]  =  (int)L'î';   // icircumflex
+	pParams->aMAC_CharSet[0224] = (int)L'î'; // icircumflex
 
-	pParams->aMAC_CharSet[0225]  =  (int)L'ï';   // idieresis
+	pParams->aMAC_CharSet[0225] = (int)L'ï'; // idieresis
 
-	pParams->aMAC_CharSet[0223]  =  (int)L'ì';   // igrave
+	pParams->aMAC_CharSet[0223] = (int)L'ì'; // igrave
 
-	pParams->aMAC_CharSet[0302]  =  (int)L'¬';   // logicalnot
+	pParams->aMAC_CharSet[0302] = (int)L'¬'; // logicalnot
 
-	pParams->aSTD_CharSet[0370]  =  (int)L'ł';   // lslash
-	pParams->aMAC_CharSet[0233]  =  (int)L'ł';   //
+	pParams->aSTD_CharSet[0370] = (int)L'ł'; // lslash
+	pParams->aMAC_CharSet[0233] = (int)L'ł'; //
 
-	pParams->aSTD_CharSet[0305]  =  0x00AF; // (int)L'̄ '  // macron
-	pParams->aMAC_CharSet[0370]  =  0x00AF; // (int)L'̄ '
+	pParams->aSTD_CharSet[0305] = 0x00AF; // (int)L'̄ '  // macron
+	pParams->aMAC_CharSet[0370] = 0x00AF; // (int)L'̄ '
 
-	pParams->aPDF_CharSet[0212]  =  (int)L'−';   // minus
+	pParams->aPDF_CharSet[0212] = (int)L'−'; // minus
 
-	pParams->aMAC_CharSet[0226]  =  (int)L'ñ';   // ntilde
+	pParams->aMAC_CharSet[0226] = (int)L'ñ'; // ntilde
 
-	pParams->aMAC_CharSet[0227]  =  (int)L'ó';   // oacute
+	pParams->aMAC_CharSet[0227] = (int)L'ó'; // oacute
 
-	pParams->aMAC_CharSet[0231]  =  (int)L'ô';   // ocircumflex
+	pParams->aMAC_CharSet[0231] = (int)L'ô'; // ocircumflex
 
-	pParams->aMAC_CharSet[0232]  =  (int)L'ö';   // odieresis
+	pParams->aMAC_CharSet[0232] = (int)L'ö'; // odieresis
 
-	pParams->aSTD_CharSet[0372]  =  (int)L'œ';   // oe
-	pParams->aMAC_CharSet[0317]  =  (int)L'œ';
+	pParams->aSTD_CharSet[0372] = (int)L'œ'; // oe
+	pParams->aMAC_CharSet[0317] = (int)L'œ';
 
-	pParams->aSTD_CharSet[0316]  =  (int)L'˛';   // ogonek
-	pParams->aMAC_CharSet[0376]  =  (int)L'˛';   //
-	pParams->aPDF_CharSet[0035]  =  (int)L'˛';   //
+	pParams->aSTD_CharSet[0316] = (int)L'˛'; // ogonek
+	pParams->aMAC_CharSet[0376] = (int)L'˛'; //
+	pParams->aPDF_CharSet[0035] = (int)L'˛'; //
 
-	pParams->aMAC_CharSet[0230]  =  (int)L'ò';   // ograve
+	pParams->aMAC_CharSet[0230] = (int)L'ò'; // ograve
 
-	pParams->aSTD_CharSet[0343]  =  (int)L'ª';   // ordfeminine
-	pParams->aMAC_CharSet[0273]  =  (int)L'ª';   //
+	pParams->aSTD_CharSet[0343] = (int)L'ª'; // ordfeminine
+	pParams->aMAC_CharSet[0273] = (int)L'ª'; //
 
-	pParams->aSTD_CharSet[0353]  =  (int)L'º';   // ordmasculine
-	pParams->aMAC_CharSet[0274]  =  (int)L'º';   //
+	pParams->aSTD_CharSet[0353] = (int)L'º'; // ordmasculine
+	pParams->aMAC_CharSet[0274] = (int)L'º'; //
 
-	pParams->aSTD_CharSet[0371]  =  (int)L'ø';   // oslash
-	pParams->aMAC_CharSet[0277]  =  (int)L'ø';   //
+	pParams->aSTD_CharSet[0371] = (int)L'ø'; // oslash
+	pParams->aMAC_CharSet[0277] = (int)L'ø'; //
 
-	pParams->aMAC_CharSet[0233]  =  (int)L'õ';   // otilde
+	pParams->aMAC_CharSet[0233] = (int)L'õ'; // otilde
 
-	pParams->aMAC_CharSet[0246]  =  (int)L'¶';   // paragraph
+	pParams->aMAC_CharSet[0246] = (int)L'¶'; // paragraph
 
-	pParams->aSTD_CharSet[0264]  =  (int)L'·';   // periodcentered
-	pParams->aMAC_CharSet[0341]  =  (int)L'·';   //
+	pParams->aSTD_CharSet[0264] = (int)L'·'; // periodcentered
+	pParams->aMAC_CharSet[0341] = (int)L'·'; //
 
-	pParams->aSTD_CharSet[0275]  =  (int)L'‰';   // perthousand
-	pParams->aMAC_CharSet[0344]  =  (int)L'‰';   //
-	pParams->aWIN_CharSet[0211]  =  (int)L'‰';   //
-	pParams->aPDF_CharSet[0213]  =  (int)L'‰';   //
+	pParams->aSTD_CharSet[0275] = (int)L'‰'; // perthousand
+	pParams->aMAC_CharSet[0344] = (int)L'‰'; //
+	pParams->aWIN_CharSet[0211] = (int)L'‰'; //
+	pParams->aPDF_CharSet[0213] = (int)L'‰'; //
 
-	pParams->aSTD_CharSet[0277]  =  (int)L'¿';   // questiondown
-	pParams->aMAC_CharSet[0300]  =  (int)L'¿';   //
+	pParams->aSTD_CharSet[0277] = (int)L'¿'; // questiondown
+	pParams->aMAC_CharSet[0300] = (int)L'¿'; //
 
-	pParams->aSTD_CharSet[0271]  =  (int)L'„';   // quotedblbase
-	pParams->aMAC_CharSet[0343]  =  (int)L'„';   //
-	pParams->aWIN_CharSet[0204]  =  (int)L'„';   //
-	pParams->aPDF_CharSet[0214]  =  (int)L'„';   //
+	pParams->aSTD_CharSet[0271] = (int)L'„'; // quotedblbase
+	pParams->aMAC_CharSet[0343] = (int)L'„'; //
+	pParams->aWIN_CharSet[0204] = (int)L'„'; //
+	pParams->aPDF_CharSet[0214] = (int)L'„'; //
 
-	pParams->aSTD_CharSet[0252]  =  (int)L'“';   // quotedblleft
-	pParams->aMAC_CharSet[0322]  =  (int)L'“';   //
-	pParams->aWIN_CharSet[0223]  =  (int)L'“';   //
-	pParams->aPDF_CharSet[0215]  =  (int)L'“';   //
+	pParams->aSTD_CharSet[0252] = (int)L'“'; // quotedblleft
+	pParams->aMAC_CharSet[0322] = (int)L'“'; //
+	pParams->aWIN_CharSet[0223] = (int)L'“'; //
+	pParams->aPDF_CharSet[0215] = (int)L'“'; //
 
-	pParams->aSTD_CharSet[0272]  =  (int)L'”';   // quotedblright
-	pParams->aMAC_CharSet[0323]  =  (int)L'”';   //
-	pParams->aWIN_CharSet[0224]  =  (int)L'”';   //
-	pParams->aPDF_CharSet[0216]  =  (int)L'”';   //
+	pParams->aSTD_CharSet[0272] = (int)L'”'; // quotedblright
+	pParams->aMAC_CharSet[0323] = (int)L'”'; //
+	pParams->aWIN_CharSet[0224] = (int)L'”'; //
+	pParams->aPDF_CharSet[0216] = (int)L'”'; //
 
-	pParams->aSTD_CharSet[0140]  =  (int)L'‘';   // quoteleft
-	pParams->aMAC_CharSet[0324]  =  (int)L'‘';   //
-	pParams->aWIN_CharSet[0221]  =  (int)L'‘';   //
-	pParams->aPDF_CharSet[0217]  =  (int)L'‘';   //
+	pParams->aSTD_CharSet[0140] = (int)L'‘'; // quoteleft
+	pParams->aMAC_CharSet[0324] = (int)L'‘'; //
+	pParams->aWIN_CharSet[0221] = (int)L'‘'; //
+	pParams->aPDF_CharSet[0217] = (int)L'‘'; //
 
-	pParams->aSTD_CharSet[0047]  =  (int)L'’';   // quoteright
-	pParams->aMAC_CharSet[0325]  =  (int)L'’';   //
-	pParams->aWIN_CharSet[0222]  =  (int)L'’';   //
-	pParams->aPDF_CharSet[0220]  =  (int)L'’';   //
+	pParams->aSTD_CharSet[0047] = (int)L'’'; // quoteright
+	pParams->aMAC_CharSet[0325] = (int)L'’'; //
+	pParams->aWIN_CharSet[0222] = (int)L'’'; //
+	pParams->aPDF_CharSet[0220] = (int)L'’'; //
 
-	pParams->aSTD_CharSet[0270]  =  (int)L'‚';   // quotesinglbase
-	pParams->aMAC_CharSet[0342]  =  (int)L'‚';   //
-	pParams->aWIN_CharSet[0202]  =  (int)L'‚';   //
-	pParams->aPDF_CharSet[0221]  =  (int)L'‚';   //
+	pParams->aSTD_CharSet[0270] = (int)L'‚'; // quotesinglbase
+	pParams->aMAC_CharSet[0342] = (int)L'‚'; //
+	pParams->aWIN_CharSet[0202] = (int)L'‚'; //
+	pParams->aPDF_CharSet[0221] = (int)L'‚'; //
 
-	pParams->aSTD_CharSet[0251]  =  (int)L'\'';   // quotesingle
+	pParams->aSTD_CharSet[0251] = (int)L'\''; // quotesingle
 
-	pParams->aMAC_CharSet[0250]  =  (int)L'®';   // registered
+	pParams->aMAC_CharSet[0250] = (int)L'®'; // registered
 
-	pParams->aSTD_CharSet[0312]  =  (int)L'∘';   // ring
-	pParams->aMAC_CharSet[0373]  =  (int)L'∘';   //
-	pParams->aPDF_CharSet[0036]  =  (int)L'∘';   //
+	pParams->aSTD_CharSet[0312] = (int)L'∘'; // ring
+	pParams->aMAC_CharSet[0373] = (int)L'∘'; //
+	pParams->aPDF_CharSet[0036] = (int)L'∘'; //
 
-	pParams->aWIN_CharSet[0232]  =  (int)L'š';   // scaron
-	pParams->aPDF_CharSet[0235]  =  (int)L'š';   //
+	pParams->aWIN_CharSet[0232] = (int)L'š'; // scaron
+	pParams->aPDF_CharSet[0235] = (int)L'š'; //
 
-	pParams->aMAC_CharSet[0244]  =  (int)L'§';   // section
+	pParams->aMAC_CharSet[0244] = (int)L'§'; // section
 
-	pParams->aSTD_CharSet[0304]  =  (int)L'~';   // tilde
-	pParams->aMAC_CharSet[0367]  =  (int)L'~';   //
-	pParams->aWIN_CharSet[0230]  =  (int)L'~';   //
-	pParams->aPDF_CharSet[0037]  =  (int)L'~';   //
+	pParams->aSTD_CharSet[0304] = (int)L'~'; // tilde
+	pParams->aMAC_CharSet[0367] = (int)L'~'; //
+	pParams->aWIN_CharSet[0230] = (int)L'~'; //
+	pParams->aPDF_CharSet[0037] = (int)L'~'; //
 
-	pParams->aMAC_CharSet[0252]  =  (int)L'™';   // trademark
-	pParams->aWIN_CharSet[0231]  =  (int)L'™';   //
-	pParams->aPDF_CharSet[0222]  =  (int)L'™';   //
+	pParams->aMAC_CharSet[0252] = (int)L'™'; // trademark
+	pParams->aWIN_CharSet[0231] = (int)L'™'; //
+	pParams->aPDF_CharSet[0222] = (int)L'™'; //
 
-	pParams->aMAC_CharSet[0234]  =  (int)L'ú';   // uacute
+	pParams->aMAC_CharSet[0234] = (int)L'ú'; // uacute
 
-	pParams->aMAC_CharSet[0236]  =  (int)L'û';   // ucircumflex
+	pParams->aMAC_CharSet[0236] = (int)L'û'; // ucircumflex
 
-	pParams->aMAC_CharSet[0237]  =  (int)L'ü';   // udieresis
+	pParams->aMAC_CharSet[0237] = (int)L'ü'; // udieresis
 
-	pParams->aMAC_CharSet[0235]  =  (int)L'ù';   // ugrave
+	pParams->aMAC_CharSet[0235] = (int)L'ù'; // ugrave
 
-	pParams->aMAC_CharSet[0330]  =  (int)L'ÿ';   // ydieresis
+	pParams->aMAC_CharSet[0330] = (int)L'ÿ'; // ydieresis
 
-	pParams->aMAC_CharSet[0264]  =  (int)L'¥';   // yen
+	pParams->aMAC_CharSet[0264] = (int)L'¥'; // yen
 }
 
 void MakeMacExpertArrayCodes(Params *pParams)
 {
 	// http://www.fileformat.info/info/unicode/char/1d01/index.htm
-	
-	pParams->aMACEXP_CharSet[0276]  =  (int)L'ᴁ';   // AEsmall
 
-	pParams->aMACEXP_CharSet[0]  =  (int)L'ɶ';   // OEsmall
+	pParams->aMACEXP_CharSet[0276] = (int)L'ᴁ'; // AEsmall
+
+	pParams->aMACEXP_CharSet[0] = (int)L'ɶ'; // OEsmall
 
 	/*
 	pParams->aMACEXP_CharSet[0]  =  (int)L'';   //

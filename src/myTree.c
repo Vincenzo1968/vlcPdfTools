@@ -21,13 +21,13 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include "myTree.h"
 #include <wchar.h>
 
-Tree * treeNewNode(int32_t numObjNumber, int32_t numObjParent)
+Tree *treeNewNode(int32_t numObjNumber, int32_t numObjParent)
 {
 	Tree *r;
 
-	r = (Tree *) malloc(sizeof(Tree));
+	r = (Tree *)malloc(sizeof(Tree));
 
-	if( !r )
+	if (!r)
 	{
 		return NULL;
 	}
@@ -52,13 +52,13 @@ void treeFree(Tree *head)
 	Tree *pCurrNode = head;
 	Tree *pNodeTemp;
 
-	if ( NULL == head )
+	if (NULL == head)
 		return;
 
-	if ( NULL != head->firstchild )
+	if (NULL != head->firstchild)
 	{
 		pCurrNode = head->firstchild;
-		while ( NULL != pCurrNode )
+		while (NULL != pCurrNode)
 		{
 			pNodeTemp = pCurrNode->sibling;
 			treeFree(pCurrNode);
@@ -66,7 +66,7 @@ void treeFree(Tree *head)
 		}
 	}
 
-	if ( NULL != head )
+	if (NULL != head)
 	{
 		free(head);
 		head = NULL;
@@ -77,13 +77,13 @@ void treeTraversePreOrder(Tree *head)
 {
 	Tree *pCurrNode = head;
 
-	if ( NULL != head )
+	if (NULL != head)
 		wprintf(L"numObjNumber = %d <> numObjParent = %d; ", head->numObjNumber, head->numObjParent);
 
-	if ( NULL != head->firstchild )
+	if (NULL != head->firstchild)
 	{
 		pCurrNode = head->firstchild;
-		while ( NULL != pCurrNode )
+		while (NULL != pCurrNode)
 		{
 			treeTraversePreOrder(pCurrNode);
 			pCurrNode = pCurrNode->sibling;
@@ -95,13 +95,13 @@ void treeTraversePreOrderLeafOnly(Tree *head)
 {
 	Tree *pCurrNode = head;
 
-	if ( NULL != head  && NULL == head->firstchild ) // We only print the leaf nodes
+	if (NULL != head && NULL == head->firstchild) // We only print the leaf nodes
 		wprintf(L"numObjNumber = %d <> numObjParent = %d; ", head->numObjNumber, head->numObjParent);
 
-	if ( NULL != head->firstchild )
+	if (NULL != head->firstchild)
 	{
 		pCurrNode = head->firstchild;
-		while ( NULL != pCurrNode )
+		while (NULL != pCurrNode)
 		{
 			treeTraversePreOrderLeafOnly(pCurrNode);
 			pCurrNode = pCurrNode->sibling;
@@ -113,17 +113,17 @@ void treeTraversePostOrder(Tree *head)
 {
 	Tree *pCurrNode = head;
 
-	if ( NULL != head->firstchild )
+	if (NULL != head->firstchild)
 	{
 		pCurrNode = head->firstchild;
-		while ( NULL != pCurrNode )
+		while (NULL != pCurrNode)
 		{
 			treeTraversePostOrder(pCurrNode);
 			pCurrNode = pCurrNode->sibling;
 		}
 	}
 
-	if ( NULL != head )
+	if (NULL != head)
 		wprintf(L"numObjNumber = %d <> numObjParent = %d; ", head->numObjNumber, head->numObjParent);
 }
 
@@ -131,10 +131,10 @@ void treeTraversePostOrderLeafOnly(Tree *head)
 {
 	Tree *pCurrNode = head;
 
-	if ( NULL != head->firstchild )
+	if (NULL != head->firstchild)
 	{
 		pCurrNode = head->firstchild;
-		while ( NULL != pCurrNode )
+		while (NULL != pCurrNode)
 		{
 			treeTraversePostOrderLeafOnly(pCurrNode);
 			pCurrNode = pCurrNode->sibling;
@@ -150,7 +150,7 @@ void treeTraverseInOrder(Tree *head)
 {
 	Tree *pCurrNode = head;
 
-	if ( NULL == head->firstchild )
+	if (NULL == head->firstchild)
 	{
 		wprintf(L"numObjNumber = %d <> numObjParent = %d; ", head->numObjNumber, head->numObjParent);
 	}
@@ -160,7 +160,7 @@ void treeTraverseInOrder(Tree *head)
 		treeTraverseInOrder(pCurrNode);
 		wprintf(L"numObjNumber = %d <> numObjParent = %d; ", head->numObjNumber, head->numObjParent);
 		pCurrNode = pCurrNode->sibling;
-		while ( NULL != pCurrNode )
+		while (NULL != pCurrNode)
 		{
 			treeTraverseInOrder(pCurrNode);
 			pCurrNode = pCurrNode->sibling;
@@ -172,7 +172,7 @@ void treeTraverseInOrderLeafOnly(Tree *head)
 {
 	Tree *pCurrNode = head;
 
-	if ( NULL == head->firstchild )
+	if (NULL == head->firstchild)
 	{
 		wprintf(L"numObjNumber = %d <> numObjParent = %d; ", head->numObjNumber, head->numObjParent);
 	}
@@ -180,9 +180,9 @@ void treeTraverseInOrderLeafOnly(Tree *head)
 	{
 		pCurrNode = head->firstchild;
 		treeTraverseInOrderLeafOnly(pCurrNode);
-		//wprintf(L"numObjNumber = %d < numObjParent = %d; ", head->numObjNumber, head->numObjParent);
+		// wprintf(L"numObjNumber = %d < numObjParent = %d; ", head->numObjNumber, head->numObjParent);
 		pCurrNode = pCurrNode->sibling;
-		while ( NULL != pCurrNode )
+		while (NULL != pCurrNode)
 		{
 			treeTraverseInOrderLeafOnly(pCurrNode);
 			pCurrNode = pCurrNode->sibling;

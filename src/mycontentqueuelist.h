@@ -18,16 +18,18 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MYCONTENTQUEUELIST_INCLUDED
-#define	MYCONTENTQUEUELIST_INCLUDED
+#ifndef MYCONTENTQUEUELIST_INCLUDED
+#define MYCONTENTQUEUELIST_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
 #ifndef MAX_STRLEN
 #define MAX_STRLEN 4096
@@ -38,8 +40,8 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include "mystringqueuelist.h"
 #include "mydictionaryqueuelist.h"
 
-//The following example shows a stream, containing the marking instructions for a page, that was
-//compressed using the LZW compression method and then encoded in ASCII base-85 representation.
+// The following example shows a stream, containing the marking instructions for a page, that was
+// compressed using the LZW compression method and then encoded in ASCII base-85 representation.
 
 // 1 0 obj
 // < /Length 534
@@ -54,12 +56,12 @@ typedef struct _myContent
 {
 	int bExternalFile;
 
-    // Identifying the PDF object containing the stream.
-    uint32_t ObjectNumber;
-    uint32_t GenerationNumber;
+	// Identifying the PDF object containing the stream.
+	uint32_t ObjectNumber;
+	uint32_t GenerationNumber;
 
 	unsigned long int LengthFromPdf;
-	//unsigned long int Length;
+	// unsigned long int Length;
 	unsigned long int Offset;
 	MyStringQueueList_t queueFilters;
 	MyDictionaryQueueList_t decodeParms; // See "Stream extension" on page 20 of PDF3000 2008. pdf
@@ -68,26 +70,25 @@ typedef struct _myContent
 typedef struct _MyContentQueueItem
 {
 	MyContent_t myContent;
-	struct _MyContentQueueItem* next;
+	struct _MyContentQueueItem *next;
 } MyContentQueueItem_t;
 
 typedef struct _MyContentQueueList
 {
 	unsigned int count;
-	MyContentQueueItem_t* head;
-	MyContentQueueItem_t* tail;
+	MyContentQueueItem_t *head;
+	MyContentQueueItem_t *tail;
 } MyContentQueueList_t;
-
 
 BEGIN_C_DECLS
 
-int  mycontentqueuelist_Init(MyContentQueueList_t* p);
-void mycontentqueuelist_Free(MyContentQueueList_t* p);
-int  mycontentqueuelist_IsEmpty(MyContentQueueList_t* p);
-int  mycontentqueuelist_Enqueue(MyContentQueueList_t* p, MyContent_t* pContent);
-int  mycontentqueuelist_Dequeue(MyContentQueueList_t* p, MyContent_t* pContent);
-int  mycontentqueuelist_Peek(MyContentQueueList_t* p, MyContent_t* pContent);
+int mycontentqueuelist_Init(MyContentQueueList_t *p);
+void mycontentqueuelist_Free(MyContentQueueList_t *p);
+int mycontentqueuelist_IsEmpty(MyContentQueueList_t *p);
+int mycontentqueuelist_Enqueue(MyContentQueueList_t *p, MyContent_t *pContent);
+int mycontentqueuelist_Dequeue(MyContentQueueList_t *p, MyContent_t *pContent);
+int mycontentqueuelist_Peek(MyContentQueueList_t *p, MyContent_t *pContent);
 
 END_C_DECLS
 
-#endif // MYCONTENTQUEUELIST_INCLUDED 
+#endif // MYCONTENTQUEUELIST_INCLUDED

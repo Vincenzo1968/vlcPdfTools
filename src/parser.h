@@ -127,10 +127,10 @@ int IsUTF16Encoding(const char *szEncoding);
 
 int EnsureObjTableSize(Params *pParams, uint32_t requiredSize);
 
-int VlRbtCompareFuncCol(const void* pKey1, uint32_t keysize1, const void* pKey2, uint32_t keysize2);
-int VlRbtCompareFuncRow(const void* pKey1, uint32_t keysize1, const void* pKey2, uint32_t keysize2);
-int VlRbtCompareFuncOrd(const void* pKey1, uint32_t keysize1, const void* pKey2, uint32_t keysize2);
-int VlRbtOnTraverseFunc(void* pCurrNode);
+int VlRbtCompareFuncCol(const void *pKey1, uint32_t keysize1, const void *pKey2, uint32_t keysize2);
+int VlRbtCompareFuncRow(const void *pKey1, uint32_t keysize1, const void *pKey2, uint32_t keysize2);
+int VlRbtCompareFuncOrd(const void *pKey1, uint32_t keysize1, const void *pKey2, uint32_t keysize2);
+int VlRbtOnTraverseFunc(void *pCurrNode);
 
 void MultiplyTransMatrix(TransMatrix *pA, TransMatrix *pB, TransMatrix *pRes);
 
@@ -149,9 +149,9 @@ void set_Times_Italic(Params *pParams);
 void set_Times_Roman(Params *pParams);
 void set_ZapfDingbats(Params *pParams);
 
-unsigned char * getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyContent_t *pContent);
+unsigned char *getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyContent_t *pContent);
 
-int OnTraverseTST(const wchar_t* key, void* data, uint32_t dataSize);
+int OnTraverseTST(const wchar_t *key, void *data, uint32_t dataSize);
 
 int InsertWordIntoTst(Params *pParams);
 
@@ -165,14 +165,13 @@ int myPrintLastBlock(Params *pParams);
 
 void PrintToken(Token *pToken, char cCarattereIniziale, char cCarattereFinale, int bPrintACapo);
 
-int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNumber, FILE* fpErrors);
+int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNumber, FILE *fpErrors);
 
-int PrintThisObjectFontFile(Params *pParams, int objNum, FILE* fpOutput);
+int PrintThisObjectFontFile(Params *pParams, int objNum, FILE *fpOutput);
 
 int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName);
 
 void myTreeTraversePostOrderLeafOnly(Tree *head, Params *pParams);
-
 
 void FreeFontArrays(Params *pParams);
 void FreeUncachedFontArrays(Params *pParams);
@@ -208,10 +207,10 @@ int PushXObjDecodedContent(Params *pParams, int nPageNumber, int nXObjNumber);
 double getCurrCharWidth(Params *pParams, wchar_t c, wchar_t cEncoding);
 
 int ManageShowTextOperator(Params *pParams, const char *szOpName,
-                           wchar_t *pszString, size_t lenString,
-                           wchar_t *pszEncodingString,
-                           const unsigned char *pRawBytes,
-                           size_t rawBytesLen);
+						   wchar_t *pszString, size_t lenString,
+						   wchar_t *pszEncodingString,
+						   const unsigned char *pRawBytes,
+						   size_t rawBytesLen);
 
 int ManageDecodedContentText(Params *pParams, int nPageNumber);
 int ManageContent(Params *pParams, int nPageNumber);
@@ -219,7 +218,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch);
 
 int getObjsOffsets(Params *pParams, char *pszFileName); // prepared file
 
-int Parse(Params *pParams, FilesList* myFilesList);
+int Parse(Params *pParams, FilesList *myFilesList);
 
 int match(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName);
 int matchLengthObj(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName);
@@ -291,13 +290,11 @@ int gsobjbody(Params *pParams);
 int widthsarrayobj(Params *pParams);
 int widthsarrayobjbody(Params *pParams);
 
-
 int encryptobj(Params *pParams);
 int encryptobjbody(Params *pParams);
 int encryptobjdictitems(Params *pParams);
 int encryptobjkeyvalue(Params *pParams);
 int encryptobjkeydict(Params *pParams);
-
 
 int fontdescriptorobj(Params *pParams);
 int fontdescriptorobjbody(Params *pParams);

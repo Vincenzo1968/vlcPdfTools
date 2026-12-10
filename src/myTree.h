@@ -18,16 +18,18 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#ifndef	MYTREE_INCLUDED
-#define	MYTREE_INCLUDED
+#ifndef MYTREE_INCLUDED
+#define MYTREE_INCLUDED
 
 #ifdef __cplusplus
-#  define BEGIN_C_DECLS extern "C" {
-#  define END_C_DECLS   }
-#else // ! 
-#  define BEGIN_C_DECLS
-#  define END_C_DECLS
-#endif //  
+#define BEGIN_C_DECLS \
+	extern "C"        \
+	{
+#define END_C_DECLS }
+#else // !
+#define BEGIN_C_DECLS
+#define END_C_DECLS
+#endif //
 
 #include "vlcpdf_internal.h"
 
@@ -37,22 +39,22 @@ typedef struct tagTree
 	int32_t numObjParent;
 
 	int bCurrentPageHasDirectResources;
-	int nCurrentPageResources;   // 0 if the page has no references to Resources;
-	                             // -1 if the page inherits Resources from one of its parents;
-	                             // otherwise a whole greater than zero, which indicates
-	                             // reference to the number of Resources object.
+	int nCurrentPageResources; // 0 if the page has no references to Resources;
+							   // -1 if the page inherits Resources from one of its parents;
+							   // otherwise a whole greater than zero, which indicates
+							   // reference to the number of Resources object.
 
 	int nCurrentNumPageObjContent;
 	int bCurrentContentIsPresent;
 
-	//struct tagTree *father;
+	// struct tagTree *father;
 	struct tagTree *firstchild;
 	struct tagTree *sibling;
 } Tree;
 
 BEGIN_C_DECLS
 
-Tree * treeNewNode(int32_t numObjNumber, int32_t numObjParent);
+Tree *treeNewNode(int32_t numObjNumber, int32_t numObjParent);
 
 void treeFree(Tree *head);
 

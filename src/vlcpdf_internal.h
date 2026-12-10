@@ -31,18 +31,18 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <wctype.h>
 #include <stdint.h>
 
-#include "vlcpdftools.h"   // Public API (the implementation also sees its prototypes)
+#include "vlcpdftools.h" // Public API (the implementation also sees its prototypes)
 
-//#define HT SIZE 8191
+// #define HT SIZE 8191
 #define BLOCK_SIZE 4096
-//#define BLOCK SIZE 4096 * 21
+// #define BLOCK SIZE 4096 * 21
 
 #ifndef MAX_LEN_STR
-	#define MAX_LEN_STR 1024
+#define MAX_LEN_STR 1024
 #endif
 
 #ifndef MAX_WORDS_TO_SEARCH
-	#define MAX_WORDS_TO_SEARCH 100
+#define MAX_WORDS_TO_SEARCH 100
 #endif
 
 #define UNUSED(x) (void)(x)
@@ -55,69 +55,67 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 // Even that logic automatically doesn't touch Thai anymore.
 #ifndef IS_ASIAN_SCRIPT
 #if defined(_WIN32) || defined(_WIN64)
-#define IS_ASIAN_SCRIPT(c) ( \
-    ((c) >= 0x3040 && (c) <= 0x309F) || \
-    ((c) >= 0x30A0 && (c) <= 0x30FF) || \
-    ((c) >= 0x3400 && (c) <= 0x4DBF) || \
-    ((c) >= 0x4E00 && (c) <= 0x9FFF) || \
-    ((c) >= 0xAC00 && (c) <= 0xD7AF)    \
-)
+#define IS_ASIAN_SCRIPT(c) (            \
+	((c) >= 0x3040 && (c) <= 0x309F) || \
+	((c) >= 0x30A0 && (c) <= 0x30FF) || \
+	((c) >= 0x3400 && (c) <= 0x4DBF) || \
+	((c) >= 0x4E00 && (c) <= 0x9FFF) || \
+	((c) >= 0xAC00 && (c) <= 0xD7AF))
 #else
-#define IS_ASIAN_SCRIPT(c) ( \
-    ((c) >= 0x3040 && (c) <= 0x309F) || \
-    ((c) >= 0x30A0 && (c) <= 0x30FF) || \
-    ((c) >= 0x3400 && (c) <= 0x4DBF) || \
-    ((c) >= 0x4E00 && (c) <= 0x9FFF) || \
-    ((c) >= 0xAC00 && (c) <= 0xD7AF) || \
-    ((c) >= 0x20000 && (c) <= 0x2FA1F)    \
-)
+#define IS_ASIAN_SCRIPT(c) (            \
+	((c) >= 0x3040 && (c) <= 0x309F) || \
+	((c) >= 0x30A0 && (c) <= 0x30FF) || \
+	((c) >= 0x3400 && (c) <= 0x4DBF) || \
+	((c) >= 0x4E00 && (c) <= 0x9FFF) || \
+	((c) >= 0xAC00 && (c) <= 0xD7AF) || \
+	((c) >= 0x20000 && (c) <= 0x2FA1F))
 #endif
 #endif
 
 typedef struct tagFilesList
 {
-	#if !defined(_WIN64) && !defined(_WIN32)
+#if !defined(_WIN64) && !defined(_WIN32)
 	char myPathName[PATH_MAX + 1];
-	#endif
+#endif
 	char myFileName[PATH_MAX + 1];
-	//char relativeName[PATH MAX + 1];
+	// char relativeName[PATH MAX + 1];
 	struct tagFilesList *next;
 } FilesList;
-
 
 // ---------------------------------------------------------------------------
 // Shared macros, collected here by parser.c and scanner.c (for internal library use only)
 // ---------------------------------------------------------------------------
 
 // Surrogati UTF-16
-#define HI_SURROGATE_START   0xD800
-#define LO_SURROGATE_START   0xDC00
+#define HI_SURROGATE_START 0xD800
+#define LO_SURROGATE_START 0xDC00
 
-#define HI_SURROGATE_END     0xDBFF
-#define LO_SURROGATE_END     0xDFFF
+#define HI_SURROGATE_END 0xDBFF
+#define LO_SURROGATE_END 0xDFFF
 
-#define LEAD_OFFSET          (0xD800 - (0x10000 >> 10))
-#define SURROGATE_OFFSET     (0x10000 - (0xD800 << 10) - 0xDC00)
+#define LEAD_OFFSET (0xD800 - (0x10000 >> 10))
+#define SURROGATE_OFFSET (0x10000 - (0xD800 << 10) - 0xDC00)
 
 // CJK ranges (used by the parser)
-#define IS_CJK(c) ( \
-    ((c) >= 0x2E80 && (c) <= 0x9FFF) || \
-    ((c) >= 0x3400 && (c) <= 0x4DBF) || \
-    ((c) >= 0xF900 && (c) <= 0xFAFF) || \
-    ((c) >= 0xFF00 && (c) <= 0xFFEF) || \
-    ((c) >= 0x3000 && (c) <= 0x303F) || \
-    ((c) >= 0x3040 && (c) <= 0x30FF)    \
-) ? 1 : 0
+#define IS_CJK(c) (                                       \
+					  ((c) >= 0x2E80 && (c) <= 0x9FFF) || \
+					  ((c) >= 0x3400 && (c) <= 0x4DBF) || \
+					  ((c) >= 0xF900 && (c) <= 0xFAFF) || \
+					  ((c) >= 0xFF00 && (c) <= 0xFFEF) || \
+					  ((c) >= 0x3000 && (c) <= 0x303F) || \
+					  ((c) >= 0x3040 && (c) <= 0x30FF))   \
+					  ? 1                                 \
+					  : 0
 
 // Maximum limit for indirectly addressable objects (PDF 32000-1, Annex C: 8,388,607). This prevents a corrupted
 // or malicious file from causing us to allocate enormous tables.
 #define VLCPDF_MAX_OBJS_TABLE_SIZE 8388608u
 
 // Macro per byte/word (usate da scanner.c)
-#define MY_BYTE  uint8_t
-#define MY_WORD  uint16_t
+#define MY_BYTE uint8_t
+#define MY_WORD uint16_t
 #define MY_DWORD uint32_t
-#define MY_LONG  uint32_t
+#define MY_LONG uint32_t
 
 #define MY_MAKEWORD(a, b) ((MY_WORD)(((MY_BYTE)((MY_DWORD)(a) & 0xff)) | ((MY_WORD)((MY_BYTE)((MY_DWORD)(b) & 0xff))) << 8))
 
@@ -129,7 +127,6 @@ typedef struct tagFilesList
 #define MY_HIBYTE(w) ((MY_BYTE)((MY_DWORD)(w) >> 8))
 
 #endif // VLCPDF_INTERNAL_INCLUDED
-
 
 /*
 MYDEBUG_PRINT_ON_ReadEncrypt_R

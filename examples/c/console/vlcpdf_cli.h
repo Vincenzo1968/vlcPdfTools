@@ -29,11 +29,11 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <wchar.h>
 #include <limits.h>
 
-#include "vlcpdftools.h"      // UNICO header della libreria usato dal programma a riga di comando
+#include "vlcpdftools.h" // UNICO header della libreria usato dal programma a riga di comando
 
 #define CLI_UNUSED(x) (void)(x)
-#define CLI_MAX_STR   1024            // lunghezza massima di un'opzione
-#define CLI_MAX_PATH  4096            // buffer per percorsi e parole (UTF-8)
+#define CLI_MAX_STR 1024  // lunghezza massima di un'opzione
+#define CLI_MAX_PATH 4096 // buffer per percorsi e parole (UTF-8)
 
 void PrintHelpCommandLine(void);
 void PrintVersionInfo(void);
@@ -41,20 +41,20 @@ void PrintVersionInfo(void);
 // Opzioni della riga di comando (nessuna dipendenza dai tipi interni della libreria).
 typedef struct tagCliOptions
 {
-	int  bOptVersionOrHelp;
-	int  bNoSubDirs;
-	int  bSortGlyphs;
-	int  bShowErrors;
-	int  bShowWarnings;
-	int  bPrefix;                     // --prefix:   le parole cercate sono prefissi
-	int  bSuffix;                     // --suffix:   le parole cercate sono suffissi
-	int  bContains;                   // --contains: le parole cercate sono sottostringhe
-	int  fromPage;
-	int  toPage;
+	int bOptVersionOrHelp;
+	int bNoSubDirs;
+	int bSortGlyphs;
+	int bShowErrors;
+	int bShowWarnings;
+	int bPrefix;   // --prefix:   le parole cercate sono prefissi
+	int bSuffix;   // --suffix:   le parole cercate sono suffissi
+	int bContains; // --contains: le parole cercate sono sottostringhe
+	int fromPage;
+	int toPage;
 	char szPath[CLI_MAX_PATH];
 	char szFilePdf[CLI_MAX_PATH];
 	char szOutputFile[CLI_MAX_PATH];
-	char szWords[CLI_MAX_PATH];       // UTF-8, parole separate da spazi
+	char szWords[CLI_MAX_PATH]; // UTF-8, parole separate da spazi
 } CliOptions;
 
 int myParseOption(CliOptions *pParams, char *pszOption);
@@ -65,27 +65,26 @@ int MakeAndOpenOutputFile(const char *pszOutputFile, FILE **ppFile);
 
 void PrintHardwareInfo(void);
 
-
 // Exit codes:
 //   0 (EXIT_SUCCESS)  all files processed without errors
 //   1 (EXIT_FAILURE)  fatal error or invalid command line
 //   2                 at least one file could not be processed (the others have been processed anyway)
 #define VLCPDFTOOLS_EXIT_FILE_ERRORS 2
 
-wchar_t* myMultibyteToWidechar(const char *psz, size_t mbslen);
+wchar_t *myMultibyteToWidechar(const char *psz, size_t mbslen);
 
 // Uscita del programma a riga di comando: callback che stampano esattamente come prima del refactoring.
 // 'pUser' deve essere un puntatore a CliOutput (fpOutput = file di -o, oppure NULL per stampare solo a video).
 typedef struct tagCliOutput
 {
-	FILE *fpOutput;      // file di -o (NULL = solo video)
-	FILE *fpErrors;      // log degli errori, aperto al primo messaggio
+	FILE *fpOutput; // file di -o (NULL = solo video)
+	FILE *fpErrors; // log degli errori, aperto al primo messaggio
 } CliOutput;
 
 void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char *pszFile, const char *pszMessage);
 void VLCPDF_CALL CliOnFileStart(void *pUser, const char *pszFile);
 void VLCPDF_CALL CliOnPageStart(void *pUser, const char *pszFile, int32_t nPage);
-int  VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, const char *pszText, size_t nLen);
-int  VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, const char *pszWord);
+int VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, const char *pszText, size_t nLen);
+int VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, const char *pszWord);
 
 #endif /* VLCPDF_CLI_INCLUDED */

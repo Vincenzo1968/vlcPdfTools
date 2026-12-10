@@ -35,7 +35,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define BYTE uint8_t
 
 #define CHUNK 16384
-//#define CHUNK 1000
+// #define CHUNK 1000
 
 #define DECODE_DELIM_FALSE 0
 #define DECODE_DELIM_SPACECHAR 1
@@ -45,15 +45,15 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define STRING_UTF_16BE 2
 
 #ifndef MACHINE_ENDIANNESS_UNKNOWN
-	#define MACHINE_ENDIANNESS_UNKNOWN         0
+#define MACHINE_ENDIANNESS_UNKNOWN 0
 #endif
 
 #ifndef MACHINE_ENDIANNESS_LITTLE_ENDIAN
-	#define MACHINE_ENDIANNESS_LITTLE_ENDIAN   1
+#define MACHINE_ENDIANNESS_LITTLE_ENDIAN 1
 #endif
 
 #ifndef MACHINE_ENDIANNESS_BIG_ENDIAN
-	#define MACHINE_ENDIANNESS_BIG_ENDIAN      2
+#define MACHINE_ENDIANNESS_BIG_ENDIAN 2
 #endif
 
 typedef enum tagDecodeStates
@@ -69,7 +69,7 @@ typedef enum tagDecodeStates
 	DS7
 } DecodeStates;
 
-struct tagParams;   // forward declaration (scanner.h includes this header)
+struct tagParams; // forward declaration (scanner.h includes this header)
 void zerr(int ret, struct tagParams *pParams);
 
 int myInflate(unsigned char **dest, size_t *destLen, const unsigned char *source, size_t sourceLen);
@@ -78,16 +78,16 @@ int ZEXPORT myUncompress(Bytef *dest, uLongf *destLen, const Bytef *source, uLon
 
 uint32_t ConvertHexadecimalToDecimal(char *pszHexVal);
 
-wchar_t* FromPdfDocEncodingToUtf8WideCharString(BYTE *pszPdf, size_t mbslen);
-wchar_t* FromPdfDocEncodingToUtf8WideCharString_NEW(const BYTE *pszPdf, size_t mbslen);
-wchar_t* FromUnicodeToUtf8WideCharString(const char *inbuf, size_t InbufSize, const char *InbufCharset);
+wchar_t *FromPdfDocEncodingToUtf8WideCharString(BYTE *pszPdf, size_t mbslen);
+wchar_t *FromPdfDocEncodingToUtf8WideCharString_NEW(const BYTE *pszPdf, size_t mbslen);
+wchar_t *FromUnicodeToUtf8WideCharString(const char *inbuf, size_t InbufSize, const char *InbufCharset);
 
-wchar_t* DecodePdfTextString(const unsigned char *pBytes, size_t nLen);
+wchar_t *DecodePdfTextString(const unsigned char *pBytes, size_t nLen);
 
 uint32_t getDecimalValue(uint32_t nMachineEndianness, unsigned char *pStream, uint32_t nStreamLen);
 
 int PaethPredictor(int a, int b, int c);
-unsigned char* ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize, unsigned char *outBuf, size_t *pOutBufSize, int predictor, int columns, int colors, int bits);
-unsigned char* DecodeStream(unsigned char *pszEncodedStream, size_t EncodedStreamSize, MyContent_t *pContent, struct tagParams *pParams, unsigned char *pszDecodedStream, size_t *pDecodedStreamSize);
+unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize, unsigned char *outBuf, size_t *pOutBufSize, int predictor, int columns, int colors, int bits);
+unsigned char *DecodeStream(unsigned char *pszEncodedStream, size_t EncodedStreamSize, MyContent_t *pContent, struct tagParams *pParams, unsigned char *pszDecodedStream, size_t *pDecodedStreamSize);
 
 #endif // MYDECODE_INCLUDED
