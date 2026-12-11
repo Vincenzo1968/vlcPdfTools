@@ -14,6 +14,11 @@
 #   EXE           executable (default: $MY_PDF_SEARCH_EXE)
 #   PATTERNS      words searched (default: "de ar ti")
 #   TIMEOUT_SECS  timeout for every run (default 300)
+#   MAX_CAND      max candidate words checked per mode and per PDF, taken at regular steps
+#                 (default 0 = all; e.g. 150 makes the test much faster)
+#   SCAN_MAX_PDFS max PDFs of the folder used by the "whole folder" scan of section 3, taken at
+#                 regular steps (default 0 = the whole folder)
+#   QUICK=1       shortcut for NPDF=3 MAX_CAND=150 SCAN_MAX_PDFS=10 (unless set explicitly)
 # Exit status: 0 = passed, 1 = failed, 77 = skipped (no PDF files).
 
 set -u
@@ -28,7 +33,13 @@ PDF_DIR="${1:-$MY_PDF_PATH}"
 if [[ $# -eq 0 ]] && ! find "$PDF_DIR" -iname '*.pdf' -print -quit 2>/dev/null | grep -q .; then
     PDF_DIR="$MY_PDF_TEST_LATEX"
 fi
-NPDF="${2:-6}"
+if [[ "${QUICK:-0}" == 1 ]]; then
+    NPDF="${2:-3}"; : "${MAX_CAND:=150}"; : "${SCAN_MAX_PDFS:=10}"
+else
+    NPDF="${2:-6}"
+fi
+MAX_CAND="${MAX_CAND:-0}"
+SCAN_MAX_PDFS="${SCAN_MAX_PDFS:-0}"
 PATTERNS="${PATTERNS:-de ar ti}"
 TIMEOUT_SECS="${TIMEOUT_SECS:-300}"
 
@@ -62,9 +73,10 @@ for ((i = 0; i < ${#ALL[@]} && n < NPDF; i += step)); do
     n=$((n + 1))
     d="$TMP/d$n"; mkdir -p "$d"; cp -- "$f" "$d/f.pdf"
 
-    out="$(EXE="$EXE" PATTERNS="$PATTERNS" TIMEOUT_SECS="$TIMEOUT_SECS" python3 - "$d/f.pdf" "$d" <<'PYEOF'
+    out="$(EXE="$EXE" PATTERNS="$PATTERNS" TIMEOUT_SECS="$TIMEOUT_SECS" MAX_CAND="$MAX_CAND" python3 - "$d/f.pdf" "$d" <<'PYEOF'
 import os, re, subprocess, sys, unicodedata
 exe, pats, to = os.environ["EXE"], os.environ["PATTERNS"].split(), int(os.environ["TIMEOUT_SECS"])
+max_cand = int(os.environ.get("MAX_CAND", "0"))
 pdf, d = sys.argv[1], sys.argv[2]
 
 def run(args, stdin="user123\n" * 50):
@@ -84,6 +96,9 @@ for mode, fn in preds.items():
     part = keys(run(["--path=" + d, "--words=" + " ".join(pats), mode]))
     # Words with '\' or '_' are split by the tokenizer of the QUERY but not by that of the text: excluded.
     cand = sorted(w for w in (V | set(part)) if any(fn(w, p) for p in pats) and not re.search(r"[\\_]", w))
+    if max_cand > 0 and len(cand) > max_cand:
+        # Deterministic sample at regular steps (always the same words for the same text).
+        cand = [cand[i * len(cand) // max_cand] for i in range(max_cand)]
     exact = {}
     for i in range(0, len(cand), 15):
         exact.update(keys(run(["--path=" + d, "--words=" + " ".join(cand[i:i + 15])])))
@@ -112,8 +127,19 @@ check_err "--contains with --extracttextfrom"       "$EXE" --extracttextfrom="$o
 # ---------------------------------------------------------------------------------------------
 echo
 echo "=== 3. Scan of the whole folder (no crash) ==="
+SCAN_DIR="$PDF_DIR"
+if (( SCAN_MAX_PDFS > 0 && ${#ALL[@]} > SCAN_MAX_PDFS )); then
+    # Subset of the PDFs, taken at regular steps, instead of the whole folder. Hard links are used
+    # (vlcpdftools does not follow symbolic links), or copies if the links are not possible.
+    SCAN_DIR="$TMP/scan"; mkdir -p "$SCAN_DIR"
+    for ((j = 0; j < SCAN_MAX_PDFS; j++)); do
+        src="${ALL[$((j * ${#ALL[@]} / SCAN_MAX_PDFS))]}"
+        ln -- "$src" "$SCAN_DIR/s$j.pdf" 2>/dev/null || cp -- "$src" "$SCAN_DIR/s$j.pdf"
+    done
+    echo "(subset: $SCAN_MAX_PDFS of ${#ALL[@]} PDFs)"
+fi
 for mode in "" --prefix --contains; do
-    yes user123 | timeout "$TIMEOUT_SECS" "$EXE" --path="$PDF_DIR" --words="ti" $mode >/dev/null 2>&1
+    yes user123 | timeout "$TIMEOUT_SECS" "$EXE" --path="$SCAN_DIR" --words="ti" $mode >/dev/null 2>&1
     rc=${PIPESTATUS[1]}
     if (( rc >= 128 )); then ko "--path ${mode:-<whole word>}: killed by a signal (exit $rc)"; else ok "--path ${mode:-<whole word>}: exit $rc"; fi
 done
