@@ -48,7 +48,7 @@ libvlcpdftools_la_SOURCES = \
 #   - functions added (backward compatible):    CURRENT + 1, REVISION = 0, AGE + 1
 #   - functions removed or changed (breaking):  CURRENT + 1, REVISION = 0, AGE = 0
 # Format: -version-info CURRENT:REVISION:AGE
-libvlcpdftools_la_LDFLAGS = -version-info 0:0:0 -no-undefined \
+libvlcpdftools_la_LDFLAGS = -version-info 1:0:1 -no-undefined \
     -export-symbols-regex '^vlcpdf_'
 libvlcpdftools_la_LIBADD = -lm -lz -lcrypto
 libvlcpdftools_la_CPPFLAGS = $(AM_CPPFLAGS) -DVLCPDF_BUILDING_DLL=1

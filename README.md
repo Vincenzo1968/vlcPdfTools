@@ -17,7 +17,7 @@ VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). I
 
 ## Project status
 
-**Stable release — version 1.1.3**
+**Stable release — version 1.2.0**
 
 VlcPdfTools is actively maintained. While the core parsing engine, memory safety, and CMap/ToUnicode extraction have been validated against the Isartor PDF/A-1b test suite and multilingual documents, support for complex layouts and non-standard font encodings continues to evolve.
 
@@ -178,6 +178,27 @@ File: '/path/to/pdf-directory/book.pdf'
 The three options are mutually exclusive and are meant for `--path` searches (they need `--words`). The words reported are the ones **found in the text** (lowercase), each once per page, even when several searched words match it. Searched words containing Chinese, Japanese or Korean characters are always matched as whole words, because CJK text is already indexed by single characters and character pairs.
 
 In the library the same feature is the option `VLCPDF_OPT_MATCH_MODE` (`VLCPDF_MATCH_WORD`, `VLCPDF_MATCH_PREFIX`, `VLCPDF_MATCH_SUFFIX`, `VLCPDF_MATCH_CONTAINS`), set with `vlcpdf_SetOptionInt()`.
+
+### Inspect PDF structure, encryption, objects, and export QDF
+
+Show PDF header version, xref type, trailer entries, encryption algorithm/permissions (works on encrypted PDFs even without a password), and `/Info` metadata:
+
+```bash
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --info
+```
+
+Inspect a single indirect object (including objects compressed inside `/ObjStm`), decoding its stream automatically (or keep it compressed with `--raw-stream`):
+
+```bash
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3 --raw-stream
+```
+
+Export an entire PDF in QDF mode (decoded streams, updated `/Length` entries, and a recalculated byte-exact `xref` table):
+
+```bash
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --qdf --outputfile="document.qdf"
+```
 
 ### Select text by glyph row order
 

@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.1.3
+Version:        1.2.0
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -74,6 +74,11 @@ install -Dpm 0644 packaging/debian/vlcpdftools.1 %{buildroot}%{_mandir}/man1/vlc
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Fri Dec 11 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.2.0-1
+- Add indirect object inspection (--show-object=N, --raw-stream, vlcpdf_GetObject)
+- Add QDF export (--qdf, vlcpdf_ExportQdf) and PDF trailer/encryption diagnostics (--info, vlcpdf_GetPdfInfo)
+- Update C, C++, C#, and Python bindings and examples
+
 * Fri Dec 11 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.3-1
 - Merge isolated drop-cap letters during full-text search indexing
 

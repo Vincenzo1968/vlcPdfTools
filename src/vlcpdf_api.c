@@ -565,6 +565,89 @@ void VLCPDF_CALL vlcpdf_GetStats(const vlcpdf_Context *ctx,
 		*files_with_warnings = (NULL != ctx) ? ctx->params.nTotFilesWithWarnings : 0;
 }
 
+vlcpdf_Status VLCPDF_CALL vlcpdf_GetObject(vlcpdf_Context *ctx,
+										   const char *utf8_path,
+										   int32_t obj_num,
+										   int32_t decode_stream,
+										   vlcpdf_ObjectDataCallback cb,
+										   void *user_data)
+{
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || obj_num < 1 || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	ctx->params.bCancelRequested = 0;
+	ctx->szLastError[0] = '\0';
+
+	if (!ParseSingleObject(&(ctx->params), utf8_path, obj_num, decode_stream ? 1 : 0, cb, user_data))
+	{
+		if (ctx->params.bCancelRequested)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cancelled by a callback");
+			return VLCPDF_ERR_CANCELLED;
+		}
+		if (ctx->params.isEncrypted)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "encrypted file skipped: password missing, wrong or request cancelled");
+			return VLCPDF_ERR_ENCRYPTED;
+		}
+		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot extract object %d from '%s'", obj_num, utf8_path);
+		return VLCPDF_ERR_FILE_ERRORS;
+	}
+
+	return VLCPDF_OK;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_ExportQdf(vlcpdf_Context *ctx,
+										   const char *utf8_path,
+										   int32_t decode_streams,
+										   vlcpdf_QdfDataCallback cb,
+										   void *user_data)
+{
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	ctx->params.bCancelRequested = 0;
+	ctx->szLastError[0] = '\0';
+
+	if (!ExportPdfToQdf(&(ctx->params), utf8_path, decode_streams ? 1 : 0, cb, user_data))
+	{
+		if (ctx->params.bCancelRequested)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cancelled by a callback");
+			return VLCPDF_ERR_CANCELLED;
+		}
+		if (ctx->params.isEncrypted)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "encrypted file skipped: password missing, wrong or request cancelled");
+			return VLCPDF_ERR_ENCRYPTED;
+		}
+		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot export QDF for '%s'", utf8_path);
+		return VLCPDF_ERR_FILE_ERRORS;
+	}
+
+	return VLCPDF_OK;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_GetPdfInfo(vlcpdf_Context *ctx,
+											const char *utf8_path,
+											char **out_utf8_info)
+{
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == out_utf8_info)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	*out_utf8_info = NULL;
+	ctx->params.bCancelRequested = 0;
+	ctx->szLastError[0] = '\0';
+
+	if (!GetPdfInfoText(&(ctx->params), utf8_path, out_utf8_info) || NULL == *out_utf8_info)
+	{
+		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot read PDF metadata/trailer from '%s'", utf8_path);
+		return VLCPDF_ERR_FILE_ERRORS;
+	}
+
+	return VLCPDF_OK;
+}
+
 void VLCPDF_CALL vlcpdf_Free(void *ptr)
 {
 	free(ptr);

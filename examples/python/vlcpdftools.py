@@ -78,6 +78,9 @@ _WordFoundCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, 
 _MessageCb = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p)
 _PasswordCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p,
                                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t))
+_ObjectDataCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32,
+                                 ctypes.c_int32, ctypes.c_void_p, ctypes.c_size_t)
+_QdfDataCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t)
 
 
 def _sig(name, restype, *argtypes):
@@ -109,6 +112,10 @@ _SetPageRange = _sig("vlcpdf_SetPageRange", ctypes.c_int, _Ctx, ctypes.c_int32, 
 _SetOptionInt = _sig("vlcpdf_SetOptionInt", ctypes.c_int, _Ctx, ctypes.c_int, ctypes.c_int64)
 _ProcessFile = _sig("vlcpdf_ProcessFile", ctypes.c_int, _Ctx, ctypes.c_char_p)
 _ProcessDirectory = _sig("vlcpdf_ProcessDirectory", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32)
+_GetObject = _sig("vlcpdf_GetObject", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32, ctypes.c_int32, _ObjectDataCb, ctypes.c_void_p)
+_ExportQdf = _sig("vlcpdf_ExportQdf", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32, _QdfDataCb, ctypes.c_void_p)
+_GetPdfInfo = _sig("vlcpdf_GetPdfInfo", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p))
+_Free = _sig("vlcpdf_Free", None, ctypes.c_void_p)
 _GetStats = _sig("vlcpdf_GetStats", None, _Ctx, ctypes.POINTER(ctypes.c_int64),
                  ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_int64))
 
@@ -248,12 +255,54 @@ class Context:
             raise e
         return st
 
+    def get_pdf_info(self, path):
+        """Returns a UTF-8 diagnostic report on header, xref, trailer, encryption and /Info."""
+        ptr = ctypes.c_void_p()
+        self._check(_GetPdfInfo(self._h, os.fsencode(path), ctypes.byref(ptr)))
+        try:
+            raw = ctypes.cast(ptr, ctypes.c_char_p).value
+            return raw.decode("utf-8", "replace") if raw is not None else ""
+        finally:
+            _Free(ptr)
+
     def process_file(self, path):
         """Returns the status (VLCPDF_OK, VLCPDF_ERR_ENCRYPTED, VLCPDF_ERR_FILE_ERRORS, ...)."""
         return self._run(_ProcessFile(self._h, os.fsencode(path)))
 
     def process_directory(self, path, recursive=True):
         return self._run(_ProcessDirectory(self._h, os.fsencode(path), 1 if recursive else 0))
+
+    def get_object(self, path, obj_num, decode_stream=True, on_data=None):
+        """Extracts indirect object `obj_num`. If `on_data` is None, returns `bytes`; otherwise calls `on_data(file, obj_num, is_stream, chunk)`."""
+        chunks = [] if on_data is None else None
+        def _handler(u, f, num, is_stm, ptr, n):
+            chunk = ctypes.string_at(ptr, n) if n > 0 else b""
+            if chunks is not None:
+                chunks.append(chunk)
+                return 1
+            return 1 if on_data(_s(f), int(num), bool(is_stm), chunk) is not False else 0
+        cb = _ObjectDataCb(self._guard(_handler, 0))
+        st = self._run(_GetObject(self._h, os.fsencode(path), int(obj_num), 1 if decode_stream else 0, cb, None))
+        if chunks is not None:
+            self._check(st)
+            return b"".join(chunks)
+        return st
+
+    def export_qdf(self, path, decode_streams=True, on_data=None):
+        """Exports the PDF in QDF mode. If `on_data` is None, returns `bytes`; otherwise calls `on_data(file, chunk)`."""
+        chunks = [] if on_data is None else None
+        def _handler(u, f, ptr, n):
+            chunk = ctypes.string_at(ptr, n) if n > 0 else b""
+            if chunks is not None:
+                chunks.append(chunk)
+                return 1
+            return 1 if on_data(_s(f), chunk) is not False else 0
+        cb = _QdfDataCb(self._guard(_handler, 0))
+        st = self._run(_ExportQdf(self._h, os.fsencode(path), 1 if decode_streams else 0, cb, None))
+        if chunks is not None:
+            self._check(st)
+            return b"".join(chunks)
+        return st
 
     def stats(self):
         a, b, c = ctypes.c_int64(), ctypes.c_int64(), ctypes.c_int64()

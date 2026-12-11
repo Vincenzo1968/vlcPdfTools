@@ -194,6 +194,39 @@ VLCPDF_API void VLCPDF_CALL vlcpdf_GetStats(const vlcpdf_Context *ctx,
                                          int64_t *files_with_errors,
                                          int64_t *files_with_warnings);
 
+typedef int (VLCPDF_CALL *vlcpdf_ObjectDataCallback)(void *user_data,
+                                                   const char *file_path,
+                                                   int32_t obj_num,
+                                                   int32_t is_stream,
+                                                   const unsigned char *data,
+                                                   size_t byte_len);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_GetObject(vlcpdf_Context *ctx,
+                                                    const char *utf8_path,
+                                                    int32_t obj_num,
+                                                    int32_t decode_stream,
+                                                    vlcpdf_ObjectDataCallback cb,
+                                                    void *user_data);
+
+typedef int (VLCPDF_CALL *vlcpdf_QdfDataCallback)(void *user_data,
+                                               const char *file_path,
+                                               const unsigned char *data,
+                                               size_t byte_len);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExportQdf(vlcpdf_Context *ctx,
+                                                    const char *utf8_path,
+                                                    int32_t decode_streams,
+                                                    vlcpdf_QdfDataCallback cb,
+                                                    void *user_data);
+
+/* Retrieves human-readable diagnostic information about the PDF (header version, xref type,
+ * trailer entries, encryption algorithm/parameters/permissions, and /Info dictionary).
+ * Allocates a NUL-terminated UTF-8 string in *out_utf8_info that must be freed with vlcpdf_Free().
+ * Works on encrypted PDFs even without a password. */
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_GetPdfInfo(vlcpdf_Context *ctx,
+                                                     const char *utf8_path,
+                                                     char **out_utf8_info);
+
 VLCPDF_API void VLCPDF_CALL vlcpdf_Free(void *ptr);
 
 VLCPDF_END_DECLS

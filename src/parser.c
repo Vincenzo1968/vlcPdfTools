@@ -26642,3 +26642,1898 @@ void set_ZapfDingbats(Params *pParams)
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[253] = 0.970; // a190 ; B 35 76 931 616 ;
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[254] = 0.918; // a191 ; B 34 99 884 593 ;
 }
+
+int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, int32_t bDecodeStream, vlcpdf_ObjectDataCallback cb, void *user_data)
+{
+	int retValue = 1;
+	uint32_t x;
+	int retReadTrailer;
+	unsigned char *pszDecodedStream = NULL;
+	size_t DecodedStreamSize = 0;
+	unsigned char *pRawStream = NULL;
+	int bCharSetInit = 0;
+
+	if (NULL == pParams || NULL == pszFileName || NULL == cb)
+		return 0;
+
+	pParams->pReadNextChar = ReadNextChar;
+	pParams->nCurrentParsingLengthObj = 0;
+	pParams->nCurrentParsingObj = 0;
+	pParams->fpErrors = NULL;
+	pParams->myBlock = NULL;
+	pParams->nMyBlockSize = 0;
+	pParams->fp = NULL;
+	pParams->myBlockToUnicode = NULL;
+	pParams->lexeme = NULL;
+	pParams->lexemeTemp = NULL;
+	pParams->myBlockLengthObj = NULL;
+	pParams->fpLengthObjRef = NULL;
+	pParams->myToken.Type = T_NAME;
+	pParams->myToken.vString = NULL;
+	pParams->myTokenLengthObj.Type = T_NAME;
+	pParams->myTokenLengthObj.vString = NULL;
+	pParams->isEncrypted = 0;
+	pParams->nXRefStreamObjNum = 0;
+	pParams->offsetXRefObjStream = 0;
+	pParams->myObjsTable = NULL;
+	pParams->nObjsTableSizeFromPrescanFile = 0;
+	pParams->pPagesTree = NULL;
+	pParams->pPagesArray = NULL;
+	pParams->nFontCacheCount = 0;
+	pParams->nFontCacheClock = 0;
+	pParams->pMyBlockSrc = NULL;
+	pParams->nMyBlockSrcSize = 0;
+	pParams->bUpdateNumBytesReadFromCurrentStream = 1;
+	pParams->bStreamState = 0;
+	pParams->bStringIsDecoded = 0;
+	pParams->bStreamType = STREAM_TYPE_GENERIC;
+	pParams->pEncodingString = NULL;
+	pParams->pUtf8String = NULL;
+	pParams->pwszCurrentWord = NULL;
+	pParams->pwszPreviousWord = NULL;
+	pParams->nDictionaryType = DICTIONARY_TYPE_GENERIC;
+	pParams->bReadingStringsFromDecodedStream = 0;
+	pParams->paCustomizedFont_CharSet = NULL;
+	pParams->nCurrentFontCodeSpacesNum = 0;
+	pParams->pCodeSpaceRangeArray = NULL;
+	pParams->myPdfTrailer.pIndexArray = NULL;
+	pParams->myPdfTrailer.indexArraySize = 0;
+	pParams->myPdfTrailer.pID0Bytes = NULL;
+	pParams->myPdfTrailer.lenID0 = 0;
+	pParams->myPdfTrailer.pID1Bytes = NULL;
+	pParams->myPdfTrailer.lenID1 = 0;
+	pParams->nCurrentFontSubtype = FONT_SUBTYPE_Unknown;
+	pParams->bMakeDirectFontResourceString = 0;
+	pParams->bMakeDirectGsResourceString = 0;
+	pParams->pszDirectFontResourceString = NULL;
+	pParams->lenDirectFontResourceString = 0;
+	pParams->pszDirectGsResourceString = NULL;
+	pParams->lenDirectGsResourceString = 0;
+	pParams->nSizeDirectResourceString = 4096 * 21;
+	pParams->bParsingFontObj = 0;
+	pParams->bParsingGsObj = 0;
+	pParams->bParsingEncryptObj = 0;
+	pParams->currentObjStm.pszDecodedStream = NULL;
+	pParams->currentObjStm.nDecodedStreamSize = 0;
+	pParams->currentObjStm.N = 0;
+	pParams->currentObjStm.First = 0;
+	pParams->currentObjStm.Extend = 0;
+	pParams->pCurrentEncodingArray = &(pParams->aSTD_CharSet[0]);
+	pParams->pText = NULL;
+	pParams->pTextFromActualText = NULL;
+	pParams->bCMapHTInitialized = 0;
+	memset(&(pParams->myCMapHT), 0, sizeof(pParams->myCMapHT));
+
+	(void)bCharSetInit;
+
+	myobjreflist_Init(&(pParams->myXObjRefList));
+	myobjreflist_Init(&(pParams->myFontsRefList));
+	myobjreflist_Init(&(pParams->myGsRefList));
+
+	if (pParams->pCryptoParams == NULL)
+	{
+		pParams->pCryptoParams = (PdfCryptoParams *)calloc(1, sizeof(*pParams->pCryptoParams));
+		if (pParams->pCryptoParams == NULL)
+		{
+			retValue = 0;
+			goto uscita_single;
+		}
+	}
+	FreeCryptoInputBuffers(pParams);
+	PdfCryptoParams_FreeOutput(pParams->pCryptoParams);
+	memset(pParams->pCryptoParams, 0, sizeof(*pParams->pCryptoParams));
+	pParams->pCryptoParams->lenStream = &pParams->pCryptoParams->lenStreamValue;
+
+	pParams->lexeme = (char *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(char));
+	pParams->lexemeTemp = (char *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(char));
+	pParams->pEncodingString = (wchar_t *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(wchar_t));
+	pParams->pUtf8String = (wchar_t *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(wchar_t));
+	pParams->myBlock = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
+	pParams->nMyBlockSize = (NULL != pParams->myBlock) ? BLOCK_SIZE : 0;
+	pParams->myBlockLengthObj = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
+
+	if (!pParams->lexeme || !pParams->lexemeTemp || !pParams->pEncodingString || !pParams->pUtf8String || !pParams->myBlock || !pParams->myBlockLengthObj)
+	{
+		retValue = 0;
+		goto uscita_single;
+	}
+	strncpy(pParams->szFileName, pszFileName, PATH_MAX - 1);
+	pParams->szFileName[PATH_MAX - 1] = '\0';
+	pParams->nFileErrorCount = 0;
+	pParams->nFileWarningCount = 0;
+
+	pParams->fp = fopen(pParams->szFileName, "rb");
+	if (pParams->fp == NULL)
+	{
+		snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: cannot open file '%s'.\n", pParams->szFileName);
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_single;
+	}
+
+	getObjsOffsets(pParams, pParams->szFileName);
+
+	if (!ReadHeader(pParams))
+	{
+		snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: invalid PDF header in '%s'.\n", pParams->szFileName);
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_single;
+	}
+
+	pParams->myPdfTrailer.Size = 0;
+	pParams->myPdfTrailer.Prev = 0;
+	pParams->myPdfTrailer.Root.Number = 0;
+	pParams->myPdfTrailer.Root.Generation = 0;
+	pParams->myPdfTrailer.Info.Number = 0;
+	pParams->myPdfTrailer.Info.Generation = 0;
+	pParams->trailerW1 = -1;
+	pParams->trailerW2 = -1;
+	pParams->trailerW3 = -1;
+
+	mynumstacklist_Init(&(pParams->myNumStack));
+
+	pParams->bRecoveredTrailer = 0;
+	pParams->bSuppressErrors = 1;
+	retReadTrailer = ReadTrailer(pParams);
+	pParams->bSuppressErrors = 0;
+
+	if (!retReadTrailer && !pParams->isEncrypted)
+	{
+		if (RecoverTrailerFromPrescan(pParams))
+		{
+			pParams->bRecoveredTrailer = 1;
+			retReadTrailer = 1;
+		}
+	}
+	else if (1 == retReadTrailer)
+	{
+		if (pParams->nObjsTableSizeFromPrescanFile > (uint32_t)pParams->myPdfTrailer.Size)
+			pParams->myPdfTrailer.Size = (int)pParams->nObjsTableSizeFromPrescanFile;
+		if (pParams->myPdfTrailer.Root.Number <= 0 ||
+			(uint32_t)pParams->myPdfTrailer.Root.Number >= pParams->nObjsTableSizeFromPrescanFile ||
+			pParams->myObjsTable[pParams->myPdfTrailer.Root.Number]->Obj.Offset <= 0)
+		{
+			RecoverTrailerFromPrescan(pParams);
+		}
+	}
+
+	if (!retReadTrailer)
+	{
+		mynumstacklist_Free(&(pParams->myNumStack));
+		retValue = 0;
+		goto uscita_single;
+	}
+	else if (2 == retReadTrailer)
+	{
+		uint32_t requiredSize = pParams->myPdfTrailer.Size;
+		MyIntQueueList_t myObjsQueue;
+		int myObjNum;
+
+		if ((uint32_t)pParams->nXRefStreamObjNum >= requiredSize)
+			requiredSize = pParams->nXRefStreamObjNum + 1;
+		if (!EnsureObjTableSize(pParams, requiredSize))
+		{
+			mynumstacklist_Free(&(pParams->myNumStack));
+			retValue = 0;
+			goto uscita_single;
+		}
+
+		myintqueuelist_Init(&myObjsQueue);
+		for (uint32_t k = 0; k < pParams->nObjsTableSizeFromPrescanFile; k++)
+		{
+			if (pParams->myObjsTable[k]->Obj.Offset > 0)
+			{
+				if (!CheckObjectType(pParams, k))
+				{
+					myintqueuelist_Free(&myObjsQueue);
+					mynumstacklist_Free(&(pParams->myNumStack));
+					retValue = 0;
+					goto uscita_single;
+				}
+				pParams->myObjsTable[k]->Obj.Type = pParams->nCotObjType;
+				if (OBJ_TYPE_STREAM == pParams->nCotObjType)
+					myintqueuelist_Enqueue(&myObjsQueue, (int)k);
+			}
+			myobjreflist_Init(&(pParams->myObjsTable[k]->myXObjRefList));
+			myobjreflist_Init(&(pParams->myObjsTable[k]->myFontsRefList));
+			myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
+		}
+
+		while (myintqueuelist_Dequeue(&myObjsQueue, &myObjNum))
+		{
+			if (!ParseStmObj(pParams, myObjNum))
+			{
+				myintqueuelist_Free(&myObjsQueue);
+				mynumstacklist_Free(&(pParams->myNumStack));
+				retValue = 0;
+				goto uscita_single;
+			}
+			if (NULL != pParams->currentObjStm.pszDecodedStream)
+			{
+				free(pParams->currentObjStm.pszDecodedStream);
+				pParams->currentObjStm.pszDecodedStream = NULL;
+			}
+			pParams->currentObjStm.nDecodedStreamSize = 0;
+		}
+		myintqueuelist_Free(&myObjsQueue);
+
+		pParams->bSuppressErrors = 1;
+		int okXrefStm = ParseTrailerXRefStreamObject(pParams);
+		pParams->bSuppressErrors = 0;
+		if (!okXrefStm && !RecoverTrailerFromPrescan(pParams))
+		{
+			mynumstacklist_Free(&(pParams->myNumStack));
+			retValue = 0;
+			goto uscita_single;
+		}
+	}
+
+	mynumstacklist_Free(&(pParams->myNumStack));
+	if (objNum < 1 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile ||
+		NULL == pParams->myObjsTable[objNum] ||
+		(OBJ_TYPE_IN_USE != pParams->myObjsTable[objNum]->Obj.Type && OBJ_TYPE_STREAM != pParams->myObjsTable[objNum]->Obj.Type))
+	{
+		snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: object %d not found or not in use.\n", objNum);
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_single;
+	}
+
+	pParams->nObjToParse = objNum;
+	if (!LoadFirstBlock(pParams, objNum, "ParseSingleObject"))
+	{
+		retValue = 0;
+		goto uscita_single;
+	}
+	pParams->blockCurPos = 0;
+
+	if (OBJ_TYPE_STREAM == pParams->myObjsTable[objNum]->Obj.Type)
+	{
+		if (pParams->blockLen > 0 &&
+			!cb(user_data, pParams->szFileName, objNum, 0, pParams->myBlock, (size_t)pParams->blockLen))
+		{
+			pParams->bCancelRequested = 1;
+			retValue = 0;
+		}
+		goto uscita_single;
+	}
+
+	{
+		uint32_t uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
+		uint32_t uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
+
+		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
+		{
+			pParams->blockLen = (pParams->pMyBlockSrc = NULL, fread(pParams->myBlock, 1, BLOCK_SIZE, pParams->fp));
+			pParams->blockCurPos = 0;
+			pParams->nNumBytesReadFromCurrentStream = pParams->myObjsTable[objNum]->Obj.Offset;
+			mynumstacklist_Init(&(pParams->myNumStack));
+			GetNextToken(pParams);
+			pParams->bStreamStateToUnicode = 1;
+			if (contentobj(pParams))
+			{
+				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
+				uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
+			}
+			mynumstacklist_Free(&(pParams->myNumStack));
+		}
+
+		if (uStreamLength > 0 && uStreamOffset > pParams->myObjsTable[objNum]->Obj.Offset)
+		{
+			size_t dictLen = (size_t)(uStreamOffset - pParams->myObjsTable[objNum]->Obj.Offset);
+			unsigned char *pDictBuf = (unsigned char *)malloc(dictLen);
+			if (NULL == pDictBuf)
+			{
+				retValue = 0;
+				goto uscita_single;
+			}
+			if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) != 0 ||
+				fread(pDictBuf, 1, dictLen, pParams->fp) != dictLen)
+			{
+				free(pDictBuf);
+				retValue = 0;
+				goto uscita_single;
+			}
+			if (!cb(user_data, pParams->szFileName, objNum, 0, pDictBuf, dictLen))
+			{
+				free(pDictBuf);
+				pParams->bCancelRequested = 1;
+				retValue = 0;
+				goto uscita_single;
+			}
+			free(pDictBuf);
+
+			if (bDecodeStream)
+			{
+				pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, NULL);
+				if (NULL == pszDecodedStream)
+				{
+					snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: failed to decode stream for obj %d.\n", objNum);
+					myShowErrorMessage(pParams, pParams->szError, 1);
+					retValue = 0;
+					goto uscita_single;
+				}
+				if (!cb(user_data, pParams->szFileName, objNum, 1, pszDecodedStream, DecodedStreamSize))
+				{
+					pParams->bCancelRequested = 1;
+					retValue = 0;
+					goto uscita_single;
+				}
+			}
+			else
+			{
+				pRawStream = (unsigned char *)malloc((size_t)uStreamLength);
+				if (NULL == pRawStream)
+				{
+					retValue = 0;
+					goto uscita_single;
+				}
+				if (fseek(pParams->fp, uStreamOffset, SEEK_SET) != 0 ||
+					fread(pRawStream, 1, (size_t)uStreamLength, pParams->fp) != (size_t)uStreamLength)
+				{
+					retValue = 0;
+					goto uscita_single;
+				}
+				if (!cb(user_data, pParams->szFileName, objNum, 1, pRawStream, (size_t)uStreamLength))
+				{
+					pParams->bCancelRequested = 1;
+					retValue = 0;
+					goto uscita_single;
+				}
+			}
+
+			{
+				const char *szEnd = "\nendstream\nendobj\n";
+				if (!cb(user_data, pParams->szFileName, objNum, 0, (const unsigned char *)szEnd, strlen(szEnd)))
+				{
+					pParams->bCancelRequested = 1;
+					retValue = 0;
+					goto uscita_single;
+				}
+			}
+		}
+		else
+		{
+			unsigned char *pObjBuf = NULL;
+			size_t cap = 4096;
+			size_t len = 0;
+			int ch;
+
+			if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) != 0)
+			{
+				retValue = 0;
+				goto uscita_single;
+			}
+			pObjBuf = (unsigned char *)malloc(cap);
+			if (NULL == pObjBuf)
+			{
+				retValue = 0;
+				goto uscita_single;
+			}
+			while ((ch = fgetc(pParams->fp)) != EOF)
+			{
+				if (len + 2 >= cap)
+				{
+					size_t newCap = cap * 2;
+					unsigned char *pTmp = (unsigned char *)realloc(pObjBuf, newCap);
+					if (NULL == pTmp)
+					{
+						free(pObjBuf);
+						retValue = 0;
+						goto uscita_single;
+					}
+					pObjBuf = pTmp;
+					cap = newCap;
+				}
+				pObjBuf[len++] = (unsigned char)ch;
+				if (len >= 6 && memcmp(pObjBuf + len - 6, "endobj", 6) == 0)
+				{
+					pObjBuf[len++] = '\n';
+					break;
+				}
+			}
+			if (!cb(user_data, pParams->szFileName, objNum, 0, pObjBuf, len))
+			{
+				free(pObjBuf);
+				pParams->bCancelRequested = 1;
+				retValue = 0;
+				goto uscita_single;
+			}
+			free(pObjBuf);
+		}
+	}
+uscita_single:
+	if (NULL != pszDecodedStream)
+		free(pszDecodedStream);
+	if (NULL != pRawStream)
+		free(pRawStream);
+	if (NULL != pParams->lexeme)
+	{
+		free(pParams->lexeme);
+		pParams->lexeme = NULL;
+	}
+	if (NULL != pParams->lexemeTemp)
+	{
+		free(pParams->lexemeTemp);
+		pParams->lexemeTemp = NULL;
+	}
+	if (NULL != pParams->pEncodingString)
+	{
+		free(pParams->pEncodingString);
+		pParams->pEncodingString = NULL;
+	}
+	if (NULL != pParams->pUtf8String)
+	{
+		free(pParams->pUtf8String);
+		pParams->pUtf8String = NULL;
+	}
+	if (NULL != pParams->myBlock)
+	{
+		free(pParams->myBlock);
+		pParams->myBlock = NULL;
+		pParams->nMyBlockSize = 0;
+	}
+	if (NULL != pParams->myBlockLengthObj)
+	{
+		free(pParams->myBlockLengthObj);
+		pParams->myBlockLengthObj = NULL;
+	}
+	if (NULL != pParams->fp)
+	{
+		fclose(pParams->fp);
+		pParams->fp = NULL;
+	}
+	if (NULL != pParams->myPdfTrailer.pIndexArray)
+	{
+		for (int i = 0; i < pParams->myPdfTrailer.indexArraySize; i++)
+			free(pParams->myPdfTrailer.pIndexArray[i]);
+		free(pParams->myPdfTrailer.pIndexArray);
+		pParams->myPdfTrailer.pIndexArray = NULL;
+		pParams->myPdfTrailer.indexArraySize = 0;
+	}
+	if (NULL != pParams->myPdfTrailer.pID0Bytes)
+	{
+		free(pParams->myPdfTrailer.pID0Bytes);
+		pParams->myPdfTrailer.pID0Bytes = NULL;
+	}
+	if (NULL != pParams->myPdfTrailer.pID1Bytes)
+	{
+		free(pParams->myPdfTrailer.pID1Bytes);
+		pParams->myPdfTrailer.pID1Bytes = NULL;
+	}
+	if (bCharSetInit)
+		htFree(&(pParams->myCharSetHashTable));
+	if (NULL != pParams->pArrayUnicode)
+	{
+		free(pParams->pArrayUnicode);
+		pParams->pArrayUnicode = NULL;
+	}
+	myobjreflist_Free(&(pParams->myXObjRefList));
+	myobjreflist_Free(&(pParams->myFontsRefList));
+	myobjreflist_Free(&(pParams->myGsRefList));
+	FreeCryptoInputBuffers(pParams);
+	if (NULL != pParams->pCryptoParams)
+	{
+		PdfCryptoParams_FreeOutput(pParams->pCryptoParams);
+		free(pParams->pCryptoParams);
+		pParams->pCryptoParams = NULL;
+	}
+	if (NULL != pParams->myObjsTable)
+	{
+		for (x = 0; x < pParams->nObjsTableSizeFromPrescanFile; x++)
+		{
+			if (NULL != pParams->myObjsTable[x])
+			{
+				if (NULL != pParams->myObjsTable[x]->Obj.pszDecodedStream)
+					free(pParams->myObjsTable[x]->Obj.pszDecodedStream);
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myXObjRefList));
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myFontsRefList));
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myGsRefList));
+				myintqueuelist_Free(&(pParams->myObjsTable[x]->queueContentsObjRefs));
+				if (NULL != pParams->myObjsTable[x]->pszDirectFontResourceString)
+					free(pParams->myObjsTable[x]->pszDirectFontResourceString);
+				if (NULL != pParams->myObjsTable[x]->pszDirectGsResourceString)
+					free(pParams->myObjsTable[x]->pszDirectGsResourceString);
+				free(pParams->myObjsTable[x]);
+			}
+		}
+		free(pParams->myObjsTable);
+		pParams->myObjsTable = NULL;
+	}
+	return retValue;
+}
+
+typedef struct tagQdfWriter
+{
+	vlcpdf_QdfDataCallback cb;
+	void *user_data;
+	const char *file_path;
+	uint64_t offset;
+	int failed;
+} QdfWriter;
+
+static int QdfWrite(QdfWriter *w, const void *data, size_t len)
+{
+	if (w->failed)
+		return 0;
+	if (len == 0)
+		return 1;
+	if (!w->cb(w->user_data, w->file_path, (const unsigned char *)data, len))
+	{
+		w->failed = 1;
+		return 0;
+	}
+	w->offset += (uint64_t)len;
+	return 1;
+}
+
+static int QdfWriteStr(QdfWriter *w, const char *s)
+{
+	return QdfWrite(w, s, strlen(s));
+}
+
+/* Rewrites a stream dictionary buffer (from "N 0 obj" up to "stream") removing /Filter, /DecodeParms, /DL
+ * and updating /Length to `newLen`. Returns a newly allocated buffer or NULL on failure. */
+static unsigned char *RewriteStreamHeaderForQdf(const unsigned char *dictBuf, size_t dictLen, size_t newLen, size_t *outLen)
+{
+	const unsigned char *pStart = NULL;
+	const unsigned char *pEnd = NULL;
+	size_t i = 0;
+	int depth = 0;
+
+	while (i + 1 < dictLen)
+	{
+		if (dictBuf[i] == '<' && dictBuf[i + 1] == '<')
+		{
+			if (depth == 0)
+				pStart = dictBuf + i;
+			depth++;
+			i += 2;
+		}
+		else if (dictBuf[i] == '>' && dictBuf[i + 1] == '>')
+		{
+			depth--;
+			i += 2;
+			if (depth == 0)
+			{
+				pEnd = dictBuf + i;
+				break;
+			}
+		}
+		else
+		{
+			i++;
+		}
+	}
+
+	if (NULL == pStart || NULL == pEnd || pEnd <= pStart + 4)
+		return NULL;
+
+	/* Copy prefix before "<<" (e.g. "3 0 obj\n") */
+	size_t prefixLen = (size_t)(pStart - dictBuf);
+	size_t innerLen = (size_t)((pEnd - 2) - (pStart + 2));
+	const unsigned char *inner = pStart + 2;
+
+	size_t cap = dictLen + 128;
+	unsigned char *out = (unsigned char *)malloc(cap);
+	if (NULL == out)
+		return NULL;
+
+	size_t pos = 0;
+	memcpy(out + pos, dictBuf, prefixLen);
+	pos += prefixLen;
+	memcpy(out + pos, "<< ", 3);
+	pos += 3;
+
+	/* Scan top-level key-value pairs inside << ... >> and skip /Filter, /DecodeParms, /Length, /DL */
+	size_t k = 0;
+	while (k < innerLen)
+	{
+		while (k < innerLen && (inner[k] == ' ' || inner[k] == '\t' || inner[k] == '\r' || inner[k] == '\n'))
+			k++;
+		if (k >= innerLen)
+			break;
+
+		if (inner[k] != '/')
+		{
+			out[pos++] = inner[k++];
+			continue;
+		}
+
+		size_t keyStart = k;
+		k++;
+		while (k < innerLen && inner[k] != ' ' && inner[k] != '\t' && inner[k] != '\r' && inner[k] != '\n' &&
+			   inner[k] != '/' && inner[k] != '<' && inner[k] != '>' && inner[k] != '[' && inner[k] != ']' &&
+			   inner[k] != '(' && inner[k] != ')')
+		{
+			k++;
+		}
+		size_t keyNameLen = k - keyStart;
+		int skipKey = 0;
+		if ((keyNameLen == 7 && memcmp(inner + keyStart, "/Filter", 7) == 0) ||
+			(keyNameLen == 12 && memcmp(inner + keyStart, "/DecodeParms", 12) == 0) ||
+			(keyNameLen == 7 && memcmp(inner + keyStart, "/Length", 7) == 0) ||
+			(keyNameLen == 3 && memcmp(inner + keyStart, "/DL", 3) == 0))
+		{
+			skipKey = 1;
+		}
+
+		while (k < innerLen && (inner[k] == ' ' || inner[k] == '\t' || inner[k] == '\r' || inner[k] == '\n'))
+			k++;
+
+		/* Parse value (handling /Name, nested << >>, [ ], ( ), < >, or scalar tokens including "N G R") */
+		size_t valStart = k;
+		if (k < innerLen)
+		{
+			if (inner[k] == '/')
+			{
+				k++;
+				while (k < innerLen && inner[k] != ' ' && inner[k] != '\t' && inner[k] != '\r' && inner[k] != '\n' &&
+					   inner[k] != '/' && inner[k] != '<' && inner[k] != '>' && inner[k] != '[' && inner[k] != ']' &&
+					   inner[k] != '(' && inner[k] != ')')
+				{
+					k++;
+				}
+			}
+			else if (inner[k] == '<' && k + 1 < innerLen && inner[k + 1] == '<')
+			{
+				int d = 0;
+				while (k + 1 < innerLen)
+				{
+					if (inner[k] == '<' && inner[k + 1] == '<')
+					{
+						d++;
+						k += 2;
+					}
+					else if (inner[k] == '>' && inner[k + 1] == '>')
+					{
+						d--;
+						k += 2;
+						if (d == 0)
+							break;
+					}
+					else
+						k++;
+				}
+			}
+			else if (inner[k] == '[')
+			{
+				int d = 0;
+				while (k < innerLen)
+				{
+					if (inner[k] == '[')
+						d++;
+					else if (inner[k] == ']')
+					{
+						d--;
+						if (d == 0)
+						{
+							k++;
+							break;
+						}
+					}
+					k++;
+				}
+			}
+			else if (inner[k] == '(')
+			{
+				int d = 0;
+				while (k < innerLen)
+				{
+					if (inner[k] == '\\' && k + 1 < innerLen)
+					{
+						k += 2;
+						continue;
+					}
+					if (inner[k] == '(')
+						d++;
+					else if (inner[k] == ')')
+					{
+						d--;
+						if (d == 0)
+						{
+							k++;
+							break;
+						}
+					}
+					k++;
+				}
+			}
+			else if (inner[k] == '<')
+			{
+				while (k < innerLen && inner[k] != '>')
+					k++;
+				if (k < innerLen)
+					k++;
+			}
+			else
+			{
+				/* Scalar token; check if followed by " G R" indirect reference */
+				while (k < innerLen && inner[k] != ' ' && inner[k] != '\t' && inner[k] != '\r' && inner[k] != '\n' &&
+					   inner[k] != '/' && inner[k] != '<' && inner[k] != '>' && inner[k] != '[' && inner[k] != ']')
+				{
+					k++;
+				}
+				size_t saveK = k;
+				while (k < innerLen && (inner[k] == ' ' || inner[k] == '\t' || inner[k] == '\r' || inner[k] == '\n'))
+					k++;
+				if (k < innerLen && inner[k] >= '0' && inner[k] <= '9')
+				{
+					while (k < innerLen && inner[k] >= '0' && inner[k] <= '9')
+						k++;
+					while (k < innerLen && (inner[k] == ' ' || inner[k] == '\t' || inner[k] == '\r' || inner[k] == '\n'))
+						k++;
+					if (k < innerLen && inner[k] == 'R')
+						k++;
+					else
+						k = saveK;
+				}
+				else
+				{
+					k = saveK;
+				}
+			}
+		}
+
+		if (!skipKey)
+		{
+			size_t entryLen = k - keyStart;
+			if (pos + entryLen + 64 >= cap)
+			{
+				cap = (pos + entryLen + 128) * 2;
+				unsigned char *tmp = (unsigned char *)realloc(out, cap);
+				if (NULL == tmp)
+				{
+					free(out);
+					return NULL;
+				}
+				out = tmp;
+			}
+			memcpy(out + pos, inner + keyStart, entryLen);
+			pos += entryLen;
+			out[pos++] = ' ';
+		}
+		(void)valStart;
+	}
+
+	pos += (size_t)snprintf((char *)out + pos, cap - pos, "/Length %zu >>\nstream\n", newLen);
+	*outLen = pos;
+	return out;
+}
+
+int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStreams, vlcpdf_QdfDataCallback cb, void *user_data)
+{
+	int retValue = 1;
+	uint32_t x;
+	int retReadTrailer;
+	int bCharSetInit = 0;
+	uint64_t *pXrefOffsets = NULL;
+	unsigned char *pInUseFlags = NULL;
+	uint32_t maxObj = 0;
+	QdfWriter writer;
+
+	if (NULL == pParams || NULL == pszFileName || NULL == cb)
+		return 0;
+
+	memset(&writer, 0, sizeof(writer));
+	writer.cb = cb;
+	writer.user_data = user_data;
+	writer.file_path = pszFileName;
+
+	pParams->pReadNextChar = ReadNextChar;
+	pParams->nCurrentParsingLengthObj = 0;
+	pParams->nCurrentParsingObj = 0;
+	pParams->fpErrors = NULL;
+	pParams->myBlock = NULL;
+	pParams->nMyBlockSize = 0;
+	pParams->fp = NULL;
+	pParams->myBlockToUnicode = NULL;
+	pParams->lexeme = NULL;
+	pParams->lexemeTemp = NULL;
+	pParams->myBlockLengthObj = NULL;
+	pParams->fpLengthObjRef = NULL;
+	pParams->myToken.Type = T_NAME;
+	pParams->myToken.vString = NULL;
+	pParams->myTokenLengthObj.Type = T_NAME;
+	pParams->myTokenLengthObj.vString = NULL;
+	pParams->isEncrypted = 0;
+	pParams->nXRefStreamObjNum = 0;
+	pParams->offsetXRefObjStream = 0;
+	pParams->myObjsTable = NULL;
+	pParams->nObjsTableSizeFromPrescanFile = 0;
+	pParams->pPagesTree = NULL;
+	pParams->pPagesArray = NULL;
+	pParams->nFontCacheCount = 0;
+	pParams->nFontCacheClock = 0;
+	pParams->pMyBlockSrc = NULL;
+	pParams->nMyBlockSrcSize = 0;
+	pParams->bUpdateNumBytesReadFromCurrentStream = 1;
+	pParams->bStreamState = 0;
+	pParams->bStringIsDecoded = 0;
+	pParams->bStreamType = STREAM_TYPE_GENERIC;
+	pParams->pEncodingString = NULL;
+	pParams->pUtf8String = NULL;
+	pParams->pwszCurrentWord = NULL;
+	pParams->pwszPreviousWord = NULL;
+	pParams->nDictionaryType = DICTIONARY_TYPE_GENERIC;
+	pParams->bReadingStringsFromDecodedStream = 0;
+	pParams->paCustomizedFont_CharSet = NULL;
+	pParams->nCurrentFontCodeSpacesNum = 0;
+	pParams->pCodeSpaceRangeArray = NULL;
+	pParams->myPdfTrailer.pIndexArray = NULL;
+	pParams->myPdfTrailer.indexArraySize = 0;
+	pParams->myPdfTrailer.pID0Bytes = NULL;
+	pParams->myPdfTrailer.lenID0 = 0;
+	pParams->myPdfTrailer.pID1Bytes = NULL;
+	pParams->myPdfTrailer.lenID1 = 0;
+	pParams->nCurrentFontSubtype = FONT_SUBTYPE_Unknown;
+	pParams->bMakeDirectFontResourceString = 0;
+	pParams->bMakeDirectGsResourceString = 0;
+	pParams->pszDirectFontResourceString = NULL;
+	pParams->lenDirectFontResourceString = 0;
+	pParams->pszDirectGsResourceString = NULL;
+	pParams->lenDirectGsResourceString = 0;
+	pParams->nSizeDirectResourceString = 4096 * 21;
+	pParams->bParsingFontObj = 0;
+	pParams->bParsingGsObj = 0;
+	pParams->bParsingEncryptObj = 0;
+	pParams->currentObjStm.pszDecodedStream = NULL;
+	pParams->currentObjStm.nDecodedStreamSize = 0;
+	pParams->currentObjStm.N = 0;
+	pParams->currentObjStm.First = 0;
+	pParams->currentObjStm.Extend = 0;
+	pParams->pCurrentEncodingArray = &(pParams->aSTD_CharSet[0]);
+	pParams->pText = NULL;
+	pParams->pTextFromActualText = NULL;
+	pParams->bCMapHTInitialized = 0;
+	memset(&(pParams->myCMapHT), 0, sizeof(pParams->myCMapHT));
+
+	(void)bCharSetInit;
+
+	myobjreflist_Init(&(pParams->myXObjRefList));
+	myobjreflist_Init(&(pParams->myFontsRefList));
+	myobjreflist_Init(&(pParams->myGsRefList));
+
+	if (pParams->pCryptoParams == NULL)
+	{
+		pParams->pCryptoParams = (PdfCryptoParams *)calloc(1, sizeof(*pParams->pCryptoParams));
+		if (pParams->pCryptoParams == NULL)
+		{
+			retValue = 0;
+			goto uscita_qdf;
+		}
+	}
+	FreeCryptoInputBuffers(pParams);
+	PdfCryptoParams_FreeOutput(pParams->pCryptoParams);
+	memset(pParams->pCryptoParams, 0, sizeof(*pParams->pCryptoParams));
+	pParams->pCryptoParams->lenStream = &pParams->pCryptoParams->lenStreamValue;
+
+	pParams->lexeme = (char *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(char));
+	pParams->lexemeTemp = (char *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(char));
+	pParams->pEncodingString = (wchar_t *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(wchar_t));
+	pParams->pUtf8String = (wchar_t *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(wchar_t));
+	pParams->myBlock = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
+	pParams->nMyBlockSize = (NULL != pParams->myBlock) ? BLOCK_SIZE : 0;
+	pParams->myBlockLengthObj = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
+
+	if (!pParams->lexeme || !pParams->lexemeTemp || !pParams->pEncodingString || !pParams->pUtf8String || !pParams->myBlock || !pParams->myBlockLengthObj)
+	{
+		retValue = 0;
+		goto uscita_qdf;
+	}
+
+	strncpy(pParams->szFileName, pszFileName, PATH_MAX - 1);
+	pParams->szFileName[PATH_MAX - 1] = '\0';
+	pParams->nFileErrorCount = 0;
+	pParams->nFileWarningCount = 0;
+
+	pParams->fp = fopen(pParams->szFileName, "rb");
+	if (pParams->fp == NULL)
+	{
+		snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: cannot open file '%s'.\n", pParams->szFileName);
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_qdf;
+	}
+
+	getObjsOffsets(pParams, pParams->szFileName);
+
+	if (!ReadHeader(pParams))
+	{
+		snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: invalid PDF header in '%s'.\n", pParams->szFileName);
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_qdf;
+	}
+
+	pParams->myPdfTrailer.Size = 0;
+	pParams->myPdfTrailer.Prev = 0;
+	pParams->myPdfTrailer.Root.Number = 0;
+	pParams->myPdfTrailer.Root.Generation = 0;
+	pParams->myPdfTrailer.Info.Number = 0;
+	pParams->myPdfTrailer.Info.Generation = 0;
+	pParams->trailerW1 = -1;
+	pParams->trailerW2 = -1;
+	pParams->trailerW3 = -1;
+
+	mynumstacklist_Init(&(pParams->myNumStack));
+
+	pParams->bRecoveredTrailer = 0;
+	pParams->bSuppressErrors = 1;
+	retReadTrailer = ReadTrailer(pParams);
+	pParams->bSuppressErrors = 0;
+
+	if (!retReadTrailer && !pParams->isEncrypted)
+	{
+		if (RecoverTrailerFromPrescan(pParams))
+		{
+			pParams->bRecoveredTrailer = 1;
+			retReadTrailer = 1;
+		}
+	}
+	else if (1 == retReadTrailer)
+	{
+		if (pParams->nObjsTableSizeFromPrescanFile > (uint32_t)pParams->myPdfTrailer.Size)
+			pParams->myPdfTrailer.Size = (int)pParams->nObjsTableSizeFromPrescanFile;
+		if (pParams->myPdfTrailer.Root.Number <= 0 ||
+			(uint32_t)pParams->myPdfTrailer.Root.Number >= pParams->nObjsTableSizeFromPrescanFile ||
+			pParams->myObjsTable[pParams->myPdfTrailer.Root.Number]->Obj.Offset <= 0)
+		{
+			RecoverTrailerFromPrescan(pParams);
+		}
+	}
+
+	if (!retReadTrailer)
+	{
+		mynumstacklist_Free(&(pParams->myNumStack));
+		retValue = 0;
+		goto uscita_qdf;
+	}
+	else if (2 == retReadTrailer)
+	{
+		uint32_t requiredSize = pParams->myPdfTrailer.Size;
+		MyIntQueueList_t myObjsQueue;
+		int myObjNum;
+
+		if ((uint32_t)pParams->nXRefStreamObjNum >= requiredSize)
+			requiredSize = pParams->nXRefStreamObjNum + 1;
+		if (!EnsureObjTableSize(pParams, requiredSize))
+		{
+			mynumstacklist_Free(&(pParams->myNumStack));
+			retValue = 0;
+			goto uscita_qdf;
+		}
+
+		myintqueuelist_Init(&myObjsQueue);
+		for (uint32_t k = 0; k < pParams->nObjsTableSizeFromPrescanFile; k++)
+		{
+			if (pParams->myObjsTable[k]->Obj.Offset > 0)
+			{
+				if (!CheckObjectType(pParams, k))
+				{
+					myintqueuelist_Free(&myObjsQueue);
+					mynumstacklist_Free(&(pParams->myNumStack));
+					retValue = 0;
+					goto uscita_qdf;
+				}
+				pParams->myObjsTable[k]->Obj.Type = pParams->nCotObjType;
+				if (OBJ_TYPE_STREAM == pParams->nCotObjType)
+					myintqueuelist_Enqueue(&myObjsQueue, (int)k);
+			}
+			myobjreflist_Init(&(pParams->myObjsTable[k]->myXObjRefList));
+			myobjreflist_Init(&(pParams->myObjsTable[k]->myFontsRefList));
+			myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
+		}
+
+		while (myintqueuelist_Dequeue(&myObjsQueue, &myObjNum))
+		{
+			if (!ParseStmObj(pParams, myObjNum))
+			{
+				myintqueuelist_Free(&myObjsQueue);
+				mynumstacklist_Free(&(pParams->myNumStack));
+				retValue = 0;
+				goto uscita_qdf;
+			}
+			if (NULL != pParams->currentObjStm.pszDecodedStream)
+			{
+				free(pParams->currentObjStm.pszDecodedStream);
+				pParams->currentObjStm.pszDecodedStream = NULL;
+			}
+			pParams->currentObjStm.nDecodedStreamSize = 0;
+		}
+		myintqueuelist_Free(&myObjsQueue);
+
+		pParams->bSuppressErrors = 1;
+		int okXrefStm = ParseTrailerXRefStreamObject(pParams);
+		pParams->bSuppressErrors = 0;
+		if (!okXrefStm && !RecoverTrailerFromPrescan(pParams))
+		{
+			mynumstacklist_Free(&(pParams->myNumStack));
+			retValue = 0;
+			goto uscita_qdf;
+		}
+	}
+
+	mynumstacklist_Free(&(pParams->myNumStack));
+
+	maxObj = pParams->nObjsTableSizeFromPrescanFile;
+	pXrefOffsets = (uint64_t *)calloc(maxObj + 1, sizeof(uint64_t));
+	pInUseFlags = (unsigned char *)calloc(maxObj + 1, sizeof(unsigned char));
+	if (NULL == pXrefOffsets || NULL == pInUseFlags)
+	{
+		retValue = 0;
+		goto uscita_qdf;
+	}
+
+	/* QDF Header */
+	if (!QdfWrite(&writer, "%PDF-1.4\n%QDF-1.0\n%\xe2\xe3\xcf\xd3\n\n", 24))
+	{
+		pParams->bCancelRequested = 1;
+		retValue = 0;
+		goto uscita_qdf;
+	}
+
+	for (uint32_t objNum = 1; objNum < maxObj; objNum++)
+	{
+		if (NULL == pParams->myObjsTable[objNum])
+			continue;
+
+		uint32_t otype = pParams->myObjsTable[objNum]->Obj.Type;
+		if (OBJ_TYPE_IN_USE != otype && OBJ_TYPE_STREAM != otype)
+			continue;
+
+		/* Skip /Encrypt object when streams are decoded so output is an unencrypted valid PDF */
+		if (bDecodeStreams && pParams->myPdfTrailer.Encrypt.Number > 0 && (uint32_t)pParams->myPdfTrailer.Encrypt.Number == objNum)
+			continue;
+
+		pParams->nObjToParse = (int)objNum;
+		if (!LoadFirstBlock(pParams, (int)objNum, "ExportPdfToQdf"))
+			continue;
+		pParams->blockCurPos = 0;
+
+		if (OBJ_TYPE_STREAM == otype)
+		{
+			pXrefOffsets[objNum] = writer.offset;
+			pInUseFlags[objNum] = 1;
+			if (pParams->blockLen > 0)
+				QdfWrite(&writer, pParams->myBlock, (size_t)pParams->blockLen);
+			QdfWriteStr(&writer, "\n");
+			if (writer.failed)
+			{
+				pParams->bCancelRequested = 1;
+				retValue = 0;
+				goto uscita_qdf;
+			}
+			continue;
+		}
+
+		/* OBJ_TYPE_IN_USE */
+		uint32_t uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
+		uint32_t uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
+
+		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
+		{
+			pParams->blockLen = (pParams->pMyBlockSrc = NULL, fread(pParams->myBlock, 1, BLOCK_SIZE, pParams->fp));
+			pParams->blockCurPos = 0;
+			pParams->nNumBytesReadFromCurrentStream = pParams->myObjsTable[objNum]->Obj.Offset;
+			mynumstacklist_Init(&(pParams->myNumStack));
+			GetNextToken(pParams);
+			pParams->bStreamStateToUnicode = 1;
+			if (contentobj(pParams))
+			{
+				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
+				uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
+			}
+			mynumstacklist_Free(&(pParams->myNumStack));
+		}
+
+		if (uStreamLength > 0 && uStreamOffset > pParams->myObjsTable[objNum]->Obj.Offset)
+		{
+			size_t dictLen = (size_t)(uStreamOffset - pParams->myObjsTable[objNum]->Obj.Offset);
+			unsigned char *pDictBuf = (unsigned char *)malloc(dictLen + 1);
+			if (NULL == pDictBuf)
+			{
+				retValue = 0;
+				goto uscita_qdf;
+			}
+			if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) != 0 ||
+				fread(pDictBuf, 1, dictLen, pParams->fp) != dictLen)
+			{
+				free(pDictBuf);
+				retValue = 0;
+				goto uscita_qdf;
+			}
+			pDictBuf[dictLen] = '\0';
+
+			/* Skip /ObjStm and /XRef stream containers (already expanded / regenerated) */
+			if (strstr((const char *)pDictBuf, "/ObjStm") != NULL || strstr((const char *)pDictBuf, "/XRef") != NULL)
+			{
+				free(pDictBuf);
+				continue;
+			}
+
+			if (bDecodeStreams)
+			{
+				size_t decSize = 0;
+				unsigned char *pDec = getDecodedStream(pParams, &decSize, NULL);
+				if (NULL != pDec)
+				{
+					size_t newHdrLen = 0;
+					unsigned char *pNewHdr = RewriteStreamHeaderForQdf(pDictBuf, dictLen, decSize, &newHdrLen);
+					free(pDictBuf);
+					if (NULL != pNewHdr)
+					{
+						pXrefOffsets[objNum] = writer.offset;
+						pInUseFlags[objNum] = 1;
+						QdfWrite(&writer, pNewHdr, newHdrLen);
+						QdfWrite(&writer, pDec, decSize);
+						QdfWriteStr(&writer, "\nendstream\nendobj\n\n");
+						free(pNewHdr);
+						free(pDec);
+						if (writer.failed)
+						{
+							pParams->bCancelRequested = 1;
+							retValue = 0;
+							goto uscita_qdf;
+						}
+						continue;
+					}
+					free(pDec);
+				}
+				else
+				{
+					free(pDictBuf);
+					continue;
+				}
+			}
+			else
+			{
+				unsigned char *pRaw = (unsigned char *)malloc((size_t)uStreamLength);
+				if (NULL == pRaw)
+				{
+					free(pDictBuf);
+					retValue = 0;
+					goto uscita_qdf;
+				}
+				if (fseek(pParams->fp, uStreamOffset, SEEK_SET) != 0 ||
+					fread(pRaw, 1, (size_t)uStreamLength, pParams->fp) != (size_t)uStreamLength)
+				{
+					free(pDictBuf);
+					free(pRaw);
+					retValue = 0;
+					goto uscita_qdf;
+				}
+				pXrefOffsets[objNum] = writer.offset;
+				pInUseFlags[objNum] = 1;
+				QdfWrite(&writer, pDictBuf, dictLen);
+				QdfWrite(&writer, pRaw, (size_t)uStreamLength);
+				QdfWriteStr(&writer, "\nendstream\nendobj\n\n");
+				free(pDictBuf);
+				free(pRaw);
+				if (writer.failed)
+				{
+					pParams->bCancelRequested = 1;
+					retValue = 0;
+					goto uscita_qdf;
+				}
+				continue;
+			}
+		}
+		else
+		{
+			unsigned char *pObjBuf = NULL;
+			size_t cap = 4096;
+			size_t len = 0;
+			int ch;
+
+			if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) != 0)
+				continue;
+			pObjBuf = (unsigned char *)malloc(cap);
+			if (NULL == pObjBuf)
+			{
+				retValue = 0;
+				goto uscita_qdf;
+			}
+			while ((ch = fgetc(pParams->fp)) != EOF)
+			{
+				if (len + 3 >= cap)
+				{
+					size_t newCap = cap * 2;
+					unsigned char *pTmp = (unsigned char *)realloc(pObjBuf, newCap);
+					if (NULL == pTmp)
+					{
+						free(pObjBuf);
+						retValue = 0;
+						goto uscita_qdf;
+					}
+					pObjBuf = pTmp;
+					cap = newCap;
+				}
+				pObjBuf[len++] = (unsigned char)ch;
+				if (len >= 6 && memcmp(pObjBuf + len - 6, "endobj", 6) == 0)
+				{
+					pObjBuf[len++] = '\n';
+					pObjBuf[len++] = '\n';
+					break;
+				}
+			}
+			pXrefOffsets[objNum] = writer.offset;
+			pInUseFlags[objNum] = 1;
+			QdfWrite(&writer, pObjBuf, len);
+			free(pObjBuf);
+			if (writer.failed)
+			{
+				pParams->bCancelRequested = 1;
+				retValue = 0;
+				goto uscita_qdf;
+			}
+		}
+	}
+
+	/* Write standard byte-exact xref table */
+	{
+		uint64_t xrefOffset = writer.offset;
+		char line[128];
+		snprintf(line, sizeof(line), "xref\n0 %u\n0000000000 65535 f \n", maxObj);
+		QdfWriteStr(&writer, line);
+
+		for (uint32_t i = 1; i < maxObj; i++)
+		{
+			if (pInUseFlags[i])
+				snprintf(line, sizeof(line), "%010llu 00000 n \n", (unsigned long long)pXrefOffsets[i]);
+			else
+				snprintf(line, sizeof(line), "0000000000 65535 f \n");
+			QdfWriteStr(&writer, line);
+		}
+
+		if (pParams->myPdfTrailer.Info.Number > 0 && (uint32_t)pParams->myPdfTrailer.Info.Number < maxObj && pInUseFlags[pParams->myPdfTrailer.Info.Number])
+			snprintf(line, sizeof(line), "trailer\n<< /Size %u /Root %d 0 R /Info %d 0 R >>\nstartxref\n%llu\n%%%%EOF\n",
+					 maxObj, pParams->myPdfTrailer.Root.Number, pParams->myPdfTrailer.Info.Number, (unsigned long long)xrefOffset);
+		else
+			snprintf(line, sizeof(line), "trailer\n<< /Size %u /Root %d 0 R >>\nstartxref\n%llu\n%%%%EOF\n",
+					 maxObj, pParams->myPdfTrailer.Root.Number, (unsigned long long)xrefOffset);
+
+		QdfWriteStr(&writer, line);
+		if (writer.failed)
+		{
+			pParams->bCancelRequested = 1;
+			retValue = 0;
+		}
+	}
+
+uscita_qdf:
+	if (NULL != pXrefOffsets)
+		free(pXrefOffsets);
+	if (NULL != pInUseFlags)
+		free(pInUseFlags);
+	if (NULL != pParams->lexeme)
+	{
+		free(pParams->lexeme);
+		pParams->lexeme = NULL;
+	}
+	if (NULL != pParams->lexemeTemp)
+	{
+		free(pParams->lexemeTemp);
+		pParams->lexemeTemp = NULL;
+	}
+	if (NULL != pParams->pEncodingString)
+	{
+		free(pParams->pEncodingString);
+		pParams->pEncodingString = NULL;
+	}
+	if (NULL != pParams->pUtf8String)
+	{
+		free(pParams->pUtf8String);
+		pParams->pUtf8String = NULL;
+	}
+	if (NULL != pParams->myBlock)
+	{
+		free(pParams->myBlock);
+		pParams->myBlock = NULL;
+		pParams->nMyBlockSize = 0;
+	}
+	if (NULL != pParams->myBlockLengthObj)
+	{
+		free(pParams->myBlockLengthObj);
+		pParams->myBlockLengthObj = NULL;
+	}
+	if (NULL != pParams->fp)
+	{
+		fclose(pParams->fp);
+		pParams->fp = NULL;
+	}
+	if (NULL != pParams->myPdfTrailer.pIndexArray)
+	{
+		for (int i = 0; i < pParams->myPdfTrailer.indexArraySize; i++)
+			free(pParams->myPdfTrailer.pIndexArray[i]);
+		free(pParams->myPdfTrailer.pIndexArray);
+		pParams->myPdfTrailer.pIndexArray = NULL;
+		pParams->myPdfTrailer.indexArraySize = 0;
+	}
+	if (NULL != pParams->myPdfTrailer.pID0Bytes)
+	{
+		free(pParams->myPdfTrailer.pID0Bytes);
+		pParams->myPdfTrailer.pID0Bytes = NULL;
+	}
+	if (NULL != pParams->myPdfTrailer.pID1Bytes)
+	{
+		free(pParams->myPdfTrailer.pID1Bytes);
+		pParams->myPdfTrailer.pID1Bytes = NULL;
+	}
+	if (bCharSetInit)
+		htFree(&(pParams->myCharSetHashTable));
+	if (NULL != pParams->pArrayUnicode)
+	{
+		free(pParams->pArrayUnicode);
+		pParams->pArrayUnicode = NULL;
+	}
+	myobjreflist_Free(&(pParams->myXObjRefList));
+	myobjreflist_Free(&(pParams->myFontsRefList));
+	myobjreflist_Free(&(pParams->myGsRefList));
+	FreeCryptoInputBuffers(pParams);
+	if (NULL != pParams->pCryptoParams)
+	{
+		PdfCryptoParams_FreeOutput(pParams->pCryptoParams);
+		free(pParams->pCryptoParams);
+		pParams->pCryptoParams = NULL;
+	}
+	if (NULL != pParams->myObjsTable)
+	{
+		for (x = 0; x < pParams->nObjsTableSizeFromPrescanFile; x++)
+		{
+			if (NULL != pParams->myObjsTable[x])
+			{
+				if (NULL != pParams->myObjsTable[x]->Obj.pszDecodedStream)
+					free(pParams->myObjsTable[x]->Obj.pszDecodedStream);
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myXObjRefList));
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myFontsRefList));
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myGsRefList));
+				myintqueuelist_Free(&(pParams->myObjsTable[x]->queueContentsObjRefs));
+				if (NULL != pParams->myObjsTable[x]->pszDirectFontResourceString)
+					free(pParams->myObjsTable[x]->pszDirectFontResourceString);
+				if (NULL != pParams->myObjsTable[x]->pszDirectGsResourceString)
+					free(pParams->myObjsTable[x]->pszDirectGsResourceString);
+				free(pParams->myObjsTable[x]);
+			}
+		}
+		free(pParams->myObjsTable);
+		pParams->myObjsTable = NULL;
+	}
+	return retValue;
+}
+
+static void AppendInfoFmt(char **pBuf, size_t *pLen, size_t *pCap, const char *fmt, ...)
+{
+	va_list ap;
+	char tmp[4096];
+	int n;
+
+	va_start(ap, fmt);
+	n = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+	va_end(ap);
+	if (n <= 0)
+		return;
+
+	size_t add = (size_t)n;
+	if (add >= sizeof(tmp))
+		add = sizeof(tmp) - 1;
+
+	if (*pLen + add + 1 >= *pCap)
+	{
+		size_t newCap = (*pCap == 0) ? 8192 : (*pCap * 2 + add + 1024);
+		char *pNew = (char *)realloc(*pBuf, newCap);
+		if (NULL == pNew)
+			return;
+		*pBuf = pNew;
+		*pCap = newCap;
+	}
+	memcpy(*pBuf + *pLen, tmp, add);
+	*pLen += add;
+	(*pBuf)[*pLen] = '\0';
+}
+
+static const char *DescribeCryptAlgorithm(const Params *pParams)
+{
+	int V = pParams->myPdfCryptData.V;
+	int R = pParams->myPdfCryptData.R;
+	int bits = pParams->myPdfCryptData.Length;
+	if (bits <= 0 && NULL != pParams->pCryptoParams)
+		bits = pParams->pCryptoParams->keyLengthBits;
+	if (bits <= 0)
+		bits = (V == 1) ? 40 : (V == 5) ? 256
+										: 128;
+
+	if (V == 1)
+		return "RC4-40 (40-bit RC4)";
+	if (V == 2)
+		return (bits == 40) ? "RC4-40 (40-bit RC4)" : "RC4-128 (variable-length RC4)";
+	if (V == 3)
+		return "Unpublished algorithm (V=3)";
+	if (V == 4)
+	{
+		const char *stmf = pParams->myPdfCryptData.szStmF;
+		const char *strf = pParams->myPdfCryptData.szStrF;
+		if (strstr(stmf, "AESV2") != NULL || strstr(strf, "AESV2") != NULL)
+			return "AES-128 (Crypt Filter /AESV2)";
+		if (strstr(stmf, "V2") != NULL || strstr(strf, "V2") != NULL)
+			return "RC4-128 (Crypt Filter /V2)";
+		return "Crypt Filters (V=4, RC4-128 or AES-128)";
+	}
+	if (V == 5)
+		return (R >= 6) ? "AES-256 (PDF 2.0 / ISO 32000-2, R=6)" : "AES-256 (PDF 1.7 ExtensionLevel 3, R=5)";
+	return "Unknown / Custom Security Handler";
+}
+
+int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
+{
+	int retValue = 1;
+	uint32_t x;
+	int retReadTrailer;
+	char *outBuf = NULL;
+	size_t outLen = 0;
+	size_t outCap = 0;
+	char szHeaderVer[32] = "unknown";
+
+	if (NULL == pParams || NULL == pszFileName || NULL == ppszOutInfo)
+		return 0;
+
+	*ppszOutInfo = NULL;
+
+	pParams->pReadNextChar = ReadNextChar;
+	pParams->nCurrentParsingLengthObj = 0;
+	pParams->nCurrentParsingObj = 0;
+	pParams->fpErrors = NULL;
+	pParams->myBlock = NULL;
+	pParams->nMyBlockSize = 0;
+	pParams->fp = NULL;
+	pParams->myBlockToUnicode = NULL;
+	pParams->lexeme = NULL;
+	pParams->lexemeTemp = NULL;
+	pParams->myBlockLengthObj = NULL;
+	pParams->fpLengthObjRef = NULL;
+	pParams->myToken.Type = T_NAME;
+	pParams->myToken.vString = NULL;
+	pParams->myTokenLengthObj.Type = T_NAME;
+	pParams->myTokenLengthObj.vString = NULL;
+	pParams->isEncrypted = 0;
+	pParams->nXRefStreamObjNum = 0;
+	pParams->offsetXRefObjStream = 0;
+	pParams->myObjsTable = NULL;
+	pParams->nObjsTableSizeFromPrescanFile = 0;
+	pParams->pPagesTree = NULL;
+	pParams->pPagesArray = NULL;
+	pParams->nFontCacheCount = 0;
+	pParams->nFontCacheClock = 0;
+	pParams->pMyBlockSrc = NULL;
+	pParams->nMyBlockSrcSize = 0;
+	pParams->bUpdateNumBytesReadFromCurrentStream = 1;
+	pParams->bStreamState = 0;
+	pParams->bStringIsDecoded = 0;
+	pParams->bStreamType = STREAM_TYPE_GENERIC;
+	pParams->pEncodingString = NULL;
+	pParams->pUtf8String = NULL;
+	pParams->pwszCurrentWord = NULL;
+	pParams->pwszPreviousWord = NULL;
+	pParams->nDictionaryType = DICTIONARY_TYPE_GENERIC;
+	pParams->bReadingStringsFromDecodedStream = 0;
+	pParams->paCustomizedFont_CharSet = NULL;
+	pParams->nCurrentFontCodeSpacesNum = 0;
+	pParams->pCodeSpaceRangeArray = NULL;
+	pParams->myPdfTrailer.pIndexArray = NULL;
+	pParams->myPdfTrailer.indexArraySize = 0;
+	pParams->myPdfTrailer.pID0Bytes = NULL;
+	pParams->myPdfTrailer.lenID0 = 0;
+	pParams->myPdfTrailer.pID1Bytes = NULL;
+	pParams->myPdfTrailer.lenID1 = 0;
+	memset(&pParams->myPdfCryptData, 0, sizeof(pParams->myPdfCryptData));
+	pParams->myPdfCryptData.EncryptMetadata = 1;
+	pParams->nCurrentFontSubtype = FONT_SUBTYPE_Unknown;
+	pParams->bMakeDirectFontResourceString = 0;
+	pParams->bMakeDirectGsResourceString = 0;
+	pParams->pszDirectFontResourceString = NULL;
+	pParams->lenDirectFontResourceString = 0;
+	pParams->pszDirectGsResourceString = NULL;
+	pParams->lenDirectGsResourceString = 0;
+	pParams->nSizeDirectResourceString = 4096 * 21;
+	pParams->bParsingFontObj = 0;
+	pParams->bParsingGsObj = 0;
+	pParams->bParsingEncryptObj = 0;
+	pParams->currentObjStm.pszDecodedStream = NULL;
+	pParams->currentObjStm.nDecodedStreamSize = 0;
+	pParams->currentObjStm.N = 0;
+	pParams->currentObjStm.First = 0;
+	pParams->currentObjStm.Extend = 0;
+	pParams->pCurrentEncodingArray = &(pParams->aSTD_CharSet[0]);
+	pParams->pText = NULL;
+	pParams->pTextFromActualText = NULL;
+	pParams->bCMapHTInitialized = 0;
+	memset(&(pParams->myCMapHT), 0, sizeof(pParams->myCMapHT));
+
+	myobjreflist_Init(&(pParams->myXObjRefList));
+	myobjreflist_Init(&(pParams->myFontsRefList));
+	myobjreflist_Init(&(pParams->myGsRefList));
+
+	if (pParams->pCryptoParams == NULL)
+	{
+		pParams->pCryptoParams = (PdfCryptoParams *)calloc(1, sizeof(*pParams->pCryptoParams));
+		if (pParams->pCryptoParams == NULL)
+		{
+			retValue = 0;
+			goto uscita_info;
+		}
+	}
+	FreeCryptoInputBuffers(pParams);
+	PdfCryptoParams_FreeOutput(pParams->pCryptoParams);
+	memset(pParams->pCryptoParams, 0, sizeof(*pParams->pCryptoParams));
+	pParams->pCryptoParams->lenStream = &pParams->pCryptoParams->lenStreamValue;
+
+	pParams->lexeme = (char *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(char));
+	pParams->lexemeTemp = (char *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(char));
+	pParams->pEncodingString = (wchar_t *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(wchar_t));
+	pParams->pUtf8String = (wchar_t *)calloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + 1, sizeof(wchar_t));
+	pParams->myBlock = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
+	pParams->nMyBlockSize = (NULL != pParams->myBlock) ? BLOCK_SIZE : 0;
+	pParams->myBlockLengthObj = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
+
+	if (!pParams->lexeme || !pParams->lexemeTemp || !pParams->pEncodingString || !pParams->pUtf8String || !pParams->myBlock || !pParams->myBlockLengthObj)
+	{
+		retValue = 0;
+		goto uscita_info;
+	}
+
+	strncpy(pParams->szFileName, pszFileName, PATH_MAX - 1);
+	pParams->szFileName[PATH_MAX - 1] = '\0';
+	pParams->nFileErrorCount = 0;
+	pParams->nFileWarningCount = 0;
+
+	pParams->fp = fopen(pParams->szFileName, "rb");
+	if (pParams->fp == NULL)
+	{
+		snprintf(pParams->szError, 8192, "ERROR GetPdfInfoText: cannot open file '%s'.\n", pParams->szFileName);
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_info;
+	}
+
+	/* Read exact %PDF-x.y header string */
+	{
+		char hdr[32] = {0};
+		if (fread(hdr, 1, 16, pParams->fp) >= 8 && strncmp(hdr, "%PDF-", 5) == 0)
+		{
+			size_t j = 0;
+			while (j < 10 && hdr[5 + j] != '\r' && hdr[5 + j] != '\n' && hdr[5 + j] != ' ' && hdr[5 + j] != '\0')
+			{
+				szHeaderVer[j] = hdr[5 + j];
+				j++;
+			}
+			szHeaderVer[j] = '\0';
+		}
+		rewind(pParams->fp);
+	}
+
+	getObjsOffsets(pParams, pParams->szFileName);
+
+	if (!ReadHeader(pParams))
+	{
+		snprintf(pParams->szError, 8192, "ERROR GetPdfInfoText: invalid PDF header in '%s'.\n", pParams->szFileName);
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_info;
+	}
+
+	pParams->myPdfTrailer.Size = 0;
+	pParams->myPdfTrailer.Prev = 0;
+	pParams->myPdfTrailer.Root.Number = 0;
+	pParams->myPdfTrailer.Root.Generation = 0;
+	pParams->myPdfTrailer.Info.Number = 0;
+	pParams->myPdfTrailer.Info.Generation = 0;
+	pParams->myPdfTrailer.Encrypt.Number = 0;
+	pParams->myPdfTrailer.Encrypt.Generation = 0;
+	pParams->trailerW1 = -1;
+	pParams->trailerW2 = -1;
+	pParams->trailerW3 = -1;
+
+	mynumstacklist_Init(&(pParams->myNumStack));
+
+	pParams->bRecoveredTrailer = 0;
+	pParams->bSuppressErrors = 1;
+	retReadTrailer = ReadTrailer(pParams);
+	pParams->bSuppressErrors = 0;
+
+	if (!retReadTrailer && !pParams->isEncrypted)
+	{
+		if (RecoverTrailerFromPrescan(pParams))
+		{
+			pParams->bRecoveredTrailer = 1;
+			retReadTrailer = 1;
+		}
+	}
+	else if (2 == retReadTrailer)
+	{
+		uint32_t requiredSize = pParams->myPdfTrailer.Size;
+		MyIntQueueList_t myObjsQueue;
+		int myObjNum;
+
+		if ((uint32_t)pParams->nXRefStreamObjNum >= requiredSize)
+			requiredSize = pParams->nXRefStreamObjNum + 1;
+		if (EnsureObjTableSize(pParams, requiredSize))
+		{
+			myintqueuelist_Init(&myObjsQueue);
+			for (uint32_t k = 0; k < pParams->nObjsTableSizeFromPrescanFile; k++)
+			{
+				if (pParams->myObjsTable[k]->Obj.Offset > 0 && CheckObjectType(pParams, k))
+				{
+					pParams->myObjsTable[k]->Obj.Type = pParams->nCotObjType;
+					if (OBJ_TYPE_STREAM == pParams->nCotObjType)
+						myintqueuelist_Enqueue(&myObjsQueue, (int)k);
+				}
+				myobjreflist_Init(&(pParams->myObjsTable[k]->myXObjRefList));
+				myobjreflist_Init(&(pParams->myObjsTable[k]->myFontsRefList));
+				myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
+			}
+			while (myintqueuelist_Dequeue(&myObjsQueue, &myObjNum))
+			{
+				(void)ParseStmObj(pParams, myObjNum);
+				if (NULL != pParams->currentObjStm.pszDecodedStream)
+				{
+					free(pParams->currentObjStm.pszDecodedStream);
+					pParams->currentObjStm.pszDecodedStream = NULL;
+				}
+				pParams->currentObjStm.nDecodedStreamSize = 0;
+			}
+			myintqueuelist_Free(&myObjsQueue);
+			pParams->bSuppressErrors = 1;
+			(void)ParseTrailerXRefStreamObject(pParams);
+			pParams->bSuppressErrors = 0;
+		}
+	}
+
+	mynumstacklist_Free(&(pParams->myNumStack));
+
+	if (!retReadTrailer && !pParams->isEncrypted)
+	{
+		retValue = 0;
+		goto uscita_info;
+	}
+
+	AppendInfoFmt(&outBuf, &outLen, &outCap, "=== PDF INFORMATION ===\n");
+	AppendInfoFmt(&outBuf, &outLen, &outCap, "File           : %s\n", pParams->szFileName);
+	AppendInfoFmt(&outBuf, &outLen, &outCap, "File Size      : %d bytes\n", pParams->dimFile);
+	AppendInfoFmt(&outBuf, &outLen, &outCap, "PDF Header     : %s\n", szHeaderVer);
+	AppendInfoFmt(&outBuf, &outLen, &outCap, "Total Objects  : %u (Trailer /Size: %d)\n",
+				  pParams->nObjsTableSizeFromPrescanFile, pParams->myPdfTrailer.Size);
+
+	AppendInfoFmt(&outBuf, &outLen, &outCap, "\n=== XREF & TRAILER ===\n");
+	if (pParams->nXRefStreamObjNum > 0)
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "XRef Type      : Cross-Reference Stream (obj %d, offset %u)\n",
+					  pParams->nXRefStreamObjNum, pParams->offsetXRefObjStream);
+	else if (pParams->bRecoveredTrailer)
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "XRef Type      : Recovered from object scan (damaged/missing xref)\n");
+	else
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "XRef Type      : Classic XRef Table\n");
+
+	if (pParams->myPdfTrailer.Root.Number > 0)
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "/Root          : %d %u R\n",
+					  pParams->myPdfTrailer.Root.Number, pParams->myPdfTrailer.Root.Generation);
+	if (pParams->myPdfTrailer.Info.Number > 0)
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "/Info          : %d %u R\n",
+					  pParams->myPdfTrailer.Info.Number, pParams->myPdfTrailer.Info.Generation);
+	if (pParams->myPdfTrailer.Encrypt.Number > 0)
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "/Encrypt       : %d %u R\n",
+					  pParams->myPdfTrailer.Encrypt.Number, pParams->myPdfTrailer.Encrypt.Generation);
+	if (pParams->myPdfTrailer.Prev > 0)
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "/Prev          : %d (incremental updates present)\n",
+					  pParams->myPdfTrailer.Prev);
+
+	if (NULL != pParams->myPdfTrailer.pID0Bytes && pParams->myPdfTrailer.lenID0 > 0)
+	{
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "/ID[0]         : ");
+		for (size_t i = 0; i < pParams->myPdfTrailer.lenID0; i++)
+			AppendInfoFmt(&outBuf, &outLen, &outCap, "%02X", pParams->myPdfTrailer.pID0Bytes[i]);
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "\n");
+	}
+	if (NULL != pParams->myPdfTrailer.pID1Bytes && pParams->myPdfTrailer.lenID1 > 0)
+	{
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "/ID[1]         : ");
+		for (size_t i = 0; i < pParams->myPdfTrailer.lenID1; i++)
+			AppendInfoFmt(&outBuf, &outLen, &outCap, "%02X", pParams->myPdfTrailer.pID1Bytes[i]);
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "\n");
+	}
+
+	AppendInfoFmt(&outBuf, &outLen, &outCap, "\n=== ENCRYPTION ===\n");
+	if (!pParams->isEncrypted && pParams->myPdfTrailer.Encrypt.Number <= 0)
+	{
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "Encrypted      : no\n");
+	}
+	else
+	{
+		int V = pParams->myPdfCryptData.V;
+		int R = pParams->myPdfCryptData.R;
+		int bits = pParams->myPdfCryptData.Length;
+		int32_t P = pParams->myPdfCryptData.P;
+		int encMeta = pParams->myPdfCryptData.EncryptMetadata;
+
+		if (NULL != pParams->pCryptoParams)
+		{
+			if (V == 0 && pParams->pCryptoParams->V != 0)
+				V = pParams->pCryptoParams->V;
+			if (R == 0 && pParams->pCryptoParams->R != 0)
+				R = pParams->pCryptoParams->R;
+			if (bits <= 0 && pParams->pCryptoParams->keyLengthBits > 0)
+				bits = pParams->pCryptoParams->keyLengthBits;
+			if (P == 0 && pParams->pCryptoParams->P != 0)
+				P = pParams->pCryptoParams->P;
+			if (pParams->pCryptoParams->hasEncryptMetadata)
+				encMeta = pParams->pCryptoParams->encryptMetadata;
+		}
+		if (bits <= 0)
+			bits = (V == 1) ? 40 : (V == 5) ? 256
+											: 128;
+
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "Encrypted      : yes\n");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "Security Filter: %s\n",
+					  pParams->myPdfCryptData.szFilter[0] ? pParams->myPdfCryptData.szFilter : "/Standard");
+		if (pParams->myPdfCryptData.szSubFilter[0])
+			AppendInfoFmt(&outBuf, &outLen, &outCap, "SubFilter      : %s\n", pParams->myPdfCryptData.szSubFilter);
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "Algorithm      : %s\n", DescribeCryptAlgorithm(pParams));
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "Version / Rev  : V=%d, R=%d\n", V, R);
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "Key Length     : %d bits\n", bits);
+		if (pParams->myPdfCryptData.szStmF[0])
+			AppendInfoFmt(&outBuf, &outLen, &outCap, "Stream Filter  : %s\n", pParams->myPdfCryptData.szStmF);
+		if (pParams->myPdfCryptData.szStrF[0])
+			AppendInfoFmt(&outBuf, &outLen, &outCap, "String Filter  : %s\n", pParams->myPdfCryptData.szStrF);
+		if (pParams->myPdfCryptData.szEFF[0])
+			AppendInfoFmt(&outBuf, &outLen, &outCap, "Embedded Filter: %s\n", pParams->myPdfCryptData.szEFF);
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "EncryptMetadata: %s\n", encMeta ? "true" : "false");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "Permissions /P : %d (0x%08X)\n", (int)P, (uint32_t)P);
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Print        : %s%s\n",
+					  (P & (1 << 2)) ? "allowed" : "denied",
+					  (P & (1 << 2)) ? ((P & (1 << 11)) ? " (high quality)" : " (low resolution)") : "");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Modify       : %s\n", (P & (1 << 3)) ? "allowed" : "denied");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Copy/Extract : %s\n", (P & (1 << 4)) ? "allowed" : "denied");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Annotate     : %s\n", (P & (1 << 5)) ? "allowed" : "denied");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Fill Forms   : %s\n", (P & (1 << 8)) ? "allowed" : "denied");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Accessibility: %s\n", (P & (1 << 9)) ? "allowed" : "denied");
+		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Assemble Doc : %s\n", (P & (1 << 10)) ? "allowed" : "denied");
+	}
+
+	if (!pParams->isEncrypted && pParams->myPdfTrailer.Info.Number > 0 &&
+		(uint32_t)pParams->myPdfTrailer.Info.Number < pParams->nObjsTableSizeFromPrescanFile &&
+		NULL != pParams->myObjsTable[pParams->myPdfTrailer.Info.Number])
+	{
+		int infoNum = pParams->myPdfTrailer.Info.Number;
+		pParams->nObjToParse = infoNum;
+		if (LoadFirstBlock(pParams, infoNum, "GetPdfInfoText") && pParams->blockLen > 0)
+		{
+			size_t copyLen = (size_t)pParams->blockLen;
+			if (copyLen > 4096)
+				copyLen = 4096;
+			char *infoRaw = (char *)malloc(copyLen + 1);
+			if (NULL != infoRaw)
+			{
+				memcpy(infoRaw, pParams->myBlock, copyLen);
+				infoRaw[copyLen] = '\0';
+				char *endPos = strstr(infoRaw, "endobj");
+				if (NULL != endPos)
+					*endPos = '\0';
+				AppendInfoFmt(&outBuf, &outLen, &outCap, "\n=== /INFO OBJECT (%d 0 R) ===\n%s\n", infoNum, infoRaw);
+				free(infoRaw);
+			}
+		}
+	}
+
+	*ppszOutInfo = outBuf;
+	outBuf = NULL;
+
+uscita_info:
+	if (NULL != outBuf)
+		free(outBuf);
+	if (NULL != pParams->lexeme)
+	{
+		free(pParams->lexeme);
+		pParams->lexeme = NULL;
+	}
+	if (NULL != pParams->lexemeTemp)
+	{
+		free(pParams->lexemeTemp);
+		pParams->lexemeTemp = NULL;
+	}
+	if (NULL != pParams->pEncodingString)
+	{
+		free(pParams->pEncodingString);
+		pParams->pEncodingString = NULL;
+	}
+	if (NULL != pParams->pUtf8String)
+	{
+		free(pParams->pUtf8String);
+		pParams->pUtf8String = NULL;
+	}
+	if (NULL != pParams->myBlock)
+	{
+		free(pParams->myBlock);
+		pParams->myBlock = NULL;
+		pParams->nMyBlockSize = 0;
+	}
+	if (NULL != pParams->myBlockLengthObj)
+	{
+		free(pParams->myBlockLengthObj);
+		pParams->myBlockLengthObj = NULL;
+	}
+	if (NULL != pParams->fp)
+	{
+		fclose(pParams->fp);
+		pParams->fp = NULL;
+	}
+	if (NULL != pParams->myPdfTrailer.pIndexArray)
+	{
+		for (int i = 0; i < pParams->myPdfTrailer.indexArraySize; i++)
+			free(pParams->myPdfTrailer.pIndexArray[i]);
+		free(pParams->myPdfTrailer.pIndexArray);
+		pParams->myPdfTrailer.pIndexArray = NULL;
+		pParams->myPdfTrailer.indexArraySize = 0;
+	}
+	if (NULL != pParams->myPdfTrailer.pID0Bytes)
+	{
+		free(pParams->myPdfTrailer.pID0Bytes);
+		pParams->myPdfTrailer.pID0Bytes = NULL;
+	}
+	if (NULL != pParams->myPdfTrailer.pID1Bytes)
+	{
+		free(pParams->myPdfTrailer.pID1Bytes);
+		pParams->myPdfTrailer.pID1Bytes = NULL;
+	}
+	myobjreflist_Free(&(pParams->myXObjRefList));
+	myobjreflist_Free(&(pParams->myFontsRefList));
+	myobjreflist_Free(&(pParams->myGsRefList));
+	FreeCryptoInputBuffers(pParams);
+	if (NULL != pParams->pCryptoParams)
+	{
+		PdfCryptoParams_FreeOutput(pParams->pCryptoParams);
+		free(pParams->pCryptoParams);
+		pParams->pCryptoParams = NULL;
+	}
+	if (NULL != pParams->myObjsTable)
+	{
+		for (x = 0; x < pParams->nObjsTableSizeFromPrescanFile; x++)
+		{
+			if (NULL != pParams->myObjsTable[x])
+			{
+				if (NULL != pParams->myObjsTable[x]->Obj.pszDecodedStream)
+					free(pParams->myObjsTable[x]->Obj.pszDecodedStream);
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myXObjRefList));
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myFontsRefList));
+				myobjreflist_Free(&(pParams->myObjsTable[x]->myGsRefList));
+				myintqueuelist_Free(&(pParams->myObjsTable[x]->queueContentsObjRefs));
+				if (NULL != pParams->myObjsTable[x]->pszDirectFontResourceString)
+					free(pParams->myObjsTable[x]->pszDirectFontResourceString);
+				if (NULL != pParams->myObjsTable[x]->pszDirectGsResourceString)
+					free(pParams->myObjsTable[x]->pszDirectGsResourceString);
+				free(pParams->myObjsTable[x]);
+			}
+		}
+		free(pParams->myObjsTable);
+		pParams->myObjsTable = NULL;
+	}
+	return retValue;
+}

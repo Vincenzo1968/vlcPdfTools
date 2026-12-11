@@ -61,6 +61,8 @@ public:
 	using WordFoundFn = std::function<bool(const std::string &file, int page, const std::string &word)>;
 	using MessageFn   = std::function<void(vlcpdf_MessageLevel level, const std::string &file, const std::string &message)>;
 	using FileStartFn = std::function<void(const std::string &file)>;
+	using ObjectDataFn = std::function<bool(const std::string &file, int objNum, bool isStream, const unsigned char *data, std::size_t len)>;
+	using QdfDataFn    = std::function<bool(const std::string &file, const unsigned char *data, std::size_t len)>;
 
 	Context() : ctx_(vlcpdf_CreateContext())
 	{
@@ -88,6 +90,25 @@ public:
 	// ---- processing: return the status of the C API (VLCPDF_OK, VLCPDF_ERR_FILE_ERRORS, ...) --
 	vlcpdf_Status processFile(const std::string &path)                       { return run(vlcpdf_ProcessFile(ctx_, path.c_str())); }
 	vlcpdf_Status processDirectory(const std::string &path, bool recursive)  { return run(vlcpdf_ProcessDirectory(ctx_, path.c_str(), recursive ? 1 : 0)); }
+	vlcpdf_Status getObject(const std::string &path, int objNum, bool decodeStream, ObjectDataFn fn)
+	{
+		objectData_ = std::move(fn);
+		return run(vlcpdf_GetObject(ctx_, path.c_str(), objNum, decodeStream ? 1 : 0, objectData_ ? &objectDataTramp : nullptr, this));
+	}
+	vlcpdf_Status exportQdf(const std::string &path, bool decodeStreams, QdfDataFn fn)
+	{
+		qdfData_ = std::move(fn);
+		return run(vlcpdf_ExportQdf(ctx_, path.c_str(), decodeStreams ? 1 : 0, qdfData_ ? &qdfDataTramp : nullptr, this));
+	}
+
+	std::string getPdfInfo(const std::string &path)
+	{
+		char *raw = nullptr;
+		check(vlcpdf_GetPdfInfo(ctx_, path.c_str(), &raw));
+		std::string res = raw ? raw : "";
+		vlcpdf_Free(raw);
+		return res;
+	}
 
 	std::string lastError() const { return vlcpdf_GetLastError(ctx_); }
 
@@ -135,6 +156,18 @@ private:
 		try { return c->wordFound_(str(file), page, str(word)) ? 0 : 1; }
 		catch (...) { c->pending_ = std::current_exception(); return 1; }
 	}
+	static int VLCPDF_CALL objectDataTramp(void *u, const char *file, std::int32_t objNum, std::int32_t isStream, const unsigned char *data, std::size_t len)
+	{
+		Context *c = self(u);
+		try { return c->objectData_(str(file), objNum, isStream != 0, data, len) ? 1 : 0; }
+		catch (...) { c->pending_ = std::current_exception(); return 0; }
+	}
+	static int VLCPDF_CALL qdfDataTramp(void *u, const char *file, const unsigned char *data, std::size_t len)
+	{
+		Context *c = self(u);
+		try { return c->qdfData_(str(file), data, len) ? 1 : 0; }
+		catch (...) { c->pending_ = std::current_exception(); return 0; }
+	}
 	static void VLCPDF_CALL messageTramp(void *u, vlcpdf_MessageLevel level, const char *file, const char *msg)
 	{
 		Context *c = self(u);
@@ -146,6 +179,8 @@ private:
 	PageTextFn pageText_;
 	WordFoundFn wordFound_;
 	MessageFn message_;
+	ObjectDataFn objectData_;
+	QdfDataFn qdfData_;
 	std::exception_ptr pending_;
 };
 

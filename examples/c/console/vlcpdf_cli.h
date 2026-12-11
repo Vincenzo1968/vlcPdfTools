@@ -51,6 +51,10 @@ typedef struct tagCliOptions
 	int bContains; // --contains: le parole cercate sono sottostringhe
 	int fromPage;
 	int toPage;
+	int showObject; // --show-object=N (0 = disattivato, >= 1 = numero oggetto)
+	int bRawStream; // --raw-stream: non decodificare/decomprimere lo stream
+	int bQdf;		// --qdf: esporta l'intero PDF in formato QDF
+	int bPdfInfo;	// --info: mostra informazioni su trailer, cifratura e metadati
 	char szPath[CLI_MAX_PATH];
 	char szFilePdf[CLI_MAX_PATH];
 	char szOutputFile[CLI_MAX_PATH];

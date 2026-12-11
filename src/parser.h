@@ -219,6 +219,9 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch);
 int getObjsOffsets(Params *pParams, char *pszFileName); // prepared file
 
 int Parse(Params *pParams, FilesList *myFilesList);
+int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, int32_t bDecodeStream, vlcpdf_ObjectDataCallback cb, void *user_data);
+int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStreams, vlcpdf_QdfDataCallback cb, void *user_data);
+int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo);
 
 int match(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName);
 int matchLengthObj(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName);

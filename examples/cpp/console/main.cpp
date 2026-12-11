@@ -22,12 +22,16 @@ int main(int argc, char **argv)
 {
 	if (argc < 2 || argc > 3)
 	{
-		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words]\n";
+		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf]\n";
 		return EXIT_FAILURE;
 	}
 
 	const std::string path = argv[1];
-	const std::string words = (argc == 3) ? argv[2] : "";
+	const std::string arg2 = (argc == 3) ? argv[2] : "";
+	const bool isShowObj = (arg2.rfind("--show-object=", 0) == 0);
+	const bool isQdf = (arg2 == "--qdf");
+	const bool isInfo = (arg2 == "--info");
+	const std::string words = (!isShowObj && !isQdf && !isInfo) ? arg2 : "";
 
 	try
 	{
@@ -63,7 +67,30 @@ int main(int argc, char **argv)
 		}
 
 
-		vlcpdf_Status st = isDirectory(path) ? ctx.processDirectory(path, true) : ctx.processFile(path);
+		vlcpdf_Status st = VLCPDF_OK;
+		if (isInfo)
+		{
+			std::cout << ctx.getPdfInfo(path);
+		}
+		else if (isShowObj)
+		{
+			int objNum = std::stoi(arg2.substr(14));
+			st = ctx.getObject(path, objNum, true, [](const std::string &, int, bool, const unsigned char *data, std::size_t len) {
+				std::cout.write(reinterpret_cast<const char *>(data), static_cast<std::streamsize>(len));
+				return static_cast<bool>(std::cout);
+			});
+		}
+		else if (isQdf)
+		{
+			st = ctx.exportQdf(path, true, [](const std::string &, const unsigned char *data, std::size_t len) {
+				std::cout.write(reinterpret_cast<const char *>(data), static_cast<std::streamsize>(len));
+				return static_cast<bool>(std::cout);
+			});
+		}
+		else
+		{
+			st = isDirectory(path) ? ctx.processDirectory(path, true) : ctx.processFile(path);
+		}
 
 		std::int64_t done = 0, withErrors = 0, withWarnings = 0;
 		ctx.stats(done, withErrors, withWarnings);

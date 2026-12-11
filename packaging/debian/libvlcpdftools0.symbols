@@ -2,8 +2,11 @@ libvlcpdftools.so.0 libvlcpdftools0 #MINVER#
 * Build-Depends-Package: libvlcpdftools-dev
  vlcpdf_CreateContext@Base 1.1.0
  vlcpdf_DestroyContext@Base 1.1.0
+ vlcpdf_ExportQdf@Base 1.2.0
  vlcpdf_Free@Base 1.1.0
  vlcpdf_GetLastError@Base 1.1.0
+ vlcpdf_GetObject@Base 1.2.0
+ vlcpdf_GetPdfInfo@Base 1.2.0
  vlcpdf_GetStats@Base 1.1.0
  vlcpdf_GetVersion@Base 1.1.0
  vlcpdf_GetVersionNumbers@Base 1.1.0

@@ -8,13 +8,17 @@ using VlcPdfTools;
 
 if (args.Length < 1 || args.Length > 2)
 {
-    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words]");
+    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf]");
     return 1;
 }
 
 Console.OutputEncoding = new UTF8Encoding(false);
 string path = args[0];
-string words = args.Length == 2 ? args[1] : "";
+string arg2 = args.Length == 2 ? args[1] : "";
+bool isShowObj = arg2.StartsWith("--show-object=", StringComparison.Ordinal);
+bool isQdf = arg2 == "--qdf";
+bool isInfo = arg2 == "--info";
+string words = (!isShowObj && !isQdf && !isInfo) ? arg2 : "";
 
 using var lib = new Library();      // vlcpdf_Init / vlcpdf_Shutdown
 using var ctx = new Context();
@@ -35,7 +39,26 @@ else
     ctx.OnPageText((file, page, text) => { Console.WriteLine($"--- page {page} ---\n{text}"); return true; });
 }
 
-Status st = Directory.Exists(path) ? ctx.ProcessDirectory(path) : ctx.ProcessFile(path);
+Status st;
+using var stdout = Console.OpenStandardOutput();
+if (isInfo)
+{
+    Console.Write(ctx.GetPdfInfo(path));
+    st = Status.Ok;
+}
+else if (isShowObj)
+{
+    int objNum = int.Parse(arg2.Substring("--show-object=".Length));
+    st = ctx.GetObject(path, objNum, true, (file, num, isStm, data) => { stdout.Write(data, 0, data.Length); return true; });
+}
+else if (isQdf)
+{
+    st = ctx.ExportQdf(path, true, (file, data) => { stdout.Write(data, 0, data.Length); return true; });
+}
+else
+{
+    st = Directory.Exists(path) ? ctx.ProcessDirectory(path) : ctx.ProcessFile(path);
+}
 
 var (done, withErrors, withWarnings) = ctx.Stats();
 Console.Error.WriteLine($"{done} file(s), {withErrors} with errors, {withWarnings} with warnings");

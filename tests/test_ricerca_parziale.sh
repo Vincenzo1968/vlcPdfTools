@@ -33,7 +33,7 @@ PDF_DIR="${1:-$MY_PDF_PATH}"
 if [[ $# -eq 0 ]] && ! find "$PDF_DIR" -iname '*.pdf' -print -quit 2>/dev/null | grep -q .; then
     PDF_DIR="$MY_PDF_TEST_LATEX"
 fi
-if [[ "${QUICK:-0}" == 1 ]]; then
+if [[ "${QUICK:-1}" == 1 ]]; then
     NPDF="${2:-3}"; : "${MAX_CAND:=150}"; : "${SCAN_MAX_PDFS:=10}"
 else
     NPDF="${2:-6}"

@@ -42,6 +42,8 @@ namespace VlcPdfTools
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int PageTextCb(IntPtr user, IntPtr file, int page, IntPtr text, UIntPtr byteLen);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int WordFoundCb(IntPtr user, IntPtr file, int page, IntPtr word);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void MessageCb(IntPtr user, int level, IntPtr file, IntPtr message);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int ObjectDataCb(IntPtr user, IntPtr file, int objNum, int isStream, IntPtr data, UIntPtr byteLen);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int QdfDataCb(IntPtr user, IntPtr file, IntPtr data, UIntPtr byteLen);
 
         [DllImport(Lib)] public static extern IntPtr vlcpdf_GetVersion();
         [DllImport(Lib)] public static extern void vlcpdf_GetVersionNumbers(out int major, out int minor, out int patch);
@@ -61,6 +63,10 @@ namespace VlcPdfTools
         [DllImport(Lib)] public static extern int vlcpdf_SetOptionInt(IntPtr ctx, int option, long value);
         [DllImport(Lib)] public static extern int vlcpdf_ProcessFile(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
         [DllImport(Lib)] public static extern int vlcpdf_ProcessDirectory(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int recursive);
+        [DllImport(Lib)] public static extern int vlcpdf_GetObject(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int objNum, int decodeStream, ObjectDataCb cb, IntPtr user);
+        [DllImport(Lib)] public static extern int vlcpdf_ExportQdf(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int decodeStreams, QdfDataCb cb, IntPtr user);
+        [DllImport(Lib)] public static extern int vlcpdf_GetPdfInfo(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out IntPtr outUtf8Info);
+        [DllImport(Lib)] public static extern void vlcpdf_Free(IntPtr ptr);
         [DllImport(Lib)] public static extern void vlcpdf_GetStats(IntPtr ctx, out long processed, out long withErrors, out long withWarnings);
     }
 
@@ -158,8 +164,49 @@ namespace VlcPdfTools
             return (Status)st;
         }
 
+        public string GetPdfInfo(string path)
+        {
+            Check(Native.vlcpdf_GetPdfInfo(_ctx, path, out IntPtr ptr));
+            try { return Marshal.PtrToStringUTF8(ptr) ?? ""; }
+            finally { Native.vlcpdf_Free(ptr); }
+        }
+
         public Status ProcessFile(string path) => Run(Native.vlcpdf_ProcessFile(_ctx, path));
         public Status ProcessDirectory(string path, bool recursive = true) => Run(Native.vlcpdf_ProcessDirectory(_ctx, path, recursive ? 1 : 0));
+
+        public Status GetObject(string path, int objNum, bool decodeStream, Func<string, int, bool, byte[], bool> fn)
+        {
+            Native.ObjectDataCb cb = (u, f, num, isStm, data, len) =>
+            {
+                try
+                {
+                    byte[] buf = new byte[(int)len];
+                    if (buf.Length > 0) Marshal.Copy(data, buf, 0, buf.Length);
+                    return fn(Marshal.PtrToStringUTF8(f) ?? "", num, isStm != 0, buf) ? 1 : 0;
+                }
+                catch (Exception e) { _pending = e; return 0; }
+            };
+            int st = Native.vlcpdf_GetObject(_ctx, path, objNum, decodeStream ? 1 : 0, cb, IntPtr.Zero);
+            GC.KeepAlive(cb);
+            return Run(st);
+        }
+
+        public Status ExportQdf(string path, bool decodeStreams, Func<string, byte[], bool> fn)
+        {
+            Native.QdfDataCb cb = (u, f, data, len) =>
+            {
+                try
+                {
+                    byte[] buf = new byte[(int)len];
+                    if (buf.Length > 0) Marshal.Copy(data, buf, 0, buf.Length);
+                    return fn(Marshal.PtrToStringUTF8(f) ?? "", buf) ? 1 : 0;
+                }
+                catch (Exception e) { _pending = e; return 0; }
+            };
+            int st = Native.vlcpdf_ExportQdf(_ctx, path, decodeStreams ? 1 : 0, cb, IntPtr.Zero);
+            GC.KeepAlive(cb);
+            return Run(st);
+        }
 
         public (long Processed, long WithErrors, long WithWarnings) Stats()
         {

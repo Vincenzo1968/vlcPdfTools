@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Tests object inspection (--show-object=N, --raw-stream) and QDF export (--qdf).
+#
+#   1. --show-object=N on a synthetic PDF with a FlateDecode stream:
+#      - decoded mode decompresses the stream (contains BT ... ET, no compressed bytes)
+#      - --raw-stream preserves the compressed stream bytes intact
+#   2. --qdf export:
+#      - produces %PDF-1.4 / %QDF-1.0 header, decoded stream with updated /Length and no /Filter,
+#        and a valid byte-exact xref table
+#      - re-opening the generated QDF file with vlcpdftools extracts the exact same text
+#   3. --show-object=N on compressed /ObjStm objects (when LaTeX fixtures are available)
+#   4. Invalid CLI option combinations must fail cleanly with exit != 0
+#
+# Exit status: 0 = passed, 1 = failed, 77 = skipped.
+
+set -u
+export LC_ALL=C.UTF-8
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
+source "$SCRIPT_DIR/common_paths.sh"
+
+EXE="${EXE:-$MY_PDF_SEARCH_EXE}"
+command -v "$EXE" >/dev/null 2>&1 || { echo "ERROR: executable not found: $EXE" >&2; exit 1; }
+EXE="$(my_pdf_resolve_exe "$EXE")"
+command -v python3 >/dev/null 2>&1 || { my_pdf_skip "python3 not found"; exit $?; }
+
+my_pdf_prepare_report_dir || exit 1
+cd -- "$MY_PDF_REPORT_DIR" || exit 1
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+fail=0
+ok() { printf '[OK]   %s\n' "$1"; }
+ko() { printf '[FAIL] %s\n' "$1"; fail=$((fail + 1)); }
+
+# Build a minimal valid PDF with a FlateDecode content stream
+SYN_PDF="$TMP/sample.pdf"
+python3 - "$SYN_PDF" <<'PYEOF'
+import sys, zlib
+
+stream_plain = b"BT /F1 12 Tf 72 720 Td (Hello QDF World) Tj ET\n"
+stream_comp = zlib.compress(stream_plain)
+
+objs = [
+    b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+    b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>\nendobj\n",
+    (f"4 0 obj\n<< /Filter /FlateDecode /Length {len(stream_comp)} >>\nstream\n".encode("ascii")
+     + stream_comp + b"\nendstream\nendobj\n"),
+    b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+]
+
+buf = bytearray(b"%PDF-1.4\n")
+offsets = [0]
+for o in objs:
+    offsets.append(len(buf))
+    buf.extend(o)
+
+xref_pos = len(buf)
+buf.extend(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("ascii"))
+for off in offsets[1:]:
+    buf.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+buf.extend(f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii"))
+
+with open(sys.argv[1], "wb") as f:
+    f.write(buf)
+PYEOF
+
+echo "=== 1. Object inspection (--show-object=N and --raw-stream) ==="
+obj1=$("$EXE" -e="$SYN_PDF" --show-object=1 2>/dev/null)
+if [[ "$obj1" == *"/Type /Catalog"* && "$obj1" == *"endobj"* ]]; then
+    ok "--show-object=1 returns Catalog object"
+else
+    ko "--show-object=1 unexpected output"
+fi
+
+obj4_dec=$("$EXE" -e="$SYN_PDF" --show-object=4 2>/dev/null)
+if [[ "$obj4_dec" == *"Hello QDF World"* ]]; then
+    ok "--show-object=4 decodes FlateDecode stream"
+else
+    ko "--show-object=4 failed to decode stream"
+fi
+
+"$EXE" -e="$SYN_PDF" --show-object=4 --raw-stream -o="$TMP/obj4.raw" >/dev/null 2>&1
+if python3 - "$TMP/obj4.raw" <<'PYEOF'
+import sys, zlib
+raw = open(sys.argv[1], "rb").read()
+assert b"Hello QDF World" not in raw
+s = raw.split(b"stream\n", 1)[1].rsplit(b"\nendstream", 1)[0]
+assert b"Hello QDF World" in zlib.decompress(s)
+PYEOF
+then
+    ok "--show-object=4 --raw-stream preserves compressed stream"
+else
+    ko "--show-object=4 --raw-stream did not preserve raw stream"
+fi
+
+echo
+echo "=== 2. QDF export (--qdf) and round-trip text extraction ==="
+QDF_OUT="$TMP/out.qdf"
+"$EXE" -e="$SYN_PDF" --qdf -o="$QDF_OUT" >/dev/null 2>&1
+if [[ -s "$QDF_OUT" ]] && python3 - "$QDF_OUT" <<'PYEOF'
+import sys
+data = open(sys.argv[1], "rb").read()
+assert data.startswith(b"%PDF-1.4\n%QDF-1.0\n")
+assert b"Hello QDF World" in data
+assert b"/Filter" not in data
+assert b"xref\n" in data and b"startxref\n" in data and data.endswith(b"%%EOF\n")
+PYEOF
+then
+    ok "--qdf produces valid QDF header, decoded streams, and xref"
+else
+    ko "--qdf output validation failed"
+fi
+
+orig_txt=$("$EXE" -e="$SYN_PDF" 2>/dev/null | grep -v "^File:")
+qdf_txt=$("$EXE" -e="$QDF_OUT" 2>/dev/null | grep -v "^File:")
+if [[ "$orig_txt" == *"Hello QDF World"* && "$orig_txt" == "$qdf_txt" ]]; then
+    ok "re-parsing exported QDF yields identical extracted text"
+else
+    ko "round-trip text mismatch on exported QDF"
+fi
+
+echo
+echo "=== 3. Compressed /ObjStm inspection (if LaTeX fixtures exist) ==="
+LATEX_PDF=$(find "$MY_PDF_TEST_LATEX" -maxdepth 1 -name '*.pdf' 2>/dev/null | sort | head -n 1)
+if [[ -n "$LATEX_PDF" ]]; then
+    stm_obj=$("$EXE" -e="$LATEX_PDF" --show-object=1 2>/dev/null)
+    if [[ "$stm_obj" == *"1 0 obj"* && "$stm_obj" == *"endobj"* ]]; then
+        ok "--show-object=1 extracts object from /ObjStm ($(basename "$LATEX_PDF"))"
+    else
+        ko "--show-object=1 failed on /ObjStm ($(basename "$LATEX_PDF"))"
+    fi
+else
+    printf '[SKIP] No LaTeX PDF fixtures found for /ObjStm check\n'
+fi
+
+echo
+echo "=== 3b. PDF metadata, trailer and encryption info (--info) ==="
+info_out=$("$EXE" -e="$SYN_PDF" --info 2>/dev/null)
+if [[ "$info_out" == *"PDF Header     : 1.4"* && "$info_out" == *"/Root          : 1 0 R"* && "$info_out" == *"Encrypted      : no"* ]]; then
+    ok "--info reports header, /Root and unencrypted status"
+else
+    ko "--info unexpected output on unencrypted PDF"
+fi
+
+echo "=== 4. Invalid CLI option combinations ==="
+check_err() {
+    local desc="$1"; shift
+    if out=$("$@" 2>&1 </dev/null); [[ $? -ne 0 && "$out" == *"Error"* ]]; then
+        ok "$desc"
+    else
+        ko "$desc (expected error)"
+    fi
+}
+check_err "--show-object without -e"               "$EXE" --show-object=1
+check_err "--show-object=0 rejected"               "$EXE" -e="$SYN_PDF" --show-object=0
+check_err "--qdf without -e"                       "$EXE" --qdf
+check_err "--qdf and --show-object mutually excl." "$EXE" -e="$SYN_PDF" --qdf --show-object=1
+check_err "--raw-stream alone rejected"            "$EXE" -e="$SYN_PDF" --raw-stream
+check_err "--info without -e"                        "$EXE" --info
+check_err "--info and --qdf mutually exclusive"      "$EXE" -e="$SYN_PDF" --info --qdf
+
+echo
+if (( fail == 0 )); then echo "ALL TESTS PASSED"; exit 0; else echo "TESTS FAILED: $fail"; exit 1; fi

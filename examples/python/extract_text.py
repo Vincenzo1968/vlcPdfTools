@@ -5,6 +5,8 @@
     python3 extract_text.py folder "word1 word2"     # where the words are found
     python3 extract_text.py folder "pre" --prefix    # words of the text that START with 'pre'
                                                      # (also --suffix, --contains)
+    python3 extract_text.py file.pdf --show-object=1 # inspect indirect object 1
+    python3 extract_text.py file.pdf --qdf           # export entire PDF in QDF mode
 """
 import os
 import sys
@@ -19,14 +21,30 @@ def main(argv):
     flags = [a for a in argv[1:] if a in MODES]
     argv = [argv[0]] + [a for a in argv[1:] if a not in MODES]
     if len(argv) < 2 or len(argv) > 3 or len(flags) > 1 or (flags and len(argv) < 3):
-        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains]]" % argv[0], file=sys.stderr)
+        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf]" % argv[0], file=sys.stderr)
         return 1
     path = argv[1]
-    words = argv[2] if len(argv) == 3 else ""
+    arg2 = argv[2] if len(argv) == 3 else ""
+    is_show_obj = arg2.startswith("--show-object=")
+    is_qdf = (arg2 == "--qdf")
+    is_info = (arg2 == "--info")
+    words = arg2 if (not is_show_obj and not is_qdf and not is_info) else ""
 
     with mp.Context() as ctx:
         print("libvlcpdftools", mp.version(), file=sys.stderr)
         ctx.on_message(lambda lvl, f, m: print("[%s] %s%s" % (("INFO", "WARNING", "ERROR")[lvl], f + ": " if f else "", m), file=sys.stderr))
+        if is_info:
+            sys.stdout.write(ctx.get_pdf_info(path))
+            return 0
+        if is_show_obj:
+            obj_num = int(arg2.split("=", 1)[1])
+            data = ctx.get_object(path, obj_num, decode_stream=True)
+            sys.stdout.buffer.write(data)
+            return 0
+        if is_qdf:
+            data = ctx.export_qdf(path, decode_streams=True)
+            sys.stdout.buffer.write(data)
+            return 0
         ctx.on_file_start(lambda f: print("==", f))
         if words:
             ctx.set_search_words(words)

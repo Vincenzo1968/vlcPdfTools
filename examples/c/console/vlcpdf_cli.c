@@ -99,6 +99,14 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'--show_warnings' (optional)         For each file, print on screen (stderr) the number of parsing warnings written to the errors log file\n");
 	wprintf(L"\n");
+	wprintf(L"'--show-object=N' (optional)         With '-e', inspect and dump indirect object N (1-based), decoding its stream if present\n");
+	wprintf(L"\n");
+	wprintf(L"'--info' (optional)                  With '-e', show PDF header, xref, trailer, encryption algorithm/permissions and /Info metadata\n");
+	wprintf(L"\n");
+	wprintf(L"'--qdf' (optional)                   With '-e', export the entire PDF in QDF mode (decoded streams and recalculated xref)\n");
+	wprintf(L"\n");
+	wprintf(L"'--raw-stream' (optional)            With '--show-object=N' or '--qdf', keep streams raw instead of decoding/decompressing them\n");
+	wprintf(L"\n");
 }
 
 void PrintVersionInfo(void)
@@ -326,6 +334,50 @@ readlongname:
 		else if (wcsncmp(szName, L"show_warnings", CLI_MAX_STR) == 0)
 		{
 			pParams->bShowWarnings = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"raw-stream", CLI_MAX_STR) == 0)
+		{
+			pParams->bRawStream = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"qdf", CLI_MAX_STR) == 0)
+		{
+			pParams->bQdf = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"info", CLI_MAX_STR) == 0)
+		{
+			pParams->bPdfInfo = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"show-object", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"show-object");
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--show-object' requires '=N' (positive integer)\n\n");
+				goto uscita;
+			}
+			int val = 0;
+			for (size_t k = idxEq + 1; pwszOption[k] != L'\0'; k++)
+			{
+				if (pwszOption[k] < L'0' || pwszOption[k] > L'9')
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: invalid object number in '%s'\n\n", pszOption);
+					goto uscita;
+				}
+				val = val * 10 + (pwszOption[k] - L'0');
+			}
+			if (val < 1)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: object number in '--show-object' must be >= 1\n\n");
+				goto uscita;
+			}
+			pParams->showObject = val;
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"extracttextfrom", CLI_MAX_STR) == 0)
@@ -606,6 +658,60 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	if (!(pParams->bOptVersionOrHelp) && (pParams->szPath[0] == '\0' && pParams->szWords[0] != '\0'))
 	{
 		wprintf(L"\n\nError: the folder containing the pdf files must be specified with the option '-p (--path)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->showObject > 0 && pParams->szFilePdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--show-object=N' requires '-e (--extracttextfrom)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->showObject > 0 && (pParams->fromPage > 0 || pParams->toPage > 0))
+	{
+		wprintf(L"\n\nError: '--show-object=N' cannot be combined with '--frompage' or '--topage'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bPdfInfo && pParams->szFilePdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--info' requires '-e (--extracttextfrom)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && (pParams->bPdfInfo + pParams->bQdf + (pParams->showObject > 0 ? 1 : 0)) > 1)
+	{
+		wprintf(L"\n\nError: '--info', '--qdf' and '--show-object=N' are mutually exclusive\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bPdfInfo && (pParams->fromPage > 0 || pParams->toPage > 0))
+	{
+		wprintf(L"\n\nError: '--info' cannot be combined with '--frompage' or '--topage'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bQdf && pParams->szFilePdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--qdf' requires '-e (--extracttextfrom)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bQdf && pParams->showObject > 0)
+	{
+		wprintf(L"\n\nError: '--qdf' and '--show-object=N' are mutually exclusive\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bQdf && (pParams->fromPage > 0 || pParams->toPage > 0))
+	{
+		wprintf(L"\n\nError: '--qdf' cannot be combined with '--frompage' or '--topage'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bRawStream && pParams->showObject <= 0 && !(pParams->bQdf))
+	{
+		wprintf(L"\n\nError: '--raw-stream' requires '--show-object=N' or '--qdf'\n\n");
 		return 0;
 	}
 

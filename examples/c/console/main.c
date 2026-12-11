@@ -187,6 +187,46 @@ static int VLCPDF_CALL MyConsolePasswordCallback(void *pUser,
 // make
 // sudo make install
 
+static int VLCPDF_CALL CliOnObjectData(void *user_data,
+									   const char *file_path,
+									   int32_t obj_num,
+									   int32_t is_stream,
+									   const unsigned char *data,
+									   size_t byte_len)
+{
+	CliOutput *pOut = (CliOutput *)user_data;
+	FILE *fp = (NULL != pOut && NULL != pOut->fpOutput) ? pOut->fpOutput : stdout;
+
+	CLI_UNUSED(file_path);
+	CLI_UNUSED(obj_num);
+	CLI_UNUSED(is_stream);
+
+	if (NULL != data && byte_len > 0)
+	{
+		if (fwrite(data, 1, byte_len, fp) != byte_len)
+			return 0;
+	}
+	return 1;
+}
+
+static int VLCPDF_CALL CliOnQdfData(void *user_data,
+									const char *file_path,
+									const unsigned char *data,
+									size_t byte_len)
+{
+	CliOutput *pOut = (CliOutput *)user_data;
+	FILE *fp = (NULL != pOut && NULL != pOut->fpOutput) ? pOut->fpOutput : stdout;
+
+	CLI_UNUSED(file_path);
+
+	if (NULL != data && byte_len > 0)
+	{
+		if (fwrite(data, 1, byte_len, fp) != byte_len)
+			return 0;
+	}
+	return 1;
+}
+
 int main(int argc, char **argv)
 {
 	int retValue = EXIT_SUCCESS;
@@ -266,7 +306,25 @@ int main(int argc, char **argv)
 
 	if (cliOptions.szOutputFile[0] != '\0')
 	{
-		if (!MakeAndOpenOutputFile(cliOptions.szOutputFile, &(cliOutput.fpOutput)))
+		if (cliOptions.showObject > 0 || cliOptions.bQdf)
+		{
+			FILE *fpCheck = fopen(cliOptions.szOutputFile, "rb");
+			if (NULL != fpCheck)
+			{
+				fclose(fpCheck);
+				fprintf(stderr, "ERROR: the specified output file already exists.\n");
+				retValue = EXIT_FAILURE;
+				goto uscita;
+			}
+			cliOutput.fpOutput = fopen(cliOptions.szOutputFile, "wb");
+			if (NULL == cliOutput.fpOutput)
+			{
+				fprintf(stderr, "ERROR: unable to create output file '%s'.\n", cliOptions.szOutputFile);
+				retValue = EXIT_FAILURE;
+				goto uscita;
+			}
+		}
+		else if (!MakeAndOpenOutputFile(cliOptions.szOutputFile, &(cliOutput.fpOutput)))
 		{
 			retValue = EXIT_FAILURE;
 			goto uscita;
@@ -311,12 +369,40 @@ int main(int argc, char **argv)
 		vlcpdf_SetWordFoundCallback(ctx, CliOnWordFound, &cliOutput);
 	}
 
-	wprintf(L"\n");
-
-	if (cliOptions.szFilePdf[0] != '\0')
-		status = vlcpdf_ProcessFile(ctx, cliOptions.szFilePdf);
+	if (cliOptions.bPdfInfo)
+	{
+		char *pszInfo = NULL;
+		fflush(stdout);
+		status = vlcpdf_GetPdfInfo(ctx, cliOptions.szFilePdf, &pszInfo);
+		if (VLCPDF_OK == status && NULL != pszInfo)
+		{
+			FILE *fp = (NULL != cliOutput.fpOutput) ? cliOutput.fpOutput : stdout;
+			fwrite(pszInfo, 1, strlen(pszInfo), fp);
+			fflush(fp);
+			vlcpdf_Free(pszInfo);
+		}
+	}
+	else if (cliOptions.bQdf)
+	{
+		fflush(stdout);
+		status = vlcpdf_ExportQdf(ctx, cliOptions.szFilePdf, cliOptions.bRawStream ? 0 : 1, CliOnQdfData, &cliOutput);
+		fflush(stdout);
+	}
+	else if (cliOptions.showObject > 0)
+	{
+		fflush(stdout);
+		status = vlcpdf_GetObject(ctx, cliOptions.szFilePdf, cliOptions.showObject, cliOptions.bRawStream ? 0 : 1, CliOnObjectData, &cliOutput);
+		fflush(stdout);
+	}
 	else
-		status = vlcpdf_ProcessDirectory(ctx, cliOptions.szPath, !(cliOptions.bNoSubDirs));
+	{
+		wprintf(L"\n");
+
+		if (cliOptions.szFilePdf[0] != '\0')
+			status = vlcpdf_ProcessFile(ctx, cliOptions.szFilePdf);
+		else
+			status = vlcpdf_ProcessDirectory(ctx, cliOptions.szPath, !(cliOptions.bNoSubDirs));
+	}
 
 	switch (status)
 	{
