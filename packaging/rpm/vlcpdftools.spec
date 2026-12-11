@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.1.1
+Version:        1.1.2
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -72,6 +72,9 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Fri Dec 11 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.2-1
+- Fix out-of-bounds read in the Tamil/Bengali two-part vowel sign filter
+
 * Thu Dec 10 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.1-1
 - Format C/H source files to Allman style with tabs
 
