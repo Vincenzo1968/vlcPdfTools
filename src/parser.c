@@ -8684,6 +8684,46 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 				}
 			}
 
+			// ISOLATED DROP-CAP (CAPILETTERA) MERGE:
+			// Merge a single uppercase consonant (or U) isolated on its own line
+			// when followed on the next line by a lowercase word (e.g. "D\nopo" -> "dopo").
+			if ((c == L'\n' || c == L'\r') && pParams->idxCurrentWordChar == 1 && k > 0)
+			{
+				wchar_t cPrev = pSearchText[k - 1];
+				int bAtLineStart = (k == 1 || pSearchText[k - 2] == L'\n' || pSearchText[k - 2] == L'\r');
+
+				if (bAtLineStart && iswupper(cPrev) && !IS_ASIAN_SCRIPT(cPrev))
+				{
+					wchar_t cUp = towupper(cPrev);
+					int bStandaloneVowel = (cUp == L'A' || cUp == L'E' || cUp == L'I' || cUp == L'O' ||
+											cUp == 0x00C0 || cUp == 0x00C1 || cUp == 0x00C8 || cUp == 0x00C9 ||
+											cUp == 0x00CC || cUp == 0x00CD || cUp == 0x00D2 || cUp == 0x00D3);
+
+					if (!bStandaloneVowel)
+					{
+						size_t j = k + 1;
+						while (j < searchTextLength &&
+							   (pSearchText[j] == L'\n' || pSearchText[j] == L'\r' ||
+								pSearchText[j] == L' ' || pSearchText[j] == L'\t'))
+						{
+							j++;
+						}
+
+						if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+						{
+							pParams->pwszPreviousWord[0] = pParams->pwszCurrentWord[0];
+							pParams->pwszPreviousWord[1] = L'\0';
+							pParams->idxPreviousWordChar = 1;
+
+							pParams->idxCurrentWordChar = 0;
+							pParams->pwszCurrentWord[0] = L'\0';
+							pParams->bStateSillab = 1;
+							continue;
+						}
+					}
+				}
+			}
+
 			c = towlower(c);
 
 			// BUG C: flush of the CJK run before entering a branch

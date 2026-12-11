@@ -117,6 +117,11 @@ build_gs(d + "/gs_font_key_first.pdf", b"<< /LW 2 /Font [7 0 R 12] /D [[3] 0] >>
 build_gs(d + "/gs_font_nested.pdf",
          b"<< /Type /ExtGState /SMask << /Type /Mask /S /Alpha >> /Font [7 0 R 12] >>", gs_content)
 
+# Isolated drop-cap merge during search indexing (consonant vs standalone vowel)
+build(d + "/drop_cap.pdf",
+      b"BT /F1 24 Tf 10 700 Td (D) Tj /F1 12 Tf 20 -10 Td (opo due anni) Tj "
+      b"/F1 24 Tf -20 -40 Td (\\310) Tj /F1 12 Tf 20 0 Td (scattata la caccia) Tj ET")
+
 # For --show_errors: a file that is not a PDF
 open(d + "/not_a_pdf.pdf", "wb").write(b"this is not a PDF\n")
 
@@ -185,6 +190,23 @@ check gs_font          "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_real     "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_key_first "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_nested   "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
+
+# Isolated drop-cap search checks
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+dc_out=$("$EXE" -p="$WORK/drop_cap.pdf" -w="dopo scattata èscattata" 2>"$WORK/drop_cap.err")
+dc_ok=1
+printf '%s\n' "$dc_out" | grep -Fq "Key 'dopo' found on page 1" || dc_ok=0
+printf '%s\n' "$dc_out" | grep -Fq "Key 'scattata' found on page 1" || dc_ok=0
+printf '%s\n' "$dc_out" | grep -Fq "Key 'èscattata' found" && dc_ok=0
+[ -s "$WORK/drop_cap.err" ] && dc_ok=0
+if [ $dc_ok -eq 1 ]; then
+	echo "PASS: drop_cap"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: drop_cap"
+	printf '%s\n' "$dc_out" | sed 's/^/      /'
+	FAIL=$((FAIL + 1))
+fi
 
 # result NAME CONDITION_OK [DETAIL]
 result() {
