@@ -40,6 +40,9 @@ VlcPdfTools is a structural text parser, not a PDF page renderer or an OCR appli
 - Intelligent block-analysis for multi-column layouts and rotated text.
 - Native, clean handling of bidirectional (Bidi) text for RTL languages without invisible control-character pollution.
 - Accurate reconstruction of complex scripts (e.g., Indic ligatures, Arabic lam-alef connections).
+- Inspect PDF header version, `xref` type, `trailer` entries, encryption algorithm/permissions (even on encrypted PDFs without a password), and `/Info` metadata (`--info`).
+- Extract and inspect individual indirect objects (including objects compressed inside `/ObjStm`), automatically decoding streams or keeping them raw (`--show-object=N`, `--raw-stream`).
+- Export an entire PDF document in human-readable QDF mode with decoded streams, updated `/Length` entries, and a recalculated byte-exact `xref` table (`--qdf`).
 
 ## Prebuilt Packages & Distribution Repositories
 
@@ -181,20 +184,44 @@ In the library the same feature is the option `VLCPDF_OPT_MATCH_MODE` (`VLCPDF_M
 
 ### Inspect PDF structure, encryption, objects, and export QDF
 
-Show PDF header version, xref type, trailer entries, encryption algorithm/permissions (works on encrypted PDFs even without a password), and `/Info` metadata:
+**1. Document, trailer, and encryption diagnostics (`--info`)**
+
+Show PDF header version, `xref` type (classic table vs. Cross-Reference Stream), trailer entries (`/Root`, `/Info`, `/Encrypt`, `/Prev`, `/ID`), encryption algorithm and decoded `/P` permissions (works on encrypted PDFs even without a password), and `/Info` metadata:
 
 ```bash
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --info
 ```
 
-Inspect a single indirect object (including objects compressed inside `/ObjStm`), decoding its stream automatically (or keep it compressed with `--raw-stream`):
+Example output:
+
+```text
+=== PDF INFORMATION ===
+File           : /path/to/document.pdf
+File Size      : 10266 bytes
+PDF Header     : 1.5
+Total Objects  : 23 (Trailer /Size: 23)
+
+=== XREF & TRAILER ===
+XRef Type      : Cross-Reference Stream (obj 22, offset 9933)
+/Root          : 20 0 R
+/Info          : 21 0 R
+
+=== ENCRYPTION ===
+Encrypted      : no
+```
+
+**2. Single indirect object inspection (`--show-object=N` and `--raw-stream`)**
+
+Extract and display any indirect object by 1-based object number (including objects compressed inside `/ObjStm` containers). Streams are decrypted and decompressed automatically unless `--raw-stream` is passed:
 
 ```bash
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3 --raw-stream
 ```
 
-Export an entire PDF in QDF mode (decoded streams, updated `/Length` entries, and a recalculated byte-exact `xref` table):
+**3. Full QDF export (`--qdf`)**
+
+Export the entire PDF in human-readable QDF mode (`%PDF-1.4` / `%QDF-1.0`), expanding `/ObjStm` containers, decoding streams, updating stream dictionaries (`/Length` recalculated, `/Filter` removed), and generating a byte-exact `xref` table:
 
 ```bash
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --qdf --outputfile="document.qdf"
@@ -252,6 +279,16 @@ gcc my_app.c \$(pkg-config --cflags --libs vlcpdftools) -o my_app
 ```
 
 *(If `/usr/local/lib` is not in your dynamic linker cache on Linux, run `sudo ldconfig` once after installation).*
+
+### Inspection & QDF API Functions (`v1.2.0+`)
+
+In addition to text extraction and keyword search, `libvlcpdftools` exposes three functions across C, C++, C#, and Python:
+
+| Feature | C API (`vlcpdftools.h`) | C++ (`vlcpdftools.hpp`) | C# (`VlcPdfTools.cs`) | Python (`vlcpdftools.py`) |
+| :--- | :--- | :--- | :--- | :--- |
+| PDF trailer & encryption report | `vlcpdf_GetPdfInfo()` | `ctx.getPdfInfo()` | `ctx.GetPdfInfo()` | `ctx.get_pdf_info()` |
+| Single object extraction | `vlcpdf_GetObject()` | `ctx.getObject()` | `ctx.GetObject()` | `ctx.get_object()` |
+| Full QDF export | `vlcpdf_ExportQdf()` | `ctx.exportQdf()` | `ctx.ExportQdf()` | `ctx.export_qdf()` |
 
 ### Multi-Language Examples
 
