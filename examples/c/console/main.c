@@ -407,7 +407,12 @@ int main(int argc, char **argv)
 	switch (status)
 	{
 	case VLCPDF_OK:
-	case VLCPDF_ERR_ENCRYPTED: // saltato per la password: l'avviso e' gia' stato mostrato da CliOnMessage
+		break;
+	case VLCPDF_ERR_ENCRYPTED:
+		if (cliOptions.bQdf || cliOptions.showObject > 0)
+		{
+			retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
+		}
 		break;
 	case VLCPDF_ERR_FILE_ERRORS:
 		retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
@@ -429,6 +434,10 @@ uscita:
 	{
 		fclose(cliOutput.fpOutput);
 		cliOutput.fpOutput = NULL;
+	}
+	if (retValue != EXIT_SUCCESS && (cliOptions.bQdf || cliOptions.showObject > 0) && cliOptions.szOutputFile[0] != '\0')
+	{
+		remove(cliOptions.szOutputFile);
 	}
 
 	// Rilascio del provider globale OpenSSL: a questo punto tutte le elaborazioni crittografiche sono terminate.

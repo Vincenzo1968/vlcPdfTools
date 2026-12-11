@@ -144,6 +144,61 @@ else
     ko "--info unexpected output on unencrypted PDF"
 fi
 
+echo "=== 3c. Encrypted PDF QDF export and object inspection ==="
+if command -v qpdf >/dev/null 2>&1; then
+    ENC_EMPTY="$TMP/enc_empty.pdf"
+    ENC_USER="$TMP/enc_user.pdf"
+    qpdf --encrypt "" "owner123" 256 -- "$SYN_PDF" "$ENC_EMPTY" >/dev/null 2>&1
+    qpdf --encrypt "user123" "owner123" 256 -- "$SYN_PDF" "$ENC_USER" >/dev/null 2>&1
+
+    QDF_ENC_OUT="$TMP/out_enc.qdf"
+    if "$EXE" -e="$ENC_EMPTY" --qdf -o="$QDF_ENC_OUT" >/dev/null 2>&1 && [[ -s "$QDF_ENC_OUT" ]]; then
+        if python3 - "$QDF_ENC_OUT" <<'PYEOF'
+import sys
+data = open(sys.argv[1], "rb").read()
+assert b"4 0 obj" in data
+assert b"Hello QDF World" in data
+assert b"/Encrypt" not in data
+assert b"/Filter" not in data
+PYEOF
+        then
+            ok "--qdf on empty-password encrypted PDF preserves object 4 and decrypts stream"
+        else
+            ko "--qdf on empty-password encrypted PDF lost object 4 or left /Encrypt"
+        fi
+    else
+        ko "--qdf failed on empty-password encrypted PDF"
+    fi
+
+    obj4_enc=$("$EXE" -e="$ENC_EMPTY" --show-object=4 2>/dev/null)
+    if [[ "$obj4_enc" == *"Hello QDF World"* ]]; then
+        ok "--show-object=4 decrypts and decodes encrypted stream"
+    else
+        ko "--show-object=4 failed on empty-password encrypted PDF"
+    fi
+
+    QDF_FAIL_OUT="$TMP/should_not_exist.qdf"
+    "$EXE" -e="$ENC_USER" --qdf -o="$QDF_FAIL_OUT" >/dev/null 2>&1 </dev/null
+    rc_qdf=$?
+    if (( rc_qdf != 0 )) && [[ ! -e "$QDF_FAIL_OUT" ]]; then
+        ok "--qdf with non-empty user password and no tty exits non-zero and leaves no partial file"
+    else
+        ko "--qdf with non-empty user password without tty should fail cleanly (rc=$rc_qdf)"
+    fi
+
+    "$EXE" -e="$ENC_USER" --show-object=4 >/dev/null 2>&1 </dev/null
+    rc_obj=$?
+    if (( rc_obj != 0 )); then
+        ok "--show-object=4 with non-empty user password and no tty exits non-zero"
+    else
+        ko "--show-object=4 with non-empty user password without tty should fail cleanly"
+    fi
+else
+    printf '[SKIP] qpdf not found; skipping encrypted QDF regression checks
+'
+fi
+
+echo
 echo "=== 4. Invalid CLI option combinations ==="
 check_err() {
     local desc="$1"; shift

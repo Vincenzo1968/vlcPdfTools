@@ -1,3 +1,11 @@
+vlcpdftools (1.2.1-1) unstable; urgency=medium
+
+  * Fix authentication and stream decryption for encrypted PDFs in --qdf and
+    --show-object=N (including non-empty user password prompt and non-zero exit
+    status without a tty).
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Fri, 11 Dec 2026 23:15:00 +0100
+
 vlcpdftools (1.2.0-1) unstable; urgency=medium
 
   * Add indirect object inspection (--show-object=N, --raw-stream,

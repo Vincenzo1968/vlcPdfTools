@@ -16022,6 +16022,12 @@ int contentkeydict(Params *pParams)
 		return 0;
 	}
 
+	if (NULL != pParams->myDataDecodeParams.pszKey)
+	{
+		free(pParams->myDataDecodeParams.pszKey);
+		pParams->myDataDecodeParams.pszKey = NULL;
+	}
+
 	return 1;
 }
 
@@ -26759,6 +26765,8 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 	}
 	strncpy(pParams->szFileName, pszFileName, PATH_MAX - 1);
 	pParams->szFileName[PATH_MAX - 1] = '\0';
+	strncpy(pParams->szFilePdf, pszFileName, sizeof(pParams->szFilePdf) - 1);
+	pParams->szFilePdf[sizeof(pParams->szFilePdf) - 1] = '\0';
 	pParams->nFileErrorCount = 0;
 	pParams->nFileWarningCount = 0;
 
@@ -26815,6 +26823,27 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 			pParams->myObjsTable[pParams->myPdfTrailer.Root.Number]->Obj.Offset <= 0)
 		{
 			RecoverTrailerFromPrescan(pParams);
+		}
+	}
+
+	if (pParams->myPdfTrailer.Encrypt.Number > 0)
+	{
+		pParams->bOnParseEncryptObject = 1;
+		if (!ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number))
+		{
+			snprintf(pParams->szError, 8192, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
+			myShowErrorMessage(pParams, pParams->szError, 1);
+		}
+		pParams->bOnParseEncryptObject = 0;
+	}
+
+	if (pParams->isEncrypted)
+	{
+		if (!AuthenticateCurrentPdf(pParams))
+		{
+			mynumstacklist_Free(&(pParams->myNumStack));
+			retValue = 0;
+			goto uscita_single;
 		}
 	}
 
@@ -26890,6 +26919,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 	}
 
 	mynumstacklist_Free(&(pParams->myNumStack));
+
 	if (objNum < 1 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile ||
 		NULL == pParams->myObjsTable[objNum] ||
 		(OBJ_TYPE_IN_USE != pParams->myObjsTable[objNum]->Obj.Type && OBJ_TYPE_STREAM != pParams->myObjsTable[objNum]->Obj.Type))
@@ -26922,6 +26952,13 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 	{
 		uint32_t uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
 		uint32_t uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
+
+		pParams->pReadNextChar = ReadNextChar;
+		mystringqueuelist_Free(&(pParams->CurrentContent.queueFilters));
+		mydictionaryqueuelist_Free(&(pParams->CurrentContent.decodeParms));
+		memset(&(pParams->CurrentContent), 0, sizeof(pParams->CurrentContent));
+		mystringqueuelist_Init(&(pParams->CurrentContent.queueFilters));
+		mydictionaryqueuelist_Init(&(pParams->CurrentContent.decodeParms), 1, 1);
 
 		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
 		{
@@ -27064,6 +27101,13 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 		}
 	}
 uscita_single:
+	if (NULL != pParams->myDataDecodeParams.pszKey)
+	{
+		free(pParams->myDataDecodeParams.pszKey);
+		pParams->myDataDecodeParams.pszKey = NULL;
+	}
+	mystringqueuelist_Free(&(pParams->CurrentContent.queueFilters));
+	mydictionaryqueuelist_Free(&(pParams->CurrentContent.decodeParms));
 	if (NULL != pszDecodedStream)
 		free(pszDecodedStream);
 	if (NULL != pRawStream)
@@ -27545,6 +27589,8 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 
 	strncpy(pParams->szFileName, pszFileName, PATH_MAX - 1);
 	pParams->szFileName[PATH_MAX - 1] = '\0';
+	strncpy(pParams->szFilePdf, pszFileName, sizeof(pParams->szFilePdf) - 1);
+	pParams->szFilePdf[sizeof(pParams->szFilePdf) - 1] = '\0';
 	pParams->nFileErrorCount = 0;
 	pParams->nFileWarningCount = 0;
 
@@ -27601,6 +27647,27 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 			pParams->myObjsTable[pParams->myPdfTrailer.Root.Number]->Obj.Offset <= 0)
 		{
 			RecoverTrailerFromPrescan(pParams);
+		}
+	}
+
+	if (pParams->myPdfTrailer.Encrypt.Number > 0)
+	{
+		pParams->bOnParseEncryptObject = 1;
+		if (!ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number))
+		{
+			snprintf(pParams->szError, 8192, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
+			myShowErrorMessage(pParams, pParams->szError, 1);
+		}
+		pParams->bOnParseEncryptObject = 0;
+	}
+
+	if (pParams->isEncrypted)
+	{
+		if (!AuthenticateCurrentPdf(pParams))
+		{
+			mynumstacklist_Free(&(pParams->myNumStack));
+			retValue = 0;
+			goto uscita_qdf;
 		}
 	}
 
@@ -27732,6 +27799,13 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 		uint32_t uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
 		uint32_t uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
 
+		pParams->pReadNextChar = ReadNextChar;
+		mystringqueuelist_Free(&(pParams->CurrentContent.queueFilters));
+		mydictionaryqueuelist_Free(&(pParams->CurrentContent.decodeParms));
+		memset(&(pParams->CurrentContent), 0, sizeof(pParams->CurrentContent));
+		mystringqueuelist_Init(&(pParams->CurrentContent.queueFilters));
+		mydictionaryqueuelist_Init(&(pParams->CurrentContent.decodeParms), 1, 1);
+
 		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
 		{
 			pParams->blockLen = (pParams->pMyBlockSrc = NULL, fread(pParams->myBlock, 1, BLOCK_SIZE, pParams->fp));
@@ -27803,8 +27877,11 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 				}
 				else
 				{
+					snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: failed to decode stream for object %u.\n", objNum);
+					myShowErrorMessage(pParams, pParams->szError, 1);
 					free(pDictBuf);
-					continue;
+					retValue = 0;
+					goto uscita_qdf;
 				}
 			}
 			else
@@ -27923,6 +28000,13 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	}
 
 uscita_qdf:
+	if (NULL != pParams->myDataDecodeParams.pszKey)
+	{
+		free(pParams->myDataDecodeParams.pszKey);
+		pParams->myDataDecodeParams.pszKey = NULL;
+	}
+	mystringqueuelist_Free(&(pParams->CurrentContent.queueFilters));
+	mydictionaryqueuelist_Free(&(pParams->CurrentContent.decodeParms));
 	if (NULL != pXrefOffsets)
 		free(pXrefOffsets);
 	if (NULL != pInUseFlags)
@@ -28244,6 +28328,8 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 
 	strncpy(pParams->szFileName, pszFileName, PATH_MAX - 1);
 	pParams->szFileName[PATH_MAX - 1] = '\0';
+	strncpy(pParams->szFilePdf, pszFileName, sizeof(pParams->szFilePdf) - 1);
+	pParams->szFilePdf[sizeof(pParams->szFilePdf) - 1] = '\0';
 	pParams->nFileErrorCount = 0;
 	pParams->nFileWarningCount = 0;
 
