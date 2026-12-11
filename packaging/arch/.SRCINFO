@@ -19,6 +19,6 @@ pkgbase = vlcpdftools
 	depends = zlib
 	source = vlcpdftools-1.2.2.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v1.2.2.tar.gz
 
-	sha256sums = ec7084414a7f3fe5a7a73f564ac787f22b791748c63c5d4be2aaeb054e672476
+	sha256sums = 86012276ae7091654140ab729e640d57e139edbefe802ec13cf9dbc2de5f8b6c
 
 pkgname = vlcpdftools
