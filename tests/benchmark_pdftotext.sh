@@ -3,15 +3,19 @@ set -u
 
 # ==============================================================================
 # Benchmark: vlcpdftools vs pdftotext (Poppler)
-# Uso: ./benchmark_pdftotext.sh <cartella_pdf> [-o=N]
+# Uso: ./benchmark_pdftotext.sh <cartella_pdf> [-o=N] [--first-pdftotext]
 # ==============================================================================
 
 PDF_DIR=""
 MAX_PAGES=""
+FIRST_PDFTOTEXT=0
 
 # Parsing degli argomenti da riga di comando
 for arg in "$@"; do
     case "$arg" in
+        --first-pdftotext)
+            FIRST_PDFTOTEXT=1
+            ;;
         -o=*)
             MAX_PAGES="${arg#*=}"
             if ! [[ "$MAX_PAGES" =~ ^[1-9][0-9]*$ ]]; then
@@ -24,7 +28,7 @@ for arg in "$@"; do
                 PDF_DIR="$arg"
             else
                 echo "Errore: parametro non riconosciuto '$arg'."
-                echo "Uso: $0 <cartella_pdf> [-o=N]"
+                echo "Uso: $0 <cartella_pdf> [-o=N] [--first-pdftotext]"
                 exit 1
             fi
             ;;
@@ -32,7 +36,7 @@ for arg in "$@"; do
 done
 
 if [ -z "$PDF_DIR" ] || [ ! -d "$PDF_DIR" ]; then
-    echo "Uso: $0 <cartella_pdf> [-o=N]"
+    echo "Uso: $0 <cartella_pdf> [-o=N] [--first-pdftotext]"
     exit 1
 fi
 
@@ -80,6 +84,7 @@ fi
 # Directory temporanea per log e output
 TMP_DIR=$(mktemp -d /tmp/vlc_bench_XXXXXX)
 trap 'rm -rf "$TMP_DIR"' EXIT
+trap 'echo -e "\nBenchmark interrotto dall\x27utente."; exit 130' INT TERM
 
 VLC_TIMES_LOG="$TMP_DIR/vlc_times.log"
 VLC_ERRORS_LOG="$TMP_DIR/vlc_errors.log"
@@ -97,11 +102,23 @@ if [ -n "$MAX_PAGES" ]; then
     PDF_PAGE_ARGS=("-f" "1" "-l" "$MAX_PAGES")
 fi
 
+svuota_cache() {
+    echo "Sto svuotando la cache dei file per $1"
+    sync
+    if [ -w /proc/sys/vm/drop_caches ]; then
+        echo 3 > /proc/sys/vm/drop_caches
+    else
+        sudo sh -c "sync; echo 3 > /proc/sys/vm/drop_caches" 2>/dev/null || echo "Attenzione: permessi insuf. per svuotare la cache."
+    fi
+}
+
 # ==============================================================================
-# [1/2] Benchmark vlcpdftools
+run_vlcpdftools() {
+local step_lbl="$1"
 # ==============================================================================
 echo ""
-echo "=== [1/2] vlcpdftools (estrazione testo file per file) ==="
+echo "=== [$step_lbl] vlcpdftools (estrazione testo file per file) ==="
+svuota_cache "vlcpdftools"
 
 VLC_OK=0
 VLC_ERR=0
@@ -113,9 +130,6 @@ for file in "${PDF_FILES[@]}"; do
     REL_PATH="${file#$ABS_PDF_DIR/}"
     printf "\r[%d/%d] vlcpdftools -> %-60.60s" "$IDX" "$TOTAL_FILES" "$REL_PATH"
 
-    # Salva dimensione file in byte per la classifica dei più grandi
-    FILE_SIZE=$(stat -c%s "$file" 2>/dev/null || echo 0)
-    printf "%s\t%s\n" "$FILE_SIZE" "$file" >> "$VLC_SIZES_LOG"
 
     TIME_OUT="$TMP_DIR/time_vlc.txt"
     START_NS=$(date +%s%N)
@@ -142,10 +156,14 @@ done
 echo ""
 
 # ==============================================================================
-# [2/2] Benchmark pdftotext
+}
+
+run_pdftotext() {
+local step_lbl="$1"
 # ==============================================================================
 echo ""
-echo "=== [2/2] pdftotext (estrazione testo file per file) ==="
+echo "=== [$step_lbl] pdftotext (estrazione testo file per file) ==="
+svuota_cache "pdftotext"
 
 PDF_OK=0
 PDF_ERR=0
@@ -179,6 +197,20 @@ done
 echo ""
 
 # ==============================================================================
+}
+
+for f in "${PDF_FILES[@]}"; do
+    printf "%s\t%s\n" "$(stat -c%s "$f" 2>/dev/null || echo 0)" "$f" >> "$VLC_SIZES_LOG"
+done
+
+if [ "$FIRST_PDFTOTEXT" -eq 1 ]; then
+    run_pdftotext "1/2"
+    run_vlcpdftools "2/2"
+else
+    run_vlcpdftools "1/2"
+    run_pdftotext "2/2"
+fi
+
 # Calcolo statistiche e stampa tabelle
 # ==============================================================================
 calc_rss_stats() {
@@ -245,6 +277,28 @@ BEGIN {
 # Report diagnostico vlcpdftools
 # ==============================================================================
 echo ""
+stampa_hardware() {
+    local cpu_model ram_tot dev_part dev_base disk_model disk_type
+    cpu_model=$(awk -F": " "/model name/ {print \$2; exit}" /proc/cpuinfo 2>/dev/null)
+    [ -z "$cpu_model" ] && cpu_model="Sconosciuto"
+    ram_tot=$(free -h 2>/dev/null | awk "/^Mem:/ {print \$2}")
+    [ -z "$ram_tot" ] && ram_tot="Sconosciuta"
+    dev_part=$(df -P "$ABS_PDF_DIR" 2>/dev/null | awk "NR==2 {print \$1}")
+    dev_base=$(lsblk -no PKNAME "$dev_part" 2>/dev/null | head -n1)
+    [ -z "$dev_base" ] && dev_base=$(basename "$dev_part" | sed -E "s/p?[0-9]+$//")
+    if [ -n "$dev_base" ] && [ -b "/dev/$dev_base" ]; then
+        disk_model=$(lsblk -no MODEL "/dev/$dev_base" 2>/dev/null | xargs)
+        if [ "$(cat "/sys/block/$dev_base/queue/rotational" 2>/dev/null)" = "0" ]; then
+            disk_type="SSD"
+        else
+            disk_type="HDD"
+        fi
+    fi
+    printf "Processore   : %s (%s core)\n" "$cpu_model" "$CPU_COUNT"
+    printf "Memoria RAM  : %s\n" "$ram_tot"
+    printf "Disco fisso  : %s [%s] (%s)\n" "${disk_model:-Sconosciuto}" "${disk_type:-N/D}" "$dev_part"
+}
+
 echo "================================================================================"
 echo "1. TOP 5 FILE PIÙ LENTI (vlcpdftools)"
 echo "================================================================================"
@@ -277,4 +331,10 @@ if [ -s "$VLC_ERRORS_LOG" ]; then
 else
     echo "Nessun errore riscontrato."
 fi
+echo "================================================================================"
+echo ""
+echo "================================================================================"
+echo "4. SPECIFICHE HARDWARE DI TEST"
+echo "================================================================================"
+stampa_hardware
 echo "================================================================================"

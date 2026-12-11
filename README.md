@@ -8,7 +8,7 @@
 [![Dependencies: zlib | OpenSSL 3](https://img.shields.io/badge/Dependencies-zlib%20%7C%20OpenSSL%203-orange.svg)](#requirements)
 [![Release](https://img.shields.io/github/v/release/Vincenzo1968/vlcPdfTools?color=brightgreen)](https://github.com)
 [![PDF/A-1b Isartor](https://img.shields.io/badge/PDF%2FA--1b%20Isartor-205%2F205%20passed-success.svg)](#validation-and-robustness)
-[![Outperforms Poppler](https://img.shields.io/badge/Text_Extraction-Outperforms_Poppler-success.svg)](#handling-complex-real-world-layouts)
+[![Outperforms Poppler](https://img.shields.io/badge/Text_Extraction-1.4x_Faster_than_Poppler-success.svg)](#performance-benchmark)
 
 
 A standalone C library and command-line utility for PDF parsing, Unicode text extraction, and direct keyword searching.
@@ -304,6 +304,25 @@ Alla Morcelli Repossi una testimonianza delle Quadre
 <img src="docs/images/chiari_02.png" alt="Text extraction comparison" width="800">
 <br>
 *Figure: VlcPdfTools successfully isolates columns and rotated text, whereas Poppler mixes advertisements with article bodies and loses the reading order.*
+
+## Performance Benchmark
+
+VlcPdfTools was benchmarked against Poppler `pdftotext` on a real-world corpus of **241 PDF files** (up to 51.5 MiB per file, including multi-column newspapers and complex layouts). To ensure a fair disk I/O comparison, the Linux page cache (`drop_caches`) was cleared before each tool run, and tests were executed in both orders (`vlcpdftools` first and `pdftotext` first).
+
+**Test Hardware:** Intel Core i5-3350P @ 3.10 GHz (4 cores), 5.7 GiB RAM, Seagate `ST1000VX013` 7200 RPM HDD.
+
+| Run Order | Tool | Files (OK/Err) | Total Time | Avg / File | Peak RAM (Avg) | Speedup |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **1st `vlcpdftools`** | `vlcpdftools` | 241 / 0 | **156.12 s** | **647.81 ms** | **16.09 MiB** | **1.41x** |
+| | `pdftotext` | 241 / 0 | 219.90 s | 912.44 ms | 20.06 MiB | — |
+| **1st `pdftotext`** | `vlcpdftools` | 241 / 0 | **155.93 s** | **647.02 ms** | **16.10 MiB** | **1.39x** |
+| | `pdftotext` | 241 / 0 | 217.05 s | 900.63 ms | 20.10 MiB | — |
+
+On cold-cache mechanical storage, `vlcpdftools` completes the full extraction **~1.40x faster** than `pdftotext` while using **~20% less average memory**. You can reproduce this benchmark on your own PDF collection with:
+
+```bash
+./tests/benchmark_pdftotext.sh /path/to/pdf-directory
+```
 
 ## Validation and Robustness
 
