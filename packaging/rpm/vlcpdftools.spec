@@ -73,6 +73,9 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 
 %changelog
 * Fri Dec 11 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.3-1
+- Merge isolated drop-cap letters during full-text search indexing
+
+* Fri Dec 11 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.2-1
 - Fix out-of-bounds read in the Tamil/Bengali two-part vowel sign filter
 
 * Thu Dec 10 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.1.1-1
