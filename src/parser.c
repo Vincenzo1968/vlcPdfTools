@@ -7780,12 +7780,13 @@ static void ComposeTamilKannadaMatras(Params *pParams)
 	size_t r = 0, w = 0;
 	while (r < pParams->TextLength)
 	{
-		int bTamilTwoPart = (pParams->pText[r] >= 0x0B95 && pParams->pText[r] <= 0x0BB9 &&
+		int bHasThird = (r + 2 < pParams->TextLength); // pText[r + 2] is valid only if this holds
+		int bTamilTwoPart = (bHasThird && pParams->pText[r] >= 0x0B95 && pParams->pText[r] <= 0x0BB9 &&
 							 (pParams->pText[r + 2] == 0x0BCA || pParams->pText[r + 2] == 0x0BCB || pParams->pText[r + 2] == 0x0BCC));
-		int bBengaliTwoPart = (pParams->pText[r] >= 0x0995 && pParams->pText[r] <= 0x09B9 &&
+		int bBengaliTwoPart = (bHasThird && pParams->pText[r] >= 0x0995 && pParams->pText[r] <= 0x09B9 &&
 							   (pParams->pText[r + 2] == 0x09CB || pParams->pText[r + 2] == 0x09CC));
 
-		if (r + 2 < pParams->TextLength &&
+		if (bHasThird &&
 			pParams->pText[r + 1] == L' ' &&
 			(bTamilTwoPart || bBengaliTwoPart))
 		{
