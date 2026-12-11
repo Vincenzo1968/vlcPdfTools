@@ -26649,6 +26649,36 @@ void set_ZapfDingbats(Params *pParams)
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[254] = 0.918; // a191 ; B 34 99 884 593 ;
 }
 
+static int ObjHasStreamAndCheckImageFilter(FILE *fp, uint32_t offset, int *pbIsImageFilter)
+{
+	unsigned char probe[4096];
+	size_t n;
+	if (pbIsImageFilter)
+		*pbIsImageFilter = 0;
+	if (NULL == fp || fseek(fp, offset, SEEK_SET) != 0)
+		return 0;
+	n = fread(probe, 1, sizeof(probe) - 1, fp);
+	probe[n] = '\0';
+	char *pDict = strstr((char *)probe, "<<");
+	char *pEndObj = strstr((char *)probe, "endobj");
+	char *pStream = strstr((char *)probe, "stream");
+	if (NULL == pDict || NULL == pStream)
+		return 0;
+	if (NULL != pEndObj && pEndObj < pStream)
+		return 0;
+	if (pbIsImageFilter)
+	{
+		if (strstr((char *)probe, "/DCTDecode") != NULL ||
+			strstr((char *)probe, "/JPXDecode") != NULL ||
+			strstr((char *)probe, "/CCITTFaxDecode") != NULL ||
+			strstr((char *)probe, "/JBIG2Decode") != NULL)
+		{
+			*pbIsImageFilter = 1;
+		}
+	}
+	return 1;
+}
+
 int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, int32_t bDecodeStream, vlcpdf_ObjectDataCallback cb, void *user_data)
 {
 	int retValue = 1;
@@ -26735,6 +26765,8 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 	myobjreflist_Init(&(pParams->myXObjRefList));
 	myobjreflist_Init(&(pParams->myFontsRefList));
 	myobjreflist_Init(&(pParams->myGsRefList));
+	memset(&(pParams->myHT_ImageObjs), 0, sizeof(pParams->myHT_ImageObjs));
+	genhtInit(&(pParams->myHT_ImageObjs), GENHT_SIZE, GenStringHashFunc, GenStringCompareFunc);
 
 	if (pParams->pCryptoParams == NULL)
 	{
@@ -26960,7 +26992,9 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 		mystringqueuelist_Init(&(pParams->CurrentContent.queueFilters));
 		mydictionaryqueuelist_Init(&(pParams->CurrentContent.decodeParms), 1, 1);
 
-		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
+		int bIsImageFilter = 0;
+		if (ObjHasStreamAndCheckImageFilter(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, &bIsImageFilter) &&
+			fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
 		{
 			pParams->blockLen = (pParams->pMyBlockSrc = NULL, fread(pParams->myBlock, 1, BLOCK_SIZE, pParams->fp));
 			pParams->blockCurPos = 0;
@@ -26968,11 +27002,13 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 			mynumstacklist_Init(&(pParams->myNumStack));
 			GetNextToken(pParams);
 			pParams->bStreamStateToUnicode = 1;
+			pParams->bSuppressErrors = bIsImageFilter ? 1 : 0;
 			if (contentobj(pParams))
 			{
 				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
 				uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
 			}
+			pParams->bSuppressErrors = 0;
 			mynumstacklist_Free(&(pParams->myNumStack));
 		}
 
@@ -27001,7 +27037,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 			}
 			free(pDictBuf);
 
-			if (bDecodeStream)
+			if (bDecodeStream && !bIsImageFilter)
 			{
 				pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, NULL);
 				if (NULL == pszDecodedStream)
@@ -27176,6 +27212,7 @@ uscita_single:
 	myobjreflist_Free(&(pParams->myXObjRefList));
 	myobjreflist_Free(&(pParams->myFontsRefList));
 	myobjreflist_Free(&(pParams->myGsRefList));
+	genhtFree(&(pParams->myHT_ImageObjs));
 	FreeCryptoInputBuffers(pParams);
 	if (NULL != pParams->pCryptoParams)
 	{
@@ -27558,6 +27595,8 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	myobjreflist_Init(&(pParams->myXObjRefList));
 	myobjreflist_Init(&(pParams->myFontsRefList));
 	myobjreflist_Init(&(pParams->myGsRefList));
+	memset(&(pParams->myHT_ImageObjs), 0, sizeof(pParams->myHT_ImageObjs));
+	genhtInit(&(pParams->myHT_ImageObjs), GENHT_SIZE, GenStringHashFunc, GenStringCompareFunc);
 
 	if (pParams->pCryptoParams == NULL)
 	{
@@ -27806,7 +27845,9 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 		mystringqueuelist_Init(&(pParams->CurrentContent.queueFilters));
 		mydictionaryqueuelist_Init(&(pParams->CurrentContent.decodeParms), 1, 1);
 
-		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
+		int bIsImageFilter = 0;
+		if (ObjHasStreamAndCheckImageFilter(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, &bIsImageFilter) &&
+			fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) == 0)
 		{
 			pParams->blockLen = (pParams->pMyBlockSrc = NULL, fread(pParams->myBlock, 1, BLOCK_SIZE, pParams->fp));
 			pParams->blockCurPos = 0;
@@ -27814,11 +27855,13 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 			mynumstacklist_Init(&(pParams->myNumStack));
 			GetNextToken(pParams);
 			pParams->bStreamStateToUnicode = 1;
+			pParams->bSuppressErrors = bIsImageFilter ? 1 : 0;
 			if (contentobj(pParams))
 			{
 				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
 				uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
 			}
+			pParams->bSuppressErrors = 0;
 			mynumstacklist_Free(&(pParams->myNumStack));
 		}
 
@@ -27847,7 +27890,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 				continue;
 			}
 
-			if (bDecodeStreams)
+			if (bDecodeStreams && !bIsImageFilter)
 			{
 				size_t decSize = 0;
 				unsigned char *pDec = getDecodedStream(pParams, &decSize, NULL);
@@ -28075,6 +28118,7 @@ uscita_qdf:
 	myobjreflist_Free(&(pParams->myXObjRefList));
 	myobjreflist_Free(&(pParams->myFontsRefList));
 	myobjreflist_Free(&(pParams->myGsRefList));
+	genhtFree(&(pParams->myHT_ImageObjs));
 	FreeCryptoInputBuffers(pParams);
 	if (NULL != pParams->pCryptoParams)
 	{
@@ -28297,6 +28341,8 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 	myobjreflist_Init(&(pParams->myXObjRefList));
 	myobjreflist_Init(&(pParams->myFontsRefList));
 	myobjreflist_Init(&(pParams->myGsRefList));
+	memset(&(pParams->myHT_ImageObjs), 0, sizeof(pParams->myHT_ImageObjs));
+	genhtInit(&(pParams->myHT_ImageObjs), GENHT_SIZE, GenStringHashFunc, GenStringCompareFunc);
 
 	if (pParams->pCryptoParams == NULL)
 	{
@@ -28643,6 +28689,7 @@ uscita_info:
 	myobjreflist_Free(&(pParams->myXObjRefList));
 	myobjreflist_Free(&(pParams->myFontsRefList));
 	myobjreflist_Free(&(pParams->myGsRefList));
+	genhtFree(&(pParams->myHT_ImageObjs));
 	FreeCryptoInputBuffers(pParams);
 	if (NULL != pParams->pCryptoParams)
 	{

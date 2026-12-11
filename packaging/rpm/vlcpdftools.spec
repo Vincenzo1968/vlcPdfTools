@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.2.1
+Version:        1.2.2
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -74,6 +74,9 @@ install -Dpm 0644 packaging/debian/vlcpdftools.1 %{buildroot}%{_mandir}/man1/vlc
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Sat Dec 12 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.2.2-1
+- Initialize image hash table and preserve native image streams during QDF export and object inspection
+
 * Fri Dec 11 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.2.1-1
 - Fix authentication and stream decryption for encrypted PDFs in --qdf and --show-object=N
 

@@ -1,3 +1,11 @@
+vlcpdftools (1.2.2-1) unstable; urgency=medium
+
+  * Initialize image hash table and preserve native image streams (/DCTDecode,
+    /JPXDecode, /CCITTFaxDecode, /JBIG2Decode) during QDF export and single
+    object inspection.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Sat, 12 Dec 2026 00:05:00 +0100
+
 vlcpdftools (1.2.1-1) unstable; urgency=medium
 
   * Fix authentication and stream decryption for encrypted PDFs in --qdf and
