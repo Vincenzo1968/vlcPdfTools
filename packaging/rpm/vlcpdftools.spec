@@ -55,11 +55,13 @@ autoreconf -fi
 %make_install
 find %{buildroot} -name "*.la" -delete
 rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
+install -Dpm 0644 packaging/debian/vlcpdftools.1 %{buildroot}%{_mandir}/man1/vlcpdftools.1
 
 %files
 %license LICENSE LICENSES/Unicode-LICENSE.txt LICENSES/Adobe-CMap-Resources-LICENSE.md
 %doc README.md
 %{_bindir}/vlcpdftools
+%{_mandir}/man1/vlcpdftools.1*
 
 %files -n libvlcpdftools
 %license LICENSE LICENSES/Unicode-LICENSE.txt LICENSES/Adobe-CMap-Resources-LICENSE.md

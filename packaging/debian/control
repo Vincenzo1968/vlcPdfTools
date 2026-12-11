@@ -7,9 +7,9 @@ Build-Depends:
  libssl-dev,
  zlib1g-dev,
 Standards-Version: 4.6.2
-Homepage: https://github.com
-Vcs-Browser: https://github.com
-Vcs-Git: https://github.com
+Homepage: https://https://github.com
+Vcs-Browser: https://https://github.com
+Vcs-Git: https://https://github.com.git
 Rules-Requires-Root: no
 
 Package: libvlcpdftools0

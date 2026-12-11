@@ -1,6 +1,9 @@
-Format: https://debian.orgUpstream-Name: vlcpdftools
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: vlcpdftools
 Upstream-Contact: Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>
-Source: https://github.comFiles: *
+Source: https://https://github.com
+
+Files: *
 Copyright: 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>
 License: GPL-3+
 

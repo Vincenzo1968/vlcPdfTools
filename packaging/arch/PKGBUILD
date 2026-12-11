@@ -8,6 +8,7 @@ url="https://github.com/Vincenzo1968/vlcPdfTools"
 license=("GPL-3.0-or-later" "BSD-3-Clause" "Unicode-3.0")
 depends=("glibc" "openssl" "zlib")
 makedepends=("autoconf" "automake" "libtool" "gcc" "make")
+checkdepends=("python")
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=("01e2e7608487e9def6a176a9bf604d973c95bb269dec6c0393b0f4318e9e86fe")
 
@@ -26,6 +27,7 @@ check() {
 package() {
   cd "vlcPdfTools-${pkgver}"
   make DESTDIR="${pkgdir}" install
+  install -Dm644 packaging/debian/vlcpdftools.1 "${pkgdir}/usr/share/man/man1/vlcpdftools.1"
   install -Dm644 LICENSES/Unicode-LICENSE.txt "${pkgdir}/usr/share/licenses/${pkgname}/Unicode-LICENSE.txt"
   install -Dm644 LICENSES/Adobe-CMap-Resources-LICENSE.md "${pkgdir}/usr/share/licenses/${pkgname}/Adobe-CMap-Resources-LICENSE.md"
 }

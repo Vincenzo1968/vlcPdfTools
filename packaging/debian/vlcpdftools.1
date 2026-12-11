@@ -6,10 +6,87 @@ vlcpdftools \- extract Unicode text and search keywords in PDF files
 [\fIOPTIONS\fR]
 .SH DESCRIPTION
 .B vlcpdftools
-is a command-line utility and C library for structural PDF parsing, Unicode text extraction, and direct whole-word or substring searching.
+is a command-line utility and standalone C11 library (\fBlibvlcpdftools\fR) for structural PDF parsing, Unicode text extraction (with CMap, ToUnicode, and bidirectional RTL support), and direct keyword or substring searching across single PDF documents and directory trees.
 .SH OPTIONS
-Run
-.B vlcpdftools --help
-for the full list of supported command-line options.
+At least one action option is required.
+.TP
+.BR \-h ", " \-\-help
+Print usage summary and exit.
+.TP
+.BR \-v ", " \-\-version
+Print version information and exit.
+.TP
+.BR \-e ", " \-\-extracttextfrom =\fIFILE\fR
+Extract Unicode text from the specified PDF \fIFILE\fR and exit.
+.TP
+.BR \-f ", " \-\-frompage =\fINUM\fR
+Start text extraction or search at page \fINUM\fR (1-based).
+.TP
+.BR \-t ", " \-\-topage =\fINUM\fR
+Stop text extraction or search at page \fINUM\fR (inclusive).
+.TP
+.BR \-p ", " \-\-path =\fIPATH\fR
+Specify the input PDF file or directory tree to search.
+.TP
+.BR \-n ", " \-\-nosubdirs
+Limit directory search to the top-level directory specified by \fB\-\-path\fR without recursing into subdirectories.
+.TP
+.BR \-s ", " \-\-sortglyphsbyrow
+Extract text ordered by glyph row coordinates rather than PDF content-stream order.
+.TP
+.BR \-w ", " \-\-words =\fI"WORD1 WORD2 ..."\fR
+Space-separated list of keywords to search for inside the documents selected by \fB\-\-path\fR.
+.TP
+.BR \-o ", " \-\-outputfile =\fIFILE\fR
+Write extracted text or search results to \fIFILE\fR instead of standard output.
+.TP
+.B \-\-prefix
+Partial search mode: match words in the document starting with any word given to \fB\-\-words\fR. Mutually exclusive with \fB\-\-suffix\fR and \fB\-\-contains\fR.
+.TP
+.B \-\-suffix
+Partial search mode: match words in the document ending with any word given to \fB\-\-words\fR. Mutually exclusive with \fB\-\-prefix\fR and \fB\-\-contains\fR.
+.TP
+.B \-\-contains
+Partial search mode: match words in the document containing any word given to \fB\-\-words\fR. Mutually exclusive with \fB\-\-prefix\fR and \fB\-\-suffix\fR.
+.TP
+.B \-\-show_errors
+Print a one-line error count summary to standard error for each file with parsing errors.
+.TP
+.B \-\-show_warnings
+Print a one-line warning count summary to standard error for each file with parsing warnings.
+.SH EXIT STATUS
+.TP
+.B 0
+All files were processed without errors.
+.TP
+.B 1
+Fatal error or invalid command-line arguments.
+.TP
+.B 2
+One or more files could not be processed; remaining files were processed.
+.SH FILES
+.TP
+.I AAA_vlcpdftools_parsing_errors.txt
+Log file created in the current working directory when parsing errors or warnings occur.
+.SH EXAMPLES
+Extract pages 1 to 5 from a PDF document:
+.PP
+.RS
+.B vlcpdftools \-e="/path/to/document.pdf" \-f=1 \-t=5
+.RE
+.PP
+Search for whole words across a directory tree:
+.PP
+.RS
+.B vlcpdftools \-p="/path/to/pdfs" \-w="invoice contract"
+.RE
+.PP
+Search by prefix in a single PDF:
+.PP
+.RS
+.B vlcpdftools \-p="/path/to/book.pdf" \-w="pre inter" \-\-prefix
+.RE
 .SH AUTHOR
 Written by Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>.
+.SH SEE ALSO
+.BR pdftotext (1)
