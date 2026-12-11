@@ -28085,6 +28085,46 @@ static const char *DescribeCryptAlgorithm(const Params *pParams)
 	return "Unknown / Custom Security Handler";
 }
 
+// Copies the values read by ParseEncryptObject (pCryptoParams) into myPdfCryptData, which is what
+// GetPdfInfoText prints. Without this, --info shows V=0, R=0, P=0 for every encrypted file.
+static const char *CryptMethodToFilterName(PdfCryptMethod m)
+{
+	switch (m)
+	{
+	case PDF_CRYPT_AESV2:
+		return "/AESV2";
+	case PDF_CRYPT_AESV3:
+		return "/AESV3";
+	case PDF_CRYPT_RC4:
+		return "/V2";
+	case PDF_CRYPT_NONE:
+		return "/Identity";
+	default:
+		return "";
+	}
+}
+
+static void FillCryptDataFromParams(Params *pParams)
+{
+	const PdfCryptoParams *cp = pParams->pCryptoParams;
+
+	if (NULL == cp)
+		return;
+
+	pParams->myPdfCryptData.V = cp->V;
+	pParams->myPdfCryptData.R = cp->R;
+	pParams->myPdfCryptData.P = (int)cp->P;
+	if (cp->keyLengthBits > 0)
+		pParams->myPdfCryptData.Length = cp->keyLengthBits;
+	pParams->myPdfCryptData.EncryptMetadata = cp->hasEncryptMetadata ? cp->encryptMetadata : 1;
+
+	if (cp->V >= 4)
+	{
+		snprintf(pParams->myPdfCryptData.szStmF, sizeof(pParams->myPdfCryptData.szStmF), "%s", CryptMethodToFilterName(cp->streamMethod));
+		snprintf(pParams->myPdfCryptData.szStrF, sizeof(pParams->myPdfCryptData.szStrF), "%s", CryptMethodToFilterName(cp->strMethod));
+	}
+}
+
 int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 {
 	int retValue = 1;
@@ -28315,6 +28355,17 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 	{
 		retValue = 0;
 		goto uscita_info;
+	}
+
+	// Read the /Encrypt dictionary: it fills pCryptoParams (V, R, P, key length, crypt filters).
+	if (retReadTrailer && pParams->myPdfTrailer.Encrypt.Number > 0)
+	{
+		pParams->bSuppressErrors = 1;
+		pParams->bOnParseEncryptObject = 1;
+		(void)ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number);
+		pParams->bOnParseEncryptObject = 0;
+		pParams->bSuppressErrors = 0;
+		FillCryptDataFromParams(pParams);
 	}
 
 	AppendInfoFmt(&outBuf, &outLen, &outCap, "=== PDF INFORMATION ===\n");
