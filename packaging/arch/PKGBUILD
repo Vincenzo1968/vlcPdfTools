@@ -10,7 +10,7 @@ depends=("glibc" "openssl" "zlib")
 makedepends=("autoconf" "automake" "libtool" "gcc" "make")
 checkdepends=("python")
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=("6c7df7479812d77e90bd7a6ccc913243c4e005b423f295df9001a87a2c955184")
+sha256sums=("ec7084414a7f3fe5a7a73f564ac787f22b791748c63c5d4be2aaeb054e672476")
 
 build() {
   cd "vlcPdfTools-${pkgver}"
