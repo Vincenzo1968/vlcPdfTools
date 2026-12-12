@@ -12999,14 +12999,10 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 
 			if (bBfRangeState && nCountBfRangeValues >= 2 && 8 == len)
 			{
-				size_t tmpSeqLen = 0;
-				wchar_t *tmpSeq = ParseUTF16BEHexToWcharSeq(pParams->myToken.vString, 8, &tmpSeqLen);
-				if (tmpSeq != NULL)
-				{
-					if (tmpSeqLen == 1 && (uint32_t)tmpSeq[0] >= 0x10000u)
-						myValue = (uint32_t)tmpSeq[0];
-					free(tmpSeq);
-				}
+				uint16_t lead16 = (uint16_t)(myValue >> 16);
+				uint16_t trail16 = (uint16_t)(myValue & 0xFFFFu);
+				if (lead16 >= 0xD800u && lead16 <= 0xDBFFu && trail16 >= 0xDC00u && trail16 <= 0xDFFFu)
+					myValue = getSurrogateCodePoint(lead16, trail16);
 			}
 
 			if (bCodeSpaceRangeState)
