@@ -4318,7 +4318,30 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	if (rowDiff < 0)
 		rowDiff = -rowDiff;
 
-	if (rowDiff < 0.5) // tolerance: same visual line
+	double lineTol = 0.5;
+	if (pMyKeyPredecessor != NULL && pMyDataPredecessor != NULL)
+	{
+		double prevTfs = pMyDataPredecessor->Tfs;
+		double currTfs = pMyData->Tfs;
+		double maxTfs = (prevTfs > currTfs) ? prevTfs : currTfs;
+		double minTfs = (prevTfs < currTfs) ? prevTfs : currTfs;
+
+		/* Vero apice/pedice: o c'e' un salto di font size tipografico (tra 55% e 92%, escludendo
+		   i capilettera/drop-cap dove minTfs <= 0.50 * maxTfs), oppure cambia Trise */
+		int bIsScriptSize = (maxTfs > 0.0 && minTfs >= (maxTfs * 0.55) && minTfs <= (maxTfs * 0.92));
+		int bHasTriseShift = (pMyData->Trise != pMyDataPredecessor->Trise);
+
+		if ((bIsScriptSize || bHasTriseShift) &&
+			pMyKey->col >= (prevXCoordNext - 1.0) &&
+			(pMyKey->col - prevXCoordNext) < (dFontSpaceWidth * 1.5))
+		{
+			double subSupTol = maxTfs * 0.38;
+			if (subSupTol > lineTol)
+				lineTol = subSupTol;
+		}
+	}
+
+	if (rowDiff < lineTol) // tolerance: same visual line (including sub/superscripts)
 	{
 		if (pMyKeyPredecessor != NULL && SORT_GLYPHS_BY_ROW != pMyData->pParams->nSortGlyphs)
 			BidiVote(&(pMyData->pParams->myBidi), prevChar, pMyData->c, pMyKeyPredecessor->col, pMyKey->col);
@@ -12103,7 +12126,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 	bBfCharState = 0;
 	bBfRangeState = 0;
 
-	codepoint = lead = trail = 0;
+	lead = trail = 0;
 
 	pParams->bHasCodeSpaceOneByte = pParams->bHasCodeSpaceTwoByte = 0;
 
@@ -12218,14 +12241,14 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 			bfChar1 = 0;
 			bfChar2 = 0;
 			nCountBfCharValues = 0;
-			codepoint = lead = trail = 0;
+			lead = trail = 0;
 			break;
 		case T_CONTENT_OP_endbfchar:
 			bBfCharState = 0;
 			bfChar1 = 0;
 			bfChar2 = 0;
 			nCountBfCharValues = 0;
-			codepoint = lead = trail = 0;
+			lead = trail = 0;
 			break;
 		case T_CONTENT_OP_beginbfrange:
 			bBfRangeState = 1;
@@ -12233,7 +12256,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 			bfRange2 = 0;
 			bfRange3 = 0;
 			nCountBfRangeValues = 0;
-			codepoint = lead = trail = 0;
+			lead = trail = 0;
 			break;
 		case T_CONTENT_OP_endbfrange:
 			bBfRangeState = 0;
@@ -12241,7 +12264,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 			bfRange2 = 0;
 			bfRange3 = 0;
 			nCountBfRangeValues = 0;
-			codepoint = lead = trail = 0;
+			lead = trail = 0;
 			break;
 		case T_STRING_HEXADECIMAL:
 			myValue = 0;
@@ -12822,10 +12845,6 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 	int i;
 	char c;
 
-	uint32_t codepoint;
-	uint16_t lead;
-	uint16_t trail;
-
 	int bCodeSpaceRangeState;
 	uint32_t codeSpaceRange1 = -1;
 	uint32_t codeSpaceRange2 = -1;
@@ -12872,8 +12891,6 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 	bCodeSpaceRangeState = 0;
 	bBfCharState = 0;
 	bBfRangeState = 0;
-
-	codepoint = lead = trail = 0;
 
 	pParams->bHasCodeSpaceOneByte = pParams->bHasCodeSpaceTwoByte = 0;
 
@@ -12937,14 +12954,12 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 			bfChar1 = 0;
 			bfChar2 = 0;
 			nCountBfCharValues = 0;
-			codepoint = lead = trail = 0;
 			break;
 		case T_CONTENT_OP_endbfchar:
 			bBfCharState = 0;
 			bfChar1 = 0;
 			bfChar2 = 0;
 			nCountBfCharValues = 0;
-			codepoint = lead = trail = 0;
 			break;
 		case T_CONTENT_OP_beginbfrange:
 			bBfRangeState = 1;
@@ -12952,7 +12967,6 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 			bfRange2 = 0;
 			bfRange3 = 0;
 			nCountBfRangeValues = 0;
-			codepoint = lead = trail = 0;
 			break;
 		case T_CONTENT_OP_endbfrange:
 			bBfRangeState = 0;
@@ -12960,7 +12974,6 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 			bfRange2 = 0;
 			bfRange3 = 0;
 			nCountBfRangeValues = 0;
-			codepoint = lead = trail = 0;
 			break;
 		case T_STRING_HEXADECIMAL:
 			myValue = 0;
@@ -12984,67 +12997,16 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 				}
 			}
 
-			if (bBfRangeState && nCountBfRangeValues >= 2)
+			if (bBfRangeState && nCountBfRangeValues >= 2 && 8 == len)
 			{
-				lead = 0;
-				trail = 0;
-				codepoint = 0;
-
-				if (8 == len)
+				size_t tmpSeqLen = 0;
+				wchar_t *tmpSeq = ParseUTF16BEHexToWcharSeq(pParams->myToken.vString, 8, &tmpSeqLen);
+				if (tmpSeq != NULL)
 				{
-					c = pParams->myToken.vString[0];
-					if (toupper(c) == 'D')
-					{
-						c = pParams->myToken.vString[4];
-						if (toupper(c) == 'D')
-						{
-							for (i = 0; i < 4; i++)
-							{
-								if (pParams->myToken.vString[i] >= '0' && pParams->myToken.vString[i] <= '9')
-								{
-									lead += (pParams->myToken.vString[i] - 48) * base;
-									base = base * 16;
-								}
-								else
-								{
-									c = toupper(pParams->myToken.vString[i]);
-									if (c >= 'A' && c <= 'F')
-									{
-										lead += (c - 55) * base;
-										base = base * 16;
-									}
-								}
-							}
-
-							for (i = 4; i < 8; i++)
-							{
-								if (pParams->myToken.vString[i] >= '0' && pParams->myToken.vString[i] <= '9')
-								{
-									trail += (pParams->myToken.vString[i] - 48) * base;
-									base = base * 16;
-								}
-								else
-								{
-									c = toupper(pParams->myToken.vString[i]);
-									if (c >= 'A' && c <= 'F')
-									{
-										trail += (c - 55) * base;
-										base = base * 16;
-									}
-								}
-							}
-
-							codepoint = getSurrogateCodePoint(lead, trail);
-						}
-					}
+					if (tmpSeqLen == 1 && (uint32_t)tmpSeq[0] >= 0x10000u)
+						myValue = (uint32_t)tmpSeq[0];
+					free(tmpSeq);
 				}
-
-				if (codepoint > 0)
-					myValue = codepoint;
-
-				lead = 0;
-				trail = 0;
-				codepoint = 0;
 			}
 
 			if (bCodeSpaceRangeState)
