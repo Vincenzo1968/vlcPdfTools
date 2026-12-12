@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.3.2
+Version:        1.3.3
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -74,6 +74,10 @@ install -Dpm 0644 packaging/debian/vlcpdftools.1 %{buildroot}%{_mandir}/man1/vlc
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Sat Dec 12 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.3-1
+- Reduce peak memory usage by ~20% via struct packing and font cache cleanup
+- Fix -Wtype-limits compiler warning on Windows in ParseToUnicodeStream
+
 * Sat Dec 12 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.2-1
 - Fix UTF-16BE surrogate decoding in ToUnicode bfrange entries
 - Improve baseline grouping for mathematical subscripts and superscripts
