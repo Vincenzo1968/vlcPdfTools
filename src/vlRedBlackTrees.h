@@ -48,18 +48,14 @@ typedef int (*pfnVlRbtCompareFunc)(const void *pKey1, uint32_t keysize1, const v
 
 typedef struct tag_vlrbtTreeNode
 {
-	// date;
 	void *pKey;
-	uint32_t keysize;
 	void *pData;
-	uint32_t datasize;
-
-	// char color;
-	int32_t color;
-
 	struct tag_vlrbtTreeNode *father;
 	struct tag_vlrbtTreeNode *left;
 	struct tag_vlrbtTreeNode *right;
+	uint32_t keysize;
+	uint32_t datasize;
+	uint8_t color;
 } vlrbtTreeNode;
 
 typedef struct tag_vlrbtArenaBlock

@@ -13701,6 +13701,12 @@ void SaveFontCache(Params *pParams, int objNum)
 		e->nEncodingArrayType = 0;
 
 	// ZERO-COPY: Let’s use pointers—let’s not copy!
+	// Se il font usa un encoding standard e non ha ToUnicode/sequenze, liberiamo subito i 256 KiB di paCustomizedFont_CharSet
+	if (e->nEncodingArrayType != 0 && e->nToUnicodeStreamObjRef == 0 && pParams->nNonNulLSequences == 0 && pParams->paCustomizedFont_CharSet != NULL)
+	{
+		free(pParams->paCustomizedFont_CharSet);
+		pParams->paCustomizedFont_CharSet = NULL;
+	}
 	e->paCustomizedFont_CharSet = pParams->paCustomizedFont_CharSet;
 	e->sequences = pParams->sequences;
 	e->nNonNulLSequences = pParams->nNonNulLSequences;

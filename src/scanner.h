@@ -479,40 +479,40 @@ typedef struct tag_vlrbtKey
 
 typedef struct tag_vlrbtData
 {
-	wchar_t c;
-	int bFromActualText;
-	double width;
-	double widthScaled;
-	double currFontSpaceWidth;
-	double currFontSpaceWidthScaled;
-	uint32_t currFontObjRef;
-
-	double avgWidth;
-	double avgWidthScaled;
-	double maxWidth;
-	double maxWidthScaled;
-
-	double currFontLmWidth;
-	double currFontLmWidthScaled;
-	double currFontUmWidth;
-	double currFontUmWidthScaled;
-
-	double Tc;
-	double Tw;
-	double Th;
-	double Tl;
-	double Tfs;
-	double Trise;
-
-	int nCurrentFontSubtype;
-	int nCurrentCIDFontSubtype;
+	ParametersPtr pParams;
+	vlrbtTreeNode *pCurrentNode;
 
 	double xCoordNext;
 	double yCoordNext;
 
-	ParametersPtr pParams;
+	wchar_t c;
+	uint32_t currFontObjRef;
 
-	vlrbtTreeNode *pCurrentNode;
+	float width;
+	float widthScaled;
+	float currFontSpaceWidth;
+	float currFontSpaceWidthScaled;
+
+	float avgWidth;
+	float avgWidthScaled;
+	float maxWidth;
+	float maxWidthScaled;
+
+	float currFontLmWidth;
+	float currFontLmWidthScaled;
+	float currFontUmWidth;
+	float currFontUmWidthScaled;
+
+	float Tc;
+	float Tw;
+	float Th;
+	float Tl;
+	float Tfs;
+	float Trise;
+
+	int16_t nCurrentFontSubtype;
+	int16_t nCurrentCIDFontSubtype;
+	uint8_t bFromActualText;
 } vlrbtData_t;
 
 typedef struct tagFontCacheEntry
