@@ -64,7 +64,7 @@ Prebuilt `.deb` packages (`vlcpdftools`, `libvlcpdftools0`, `libvlcpdftools-dev`
 sudo apt install ./libvlcpdftools0_*.deb ./libvlcpdftools-dev_*.deb ./vlcpdftools_*.deb
 ```
 
-Debian packaging files are maintained under `packaging/debian/` (tracked upstream at [Debian Bug #1156940](https://debian.org)).
+Debian packaging files are maintained under `packaging/debian/`.
 
 ### Windows (`x86_64`)
 
