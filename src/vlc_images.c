@@ -531,9 +531,80 @@ static int vlc_parse_ref_only(const char *p)
 /* ---------------------------------------------------------------------------
  * 3B. Indexed palette loader
  * -------------------------------------------------------------------------*/
-static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImageMeta *meta)
+/* Returns 1 if the stream of object objNum is encrypted and we are able to decrypt it. */
+static int vlc_stream_needs_decrypt(const Params *pParams, int objNum)
+{
+	const PdfCryptoParams *cp = pParams->pCryptoParams;
+
+	if (!pParams->isEncrypted || NULL == cp || cp->R < 2 || objNum <= 0)
+		return 0;
+	if (objNum == (int)pParams->nXRefStreamObjNum || objNum == (int)pParams->myPdfTrailer.Encrypt.Number)
+		return 0;
+	return (cp->V < 4 && cp->streamMethod != PDF_CRYPT_NONE) ||
+		   cp->streamMethod == PDF_CRYPT_RC4 || cp->streamMethod == PDF_CRYPT_AESV2 ||
+		   cp->streamMethod == PDF_CRYPT_AESV3;
+}
+
+/* Decrypts a copy of the buffer (a stream or a string belonging to object objNum).
+ * Returns a malloc'ed buffer (to be freed by the caller) or NULL on failure. */
+static unsigned char *vlc_decrypt_copy(Params *pParams, int objNum, PdfCryptTarget target,
+									   const unsigned char *in, size_t len, size_t *outLen)
+{
+	PdfCryptoParams *cp = pParams->pCryptoParams;
+	uint32_t gen = ((uint32_t)objNum < pParams->nObjsTableSizeFromPrescanFile && NULL != pParams->myObjsTable[objNum])
+					   ? pParams->myObjsTable[objNum]->Obj.Generation
+					   : 0u;
+
+	if (NULL == cp)
+		return NULL;
+
+	cp->method = (cp->V < 4) ? PDF_CRYPT_AUTO : ((target == PDF_CRYPT_TARGET_STRING) ? cp->strMethod : cp->streamMethod);
+	cp->target = target;
+	cp->objectNumber = (uint32_t)objNum;
+	cp->generationNumber = gen;
+	cp->pInput = in;
+	cp->lenInput = len;
+	int ok = Decrypt(pParams);
+	cp->pInput = NULL;
+	cp->lenInput = 0;
+	if (!ok || NULL == cp->pszStream)
+		return NULL;
+
+	unsigned char *plain = (unsigned char *)malloc(cp->lenStreamValue > 0 ? cp->lenStreamValue : 1u);
+	if (NULL == plain)
+		return NULL;
+	memcpy(plain, cp->pszStream, cp->lenStreamValue);
+	*outLen = (size_t)cp->lenStreamValue;
+	return plain;
+}
+
+/* Decrypts in place the palette string (idx bytes) stored in rawLookup (capacity rawNeeded + 16). */
+static int vlc_decrypt_palette_string(Params *pParams, int objNum, unsigned char *rawLookup, size_t idx, size_t rawNeeded, size_t rawCap)
+{
+	size_t plainLen = 0;
+	unsigned char *plain = vlc_decrypt_copy(pParams, objNum, PDF_CRYPT_TARGET_STRING, rawLookup, idx, &plainLen);
+
+	if (NULL == plain)
+		return 0;
+	if (plainLen > rawNeeded)
+		plainLen = rawNeeded;
+	memset(rawLookup, 0, rawCap);
+	memcpy(rawLookup, plain, plainLen);
+	free(plain);
+	return plainLen > 0;
+}
+
+static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImageMeta *meta, int objNum)
 {
 	const char *p = pArr + 1;
+	while (*p && isspace((unsigned char)*p))
+		p++;
+
+	/* pArr points at '[': skip the /Indexed (or abbreviated /I) name so that p is at the base colour space */
+	if (strncmp(p, "/Indexed", 8) == 0)
+		p += 8;
+	else if (p[0] == '/' && p[1] == 'I' && !isalpha((unsigned char)p[2]))
+		p += 2;
 	while (*p && isspace((unsigned char)*p))
 		p++;
 
@@ -570,7 +641,9 @@ static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImage
 		p++;
 
 	size_t rawNeeded = (size_t)numEntries * (size_t)baseComps;
-	unsigned char *rawLookup = (unsigned char *)calloc(rawNeeded + 16u, 1u);
+	/* Encrypted strings are longer than the palette (AES: 16 bytes IV + padding), so read a few more bytes. */
+	size_t rawCap = rawNeeded + 48u;
+	unsigned char *rawLookup = (unsigned char *)calloc(rawCap + 16u, 1u);
 	if (NULL == rawLookup)
 		return;
 
@@ -579,7 +652,7 @@ static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImage
 	{
 		p++;
 		size_t idx = 0;
-		while (*p && *p != '>' && idx < rawNeeded)
+		while (*p && *p != '>' && idx < rawCap)
 		{
 			while (*p && isspace((unsigned char)*p))
 				p++;
@@ -592,12 +665,14 @@ static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImage
 			rawLookup[idx++] = GetHexChar((unsigned char)c1, (unsigned char)c2);
 		}
 		gotBytes = (idx > 0);
+		if (gotBytes && vlc_stream_needs_decrypt(pParams, objNum))
+			gotBytes = vlc_decrypt_palette_string(pParams, objNum, rawLookup, idx, rawNeeded, rawCap);
 	}
 	else if (*p == '(')
 	{
 		p++;
 		size_t idx = 0;
-		while (*p && *p != ')' && idx < rawNeeded)
+		while (*p && *p != ')' && idx < rawCap)
 		{
 			if (*p == '\\' && *(p + 1))
 			{
@@ -614,6 +689,8 @@ static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImage
 			rawLookup[idx++] = (unsigned char)(*p++);
 		}
 		gotBytes = (idx > 0);
+		if (gotBytes && vlc_stream_needs_decrypt(pParams, objNum))
+			gotBytes = vlc_decrypt_palette_string(pParams, objNum, rawLookup, idx, rawNeeded, rawCap);
 	}
 	else if (isdigit((unsigned char)*p))
 	{
@@ -629,6 +706,19 @@ static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImage
 				if (NULL != encBuf && fseek(pParams->fp, stmOff, SEEK_SET) == 0)
 				{
 					size_t nr = fread(encBuf, 1, (size_t)encLen, pParams->fp);
+					if (nr > 0 && vlc_stream_needs_decrypt(pParams, lookupObj))
+					{
+						size_t plainLen = 0;
+						unsigned char *plain = vlc_decrypt_copy(pParams, lookupObj, PDF_CRYPT_TARGET_STREAM, encBuf, nr, &plainLen);
+						if (NULL != plain)
+						{
+							free(encBuf);
+							encBuf = plain;
+							nr = plainLen;
+						}
+						else
+							nr = 0;
+					}
 					if (strstr(hdr, "/FlateDecode") != NULL)
 					{
 						unsigned char *dec = NULL;
@@ -690,7 +780,7 @@ static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImage
 /* ---------------------------------------------------------------------------
  * 3C. Image dictionary metadata parser
  * -------------------------------------------------------------------------*/
-static int vlc_parse_image_dict(Params *pParams, const char *dictText, VlcImageMeta *meta)
+static int vlc_parse_image_dict(Params *pParams, const char *dictText, VlcImageMeta *meta, int objNum)
 {
 	memset(meta, 0, sizeof(*meta));
 	strcpy(meta->colorSpace, "rgb");
@@ -784,7 +874,7 @@ static int vlc_parse_image_dict(Params *pParams, const char *dictText, VlcImageM
 				{
 					strcpy(meta->colorSpace, "index");
 					meta->components = 1;
-					vlc_load_indexed_palette(pParams, pCs, meta);
+					vlc_load_indexed_palette(pParams, pCs, meta, objNum);
 				}
 				else if (strncmp(inner, "/Lab", 4) == 0)
 				{
@@ -869,7 +959,8 @@ static int vlc_parse_image_dict(Params *pParams, const char *dictText, VlcImageM
  * -------------------------------------------------------------------------*/
 static unsigned char *vlc_build_output_image(Params *pParams, const char *dictBuf,
 											 const VlcImageMeta *meta, long streamFileOffset,
-											 size_t encodedSize, const char **extInOut, size_t *outLen)
+											 size_t encodedSize, const char **extInOut, size_t *outLen,
+											 int objNum)
 {
 	unsigned char *rawStream = (unsigned char *)malloc(encodedSize);
 	if (NULL == rawStream)
@@ -885,6 +976,46 @@ static unsigned char *vlc_build_output_image(Params *pParams, const char *dictBu
 	{
 		free(rawStream);
 		return NULL;
+	}
+
+	/* Encrypted PDF: decrypt the raw stream before any filter (or native passthrough) is applied.
+	 * The branch that goes through getDecodedStream() below re-reads the stream and decrypts it itself. */
+	int bNeedsDecrypt = vlc_stream_needs_decrypt(pParams, objNum);
+	uint32_t objGen = ((uint32_t)objNum < pParams->nObjsTableSizeFromPrescanFile && NULL != pParams->myObjsTable[objNum])
+						  ? pParams->myObjsTable[objNum]->Obj.Generation
+						  : 0u;
+	if (bNeedsDecrypt && (strcmp(meta->encoding, "jpeg") == 0 || strcmp(meta->encoding, "jpx") == 0 ||
+						  strcmp(meta->encoding, "jbig2") == 0 || strcmp(meta->primaryFilter, "FlateDecode") == 0 ||
+						  meta->primaryFilter[0] == '\0' ||
+						  (strcmp(meta->encoding, "ccitt") == 0 && strcmp(*extInOut, "ccitt") == 0)))
+	{
+		PdfCryptoParams *cp = pParams->pCryptoParams;
+		int bDecryptOK;
+
+		cp->method = (cp->V < 4) ? PDF_CRYPT_AUTO : cp->streamMethod;
+		cp->target = PDF_CRYPT_TARGET_STREAM;
+		cp->objectNumber = (uint32_t)objNum;
+		cp->generationNumber = objGen;
+		cp->pInput = rawStream;
+		cp->lenInput = nRead;
+		bDecryptOK = Decrypt(pParams);
+		cp->pInput = NULL;
+		cp->lenInput = 0;
+		if (!bDecryptOK || NULL == cp->pszStream)
+		{
+			free(rawStream);
+			return NULL;
+		}
+		unsigned char *plain = (unsigned char *)malloc(cp->lenStreamValue > 0 ? cp->lenStreamValue : 1u);
+		if (NULL == plain)
+		{
+			free(rawStream);
+			return NULL;
+		}
+		memcpy(plain, cp->pszStream, cp->lenStreamValue);
+		nRead = (size_t)cp->lenStreamValue;
+		free(rawStream);
+		rawStream = plain;
 	}
 
 	/* Native passthrough for DCTDecode, JPXDecode, JBIG2Decode, or raw CCITT */
@@ -919,6 +1050,8 @@ static unsigned char *vlc_build_output_image(Params *pParams, const char *dictBu
 		memset(&tmpContent, 0, sizeof(tmpContent));
 		tmpContent.Offset = (uint32_t)streamFileOffset;
 		tmpContent.LengthFromPdf = (uint32_t)nRead;
+		tmpContent.ObjectNumber = (uint32_t)objNum;
+		tmpContent.GenerationNumber = objGen;
 		mydictionaryqueuelist_Init(&(tmpContent.decodeParms), 1, 1);
 		mystringqueuelist_Init(&(tmpContent.queueFilters));
 		mystringqueuelist_Enqueue(&(tmpContent.queueFilters), meta->primaryFilter);
@@ -1028,7 +1161,7 @@ static int vlc_emit_single_image_object(Params *pParams, int objNum, int pageNum
 		*pStmKw = '\0';
 
 	VlcImageMeta meta;
-	if (!vlc_parse_image_dict(pParams, dictBuf, &meta))
+	if (!vlc_parse_image_dict(pParams, dictBuf, &meta, objNum))
 	{
 		if (savedPos >= 0)
 			fseek(pParams->fp, savedPos, SEEK_SET);
@@ -1095,7 +1228,7 @@ static int vlc_emit_single_image_object(Params *pParams, int objNum, int pageNum
 	else
 	{
 		size_t outLen = 0;
-		unsigned char *outBytes = vlc_build_output_image(pParams, dictBuf, &meta, streamFileOffset, (size_t)encodedSize, &ext, &outLen);
+		unsigned char *outBytes = vlc_build_output_image(pParams, dictBuf, &meta, streamFileOffset, (size_t)encodedSize, &ext, &outLen, objNum);
 		info.suggested_ext = ext;
 		if (NULL != outBytes && outLen > 0)
 		{

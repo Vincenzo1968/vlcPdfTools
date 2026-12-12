@@ -119,6 +119,7 @@ unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t 
 		return NULL;
 	}
 
+	memset(prevLine, 0, rowSize);
 	curByteIdx = 0;
 	offsetOutBuf = 0;
 
@@ -175,14 +176,14 @@ unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t 
 					raw = curLine[prevIdx] & 0xff;
 				}
 
-				// get the value on the previous line
-				if (0 == offsetOutBuf)
+				// get the value on the previous line (zero for the first line)
+				if (0 != offsetOutBuf)
 				{
 					prior = prevLine[i] & 0xff;
 				}
 
 				// add the average
-				curLine[i] = floor((raw + prior) / 2);
+				curLine[i] = (unsigned char)(curLine[i] + ((raw + prior) / 2));
 			}
 			break;
 		case 4:
@@ -202,18 +203,18 @@ unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t 
 					left = curLine[prevIdx] & 0xff;
 				}
 
-				// get the value on the previous line
-				if (0 == offsetOutBuf)
+				// get the value on the previous line (zero for the first line)
+				if (0 != offsetOutBuf)
 				{
 					up = prevLine[i] & 0xff;
 				}
 
-				if (prevIdx > 0 && 0 != offsetOutBuf)
+				if (prevIdx >= 0 && 0 != offsetOutBuf)
 				{
 					upLeft = prevLine[prevIdx] & 0xff;
 				}
 
-				// add the average
+				// add the Paeth predictor
 				curLine[i] += (unsigned char)PaethPredictor(left, up, upLeft);
 			}
 			break;

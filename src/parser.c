@@ -10124,7 +10124,7 @@ int ParseObject(Params *pParams, int objNum)
 		wprintf(L"ParseObject: pParams->nCurrentPageNum = %d; nMiddlePage = %d\n", pParams->nCurrentPageNum, nMiddlePage);
 #endif
 
-		if (!(pParams->bPdfHasText) && (nCountPagesToParse > nCountHalfPages) && (nInt > nMiddlePage))
+		if (!(pParams->bPdfHasText) && NULL == pParams->pfnImageCallback && (nCountPagesToParse > nCountHalfPages) && (nInt > nMiddlePage))
 		{
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailer_FN) || defined(MYDEBUG_PRINT_COUNT_CONTENT_TYPE)
 			wprintf(L"\n\nParseObject: The first %d pages in the range %d-%d do not contain text. Stop parsing file.\n\n", ((nToPage - nFromPage) / 2) + 1, nFromPage, nToPage);
@@ -27791,6 +27791,16 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	}
 
 	mynumstacklist_Free(&(pParams->myNumStack));
+
+	/* --raw-stream copies the streams as they are (still encrypted) but the output does not carry
+	 * the /Encrypt dictionary, so the result would be an unreadable file: refuse. */
+	if (!bDecodeStreams && (pParams->myPdfTrailer.Encrypt.Number > 0 || pParams->isEncrypted))
+	{
+		snprintf(pParams->szError, 8192, "ERROR: --raw-stream cannot be used with an encrypted PDF (the streams would be copied still encrypted). Use --qdf without --raw-stream to get a decrypted file.\n");
+		myShowErrorMessage(pParams, pParams->szError, 1);
+		retValue = 0;
+		goto uscita_qdf;
+	}
 
 	maxObj = pParams->nObjsTableSizeFromPrescanFile;
 	pXrefOffsets = (uint64_t *)calloc(maxObj + 1, sizeof(uint64_t));

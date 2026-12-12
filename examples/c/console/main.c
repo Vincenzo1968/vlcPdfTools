@@ -425,10 +425,16 @@ int main(int argc, char **argv)
 		if (cliOptions.bQdf || cliOptions.showObject > 0)
 		{
 			retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
+			if (cliOptions.bRawStream)
+				fprintf(stderr, "ERROR: --raw-stream cannot be used with an encrypted PDF.\n");
+			else
+				fprintf(stderr, "ERROR: the PDF is encrypted and could not be decrypted.\n");
 		}
 		break;
 	case VLCPDF_ERR_FILE_ERRORS:
 		retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
+		if (cliOptions.bQdf || cliOptions.showObject > 0)
+			fprintf(stderr, "ERROR: operation failed (details in AAA_vlcpdftools_parsing_errors.txt). Note: --raw-stream cannot be used with an encrypted PDF.\n");
 		break;
 	default:
 		fprintf(stderr, "ERROR: %s\n", vlcpdf_GetLastError(ctx));

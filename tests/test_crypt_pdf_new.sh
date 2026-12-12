@@ -213,10 +213,68 @@ rc_prog=$?
 set -e
 [[ $rc_prog -eq 0 ]] || { echo "ERROR: vlcpdftools decryption checks failed." >&2; exit 1; }
 
+printf '\n===== 6. --info, --qdf and --raw-stream on the encrypted PDFs (*_owner.pdf: no prompt) =====\n'
+info_tests=0
+for f in "${owner_files[@]}"; do
+    qout=$(qpdf --show-encryption --password=owner123 "$f" 2>&1) || true
+    qR=$(printf '%s\n' "$qout" | sed -n 's/^R = \([0-9]*\).*/\1/p' | head -n1)
+    qP=$(printf '%s\n' "$qout" | sed -n 's/^P = \(-\{0,1\}[0-9]*\).*/\1/p' | head -n1)
+    [[ -n "$qR" && -n "$qP" ]] || { echo "ERROR: cannot read R/P from qpdf for $f" >&2; exit 1; }
+    case "$qR" in
+        2) algo='RC4-40' ;;
+        3) algo='RC4-128' ;;
+        4) algo='AES-128' ;;
+        5) algo='R=5' ;;
+        6) algo='R=6' ;;
+        *) echo "ERROR: unexpected R=$qR for $f" >&2; exit 1 ;;
+    esac
+    info=$("$MY_PDF_SEARCH_EXE" -e="$f" --info </dev/null 2>/dev/null) || { echo "FAILED   --info exit status: $f" >&2; exit 1; }
+    ok=1
+    printf '%s\n' "$info" | grep -Eq '^Encrypted +: yes' || ok=0
+    printf '%s\n' "$info" | grep -Eq "^Version / Rev +: V=[0-9]+, R=$qR\$" || ok=0
+    printf '%s\n' "$info" | grep -E '^Algorithm' | grep -Fq "$algo" || ok=0
+    if [[ $ok -eq 1 ]]; then
+        printf 'OK       --info: encrypted, R=%s, algorithm %s [%s]\n' "$qR" "$algo" "$f"
+    else
+        printf 'FAILED   --info on %s (expected R=%s, algorithm containing "%s")\n%s\n' "$f" "$qR" "$algo" "$info" >&2
+        exit 1
+    fi
+    # The permissions printed by --info must agree with /P (bit 3 = print, bit 5 = copy).
+    if (( (qP & 4) != 0 )); then
+        printf '%s\n' "$info" | grep -Eiq 'print.*(yes|allowed)' || { echo "FAILED   --info: printing should be allowed: $f" >&2; printf '%s\n' "$info" >&2; exit 1; }
+    fi
+    info_tests=$((info_tests + 1))
+
+    # --qdf decrypts: the output must be a valid unencrypted PDF with the same text.
+    qdf_out="$tmpdir/qdf_$info_tests.pdf"
+    "$MY_PDF_SEARCH_EXE" -e="$f" --qdf -o="$qdf_out" </dev/null >/dev/null 2>&1 || { echo "FAILED   --qdf exit status: $f" >&2; exit 1; }
+    qpdf --show-encryption "$qdf_out" 2>&1 | grep -q 'File is not encrypted' || { echo "FAILED   --qdf output is still encrypted: $f" >&2; exit 1; }
+    pdftotext "$qdf_out" "$tmpdir/qdf.txt" 2>/dev/null || { echo "FAILED   pdftotext on the --qdf output: $f" >&2; exit 1; }
+    if [[ "$(tr -s '[:space:]' ' ' < "$tmpdir/qdf.txt")" != "$(tr -s '[:space:]' ' ' < "$BASE_TXT")" ]]; then
+        echo "FAILED   --qdf output has a different text: $f" >&2; exit 1
+    fi
+    printf 'OK       --qdf produces a decrypted PDF with the same text [%s]\n' "$f"
+
+    # --qdf --raw-stream would copy still-encrypted streams: it must be refused, with no output file.
+    raw_out="$tmpdir/raw_$info_tests.pdf"
+    if "$MY_PDF_SEARCH_EXE" -e="$f" --qdf --raw-stream -o="$raw_out" </dev/null >/dev/null 2>&1; then
+        echo "FAILED   --qdf --raw-stream should fail on an encrypted PDF: $f" >&2; exit 1
+    fi
+    [[ ! -e "$raw_out" ]] || { echo "FAILED   --qdf --raw-stream left an output file: $f" >&2; exit 1; }
+    printf 'OK       --qdf --raw-stream refused [%s]\n' "$f"
+done
+
+# The reference (not encrypted) file: --raw-stream must keep working.
+if ! "$MY_PDF_SEARCH_EXE" -e="$BASE_PDF" --qdf --raw-stream -o="$tmpdir/raw_plain.pdf" </dev/null >/dev/null 2>&1; then
+    echo "FAILED   --qdf --raw-stream on the unencrypted reference file" >&2; exit 1
+fi
+printf 'OK       --info/--qdf/--raw-stream checks passed: %s encrypted files\n' "$info_tests"
+
 printf '\n===============================================================\n'
 printf 'ALL TESTS PASSED\n'
 printf 'PDFs with valid passwords checked (qpdf): 20 combinations\n'
 printf 'Wrong passwords rejected (qpdf): %s PDFs\n' "${#encrypted_files[@]}"
 printf 'Text comparisons passed (qpdf): %s\n' "$text_tests"
 printf 'vlcpdftools decryption checks passed: 25\n'
+printf -- '--info/--qdf/--raw-stream checks passed: %s encrypted files\n' "$info_tests"
 printf '===============================================================\n'
