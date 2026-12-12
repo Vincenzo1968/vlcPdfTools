@@ -1,6 +1,6 @@
 AC_PREREQ([2.69])
 
-AC_INIT([vlcpdftools],[1.3.0],[vincenzolocicero68@gmail.com])
+AC_INIT([vlcpdftools],[1.3.1],[vincenzolocicero68@gmail.com])
 
 m4_define([vlcpdf_ver_major], [m4_bpatsubst(AC_PACKAGE_VERSION, [^\([0-9]+\)\..*], [\1])])
 m4_define([vlcpdf_ver_minor], [m4_bpatsubst(AC_PACKAGE_VERSION, [^[0-9]+\.\([0-9]+\)\..*], [\1])])

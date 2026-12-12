@@ -1,6 +1,6 @@
 # Maintainer: Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>
 pkgname=vlcpdftools
-pkgver=1.3.0
+pkgver=1.3.1
 pkgrel=1
 pkgdesc="Standalone C library and CLI utility for PDF parsing, Unicode text extraction, and direct keyword searching"
 arch=("x86_64" "aarch64")

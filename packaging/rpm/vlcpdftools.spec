@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.3.0
+Version:        1.3.1
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -74,6 +74,12 @@ install -Dpm 0644 packaging/debian/vlcpdftools.1 %{buildroot}%{_mandir}/man1/vlc
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Sat Dec 12 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.1-1
+- Fix image listing/extraction stopping at about half of the pages on PDFs without text
+- Fix corrupted pixels with PNG Average/Paeth predictors
+- Decrypt images and /Indexed palettes of encrypted PDFs; apply /Indexed palettes
+- Refuse --qdf --raw-stream on encrypted PDFs
+
 * Sat Dec 12 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.0-1
 - Add embedded raster image inspection (--list-images) and extraction (--extract-images, --img-format) via vlcpdf_ExtractImages()
 - Rename internal helper modules from my* to vlc_* prefix
