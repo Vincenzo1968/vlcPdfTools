@@ -107,6 +107,12 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'--raw-stream' (optional)            With '--show-object=N' or '--qdf', keep streams raw instead of decoding/decompressing them\n");
 	wprintf(L"\n");
+	wprintf(L"'--list-images' (optional)           With '-e', list embedded images and their metadata (like Poppler pdfimages -list)\n");
+	wprintf(L"\n");
+	wprintf(L"'--extract-images' (optional)        With '-e' and '-o=PREFIX', extract embedded images (like Poppler pdfimages)\n");
+	wprintf(L"\n");
+	wprintf(L"'--img-format=FMT' (optional)        With '--extract-images', choose format: 'all' (default), 'png', 'j', or 'ppm'\n");
+	wprintf(L"\n");
 }
 
 void PrintVersionInfo(void)
@@ -349,6 +355,42 @@ readlongname:
 		else if (wcsncmp(szName, L"info", CLI_MAX_STR) == 0)
 		{
 			pParams->bPdfInfo = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"list-images", CLI_MAX_STR) == 0)
+		{
+			pParams->bListImages = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"extract-images", CLI_MAX_STR) == 0)
+		{
+			pParams->bExtractImages = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"img-format", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"img-format");
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--img-format' requires '=all|png|j|ppm'\n\n");
+				goto uscita;
+			}
+			const wchar_t *v = &pwszOption[idxEq + 1];
+			if (wcscmp(v, L"all") == 0)
+				pParams->nImgFormat = VLCPDF_IMG_FMT_ALL;
+			else if (wcscmp(v, L"png") == 0)
+				pParams->nImgFormat = VLCPDF_IMG_FMT_PNG;
+			else if (wcscmp(v, L"j") == 0 || wcscmp(v, L"jpeg") == 0)
+				pParams->nImgFormat = VLCPDF_IMG_FMT_JPEG;
+			else if (wcscmp(v, L"ppm") == 0)
+				pParams->nImgFormat = VLCPDF_IMG_FMT_PPM;
+			else
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid '--img-format' value (expected all, png, j, or ppm)\n\n");
+				goto uscita;
+			}
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"show-object", CLI_MAX_STR) == 0)
@@ -712,6 +754,31 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	if (!(pParams->bOptVersionOrHelp) && pParams->bRawStream && pParams->showObject <= 0 && !(pParams->bQdf))
 	{
 		wprintf(L"\n\nError: '--raw-stream' requires '--show-object=N' or '--qdf'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && (pParams->bListImages || pParams->bExtractImages) && pParams->szFilePdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--list-images' and '--extract-images' require '-e (--extracttextfrom)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bListImages && pParams->bExtractImages)
+	{
+		wprintf(L"\n\nError: '--list-images' and '--extract-images' are mutually exclusive\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bExtractImages && pParams->szOutputFile[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--extract-images' requires '-o=PREFIX' (output directory/prefix)\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && (pParams->bListImages || pParams->bExtractImages) &&
+		(pParams->bPdfInfo || pParams->bQdf || pParams->showObject > 0))
+	{
+		wprintf(L"\n\nError: '--list-images'/'--extract-images' cannot be combined with '--info', '--qdf', or '--show-object=N'\n\n");
 		return 0;
 	}
 
@@ -1439,4 +1506,82 @@ void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char
 #endif
 
 	fwprintf(pOut->fpErrors, L"\t%s\n", pszMessage);
+}
+
+int VLCPDF_CALL CliOnImage(void *pUser, const char *pszFile, const vlcpdf_ImageInfo *info, const unsigned char *data, size_t byteLen)
+{
+	CliImageOutput *pOut = (CliImageOutput *)pUser;
+	CLI_UNUSED(pszFile);
+
+	if (NULL == pOut || NULL == info)
+		return 0;
+
+	if (NULL == data || byteLen == 0)
+	{
+		const char *typeStr = "image";
+		if (info->image_type == VLCPDF_IMG_TYPE_MASK)
+			typeStr = "mask";
+		else if (info->image_type == VLCPDF_IMG_TYPE_SMASK)
+			typeStr = "smask";
+
+		double uncomp = (double)info->width * (double)info->height * (double)info->components * ((double)info->bits_per_component / 8.0);
+		double ratio = (uncomp > 0.0) ? ((double)info->encoded_size * 100.0 / uncomp) : 0.0;
+
+		char sizeStr[32];
+		if (info->encoded_size >= 10240)
+			snprintf(sizeStr, sizeof(sizeStr), "%.1fK", (double)info->encoded_size / 1024.0);
+		else
+			snprintf(sizeStr, sizeof(sizeStr), "%zuB", info->encoded_size);
+
+		if (NULL != pOut->fpList)
+		{
+			if (!pOut->bHeaderPrinted)
+			{
+				fprintf(pOut->fpList, "page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio\n");
+				fprintf(pOut->fpList, "--------------------------------------------------------------------------------------------\n");
+				pOut->bHeaderPrinted = 1;
+			}
+			fprintf(pOut->fpList, "%4d %5d  %-5s %6d %6d  %-5s %4d %3d  %-5s %-3s %8d %2d %5.0f %5.0f %6s %4.0f%%\n",
+					info->page_number, info->image_index, typeStr,
+					info->width, info->height, info->color_space,
+					info->components, info->bits_per_component,
+					info->encoding, info->interpolated ? "yes" : "no",
+					info->obj_num, info->obj_gen,
+					info->x_ppi, info->y_ppi, sizeStr, ratio);
+			fflush(pOut->fpList);
+		}
+		else
+		{
+			if (!pOut->bHeaderPrinted)
+			{
+				wprintf(L"page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio\n");
+				wprintf(L"--------------------------------------------------------------------------------------------\n");
+				pOut->bHeaderPrinted = 1;
+			}
+			wprintf(L"%4d %5d  %-5hs %6d %6d  %-5hs %4d %3d  %-5hs %-3hs %8d %2d %5.0f %5.0f %6hs %4.0f%%\n",
+					info->page_number, info->image_index, typeStr,
+					info->width, info->height, info->color_space,
+					info->components, info->bits_per_component,
+					info->encoding, info->interpolated ? "yes" : "no",
+					info->obj_num, info->obj_gen,
+					info->x_ppi, info->y_ppi, sizeStr, ratio);
+			fflush(stdout);
+		}
+	}
+	else if (NULL != pOut->pszPrefix && pOut->pszPrefix[0] != '\0')
+	{
+		char outPath[CLI_MAX_PATH + 64];
+		snprintf(outPath, sizeof(outPath), "%s-%03d.%s", pOut->pszPrefix, pOut->totalCount, info->suggested_ext);
+		FILE *fpImg = fopen(outPath, "wb");
+		if (NULL == fpImg)
+		{
+			fprintf(stderr, "ERROR: unable to create image file '%s'.\n", outPath);
+			return 0;
+		}
+		fwrite(data, 1, byteLen, fpImg);
+		fclose(fpImg);
+	}
+
+	pOut->totalCount++;
+	return 1;
 }

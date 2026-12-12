@@ -30,7 +30,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <windows.h>
 #endif
 
-#include "myoctal.h"
+#include "vlc_octal.h"
 #include "scanner.h"
 
 static int read_pdf_literal_string(const unsigned char *input, int *pIndex, unsigned char **outBytes, size_t *outLen);

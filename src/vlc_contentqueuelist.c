@@ -24,7 +24,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #define MAX_STRLEN 1024
 
-#include "mycontentqueuelist.h"
+#include "vlc_contentqueuelist.h"
 
 // --------------------------------------------------------------------------------------------------------------------------------
 

@@ -18,7 +18,7 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#include "mycrypt_rc4.h"
+#include "vlc_crypt_rc4.h"
 
 static inline void rc4_swap(uint8_t *a, uint8_t *b);
 

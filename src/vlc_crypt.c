@@ -19,8 +19,8 @@ You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include "scanner.h"
-#include "mycrypt_rc4.h"
-#include "mycrypt.h"
+#include "vlc_crypt_rc4.h"
+#include "vlc_crypt.h"
 
 #include <limits.h>
 #include <stdio.h>

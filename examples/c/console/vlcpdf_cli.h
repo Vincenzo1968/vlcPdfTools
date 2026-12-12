@@ -51,10 +51,13 @@ typedef struct tagCliOptions
 	int bContains; // --contains: le parole cercate sono sottostringhe
 	int fromPage;
 	int toPage;
-	int showObject; // --show-object=N (0 = disattivato, >= 1 = numero oggetto)
-	int bRawStream; // --raw-stream: non decodificare/decomprimere lo stream
-	int bQdf;		// --qdf: esporta l'intero PDF in formato QDF
-	int bPdfInfo;	// --info: mostra informazioni su trailer, cifratura e metadati
+	int showObject;		// --show-object=N (0 = disattivato, >= 1 = numero oggetto)
+	int bRawStream;		// --raw-stream: non decodificare/decomprimere lo stream
+	int bQdf;			// --qdf: esporta l'intero PDF in formato QDF
+	int bPdfInfo;		// --info: mostra informazioni su trailer, cifratura e metadati
+	int bListImages;	// --list-images: elenca le immagini incorporati (come pdfimages -list)
+	int bExtractImages; // --extract-images: estrae le immagini incorporate
+	int nImgFormat;		// --img-format=all|png|j|ppm (default VLCPDF_IMG_FMT_ALL)
 	char szPath[CLI_MAX_PATH];
 	char szFilePdf[CLI_MAX_PATH];
 	char szOutputFile[CLI_MAX_PATH];
@@ -90,5 +93,15 @@ void VLCPDF_CALL CliOnFileStart(void *pUser, const char *pszFile);
 void VLCPDF_CALL CliOnPageStart(void *pUser, const char *pszFile, int32_t nPage);
 int VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, const char *pszText, size_t nLen);
 int VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, const char *pszWord);
+
+typedef struct tagCliImageOutput
+{
+	FILE *fpList;
+	const char *pszPrefix;
+	int bHeaderPrinted;
+	int totalCount;
+} CliImageOutput;
+
+int VLCPDF_CALL CliOnImage(void *pUser, const char *pszFile, const vlcpdf_ImageInfo *info, const unsigned char *data, size_t byteLen);
 
 #endif /* VLCPDF_CLI_INCLUDED */

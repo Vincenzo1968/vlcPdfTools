@@ -28,6 +28,31 @@ namespace VlcPdfTools
 
     public enum MessageLevel { Info = 0, Warning = 1, Error = 2 }
 
+    public enum ImageType { Image = 0, Mask = 1, SMask = 2 }
+
+    public enum ImageFormat { List = 0, All = 1, Png = 2, Jpeg = 3, Ppm = 4 }
+
+    public sealed class ImageInfo
+    {
+        public int PageNumber { get; init; }
+        public int ImageIndex { get; init; }
+        public int ObjNum { get; init; }
+        public int ObjGen { get; init; }
+        public bool IsInline { get; init; }
+        public ImageType Type { get; init; }
+        public int Width { get; init; }
+        public int Height { get; init; }
+        public int Components { get; init; }
+        public int BitsPerComponent { get; init; }
+        public bool Interpolated { get; init; }
+        public double XPpi { get; init; }
+        public double YPpi { get; init; }
+        public ulong EncodedSize { get; init; }
+        public string ColorSpace { get; init; } = "";
+        public string Encoding { get; init; } = "";
+        public string SuggestedExt { get; init; } = "";
+    }
+
     public sealed class VlcPdfException : Exception
     {
         public Status Status { get; }
@@ -44,6 +69,19 @@ namespace VlcPdfTools
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void MessageCb(IntPtr user, int level, IntPtr file, IntPtr message);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int ObjectDataCb(IntPtr user, IntPtr file, int objNum, int isStream, IntPtr data, UIntPtr byteLen);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int QdfDataCb(IntPtr user, IntPtr file, IntPtr data, UIntPtr byteLen);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RawImageInfo
+        {
+            public int page_number, image_index, obj_num, obj_gen, is_inline;
+            public ImageType image_type;
+            public int width, height, components, bits_per_component, interpolated;
+            public double x_ppi, y_ppi;
+            public UIntPtr encoded_size;
+            public IntPtr color_space, encoding, suggested_ext;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int ImageDataCb(IntPtr user, IntPtr file, ref RawImageInfo info, IntPtr data, UIntPtr byteLen);
 
         [DllImport(Lib)] public static extern IntPtr vlcpdf_GetVersion();
         [DllImport(Lib)] public static extern void vlcpdf_GetVersionNumbers(out int major, out int minor, out int patch);
@@ -65,6 +103,7 @@ namespace VlcPdfTools
         [DllImport(Lib)] public static extern int vlcpdf_ProcessDirectory(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int recursive);
         [DllImport(Lib)] public static extern int vlcpdf_GetObject(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int objNum, int decodeStream, ObjectDataCb cb, IntPtr user);
         [DllImport(Lib)] public static extern int vlcpdf_ExportQdf(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int decodeStreams, QdfDataCb cb, IntPtr user);
+        [DllImport(Lib)] public static extern int vlcpdf_ExtractImages(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, ImageFormat format, ImageDataCb cb, IntPtr user);
         [DllImport(Lib)] public static extern int vlcpdf_GetPdfInfo(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out IntPtr outUtf8Info);
         [DllImport(Lib)] public static extern void vlcpdf_Free(IntPtr ptr);
         [DllImport(Lib)] public static extern void vlcpdf_GetStats(IntPtr ctx, out long processed, out long withErrors, out long withWarnings);
@@ -204,6 +243,35 @@ namespace VlcPdfTools
                 catch (Exception e) { _pending = e; return 0; }
             };
             int st = Native.vlcpdf_ExportQdf(_ctx, path, decodeStreams ? 1 : 0, cb, IntPtr.Zero);
+            GC.KeepAlive(cb);
+            return Run(st);
+        }
+
+        public Status ExtractImages(string path, ImageFormat format, Func<string, ImageInfo, byte[], bool> fn)
+        {
+            Native.ImageDataCb cb = (IntPtr u, IntPtr f, ref Native.RawImageInfo raw, IntPtr data, UIntPtr len) =>
+            {
+                try
+                {
+                    var info = new ImageInfo
+                    {
+                        PageNumber = raw.page_number, ImageIndex = raw.image_index,
+                        ObjNum = raw.obj_num, ObjGen = raw.obj_gen, IsInline = raw.is_inline != 0,
+                        Type = raw.image_type, Width = raw.width, Height = raw.height,
+                        Components = raw.components, BitsPerComponent = raw.bits_per_component,
+                        Interpolated = raw.interpolated != 0, XPpi = raw.x_ppi, YPpi = raw.y_ppi,
+                        EncodedSize = (ulong)raw.encoded_size,
+                        ColorSpace = Marshal.PtrToStringUTF8(raw.color_space) ?? "",
+                        Encoding = Marshal.PtrToStringUTF8(raw.encoding) ?? "",
+                        SuggestedExt = Marshal.PtrToStringUTF8(raw.suggested_ext) ?? ""
+                    };
+                    byte[] buf = new byte[(int)len];
+                    if (buf.Length > 0 && data != IntPtr.Zero) Marshal.Copy(data, buf, 0, buf.Length);
+                    return fn(Marshal.PtrToStringUTF8(f) ?? "", info, buf) ? 1 : 0;
+                }
+                catch (Exception e) { _pending = e; return 0; }
+            };
+            int st = Native.vlcpdf_ExtractImages(_ctx, path, format, cb, IntPtr.Zero);
             GC.KeepAlive(cb);
             return Run(st);
         }

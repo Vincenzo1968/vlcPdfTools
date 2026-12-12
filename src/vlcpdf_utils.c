@@ -46,7 +46,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include "vlcpdf_internal.h"
 #include "scanner.h"
-#include "myUnicodeNFC.h"
+#include "vlc_UnicodeNFC.h"
 #include "vlcpdf_utils.h"
 
 static int IsWordSeparator(wchar_t c);

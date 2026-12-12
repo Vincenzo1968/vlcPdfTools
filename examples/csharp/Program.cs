@@ -8,7 +8,7 @@ using VlcPdfTools;
 
 if (args.Length < 1 || args.Length > 2)
 {
-    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf]");
+    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf | --list-images]");
     return 1;
 }
 
@@ -18,7 +18,8 @@ string arg2 = args.Length == 2 ? args[1] : "";
 bool isShowObj = arg2.StartsWith("--show-object=", StringComparison.Ordinal);
 bool isQdf = arg2 == "--qdf";
 bool isInfo = arg2 == "--info";
-string words = (!isShowObj && !isQdf && !isInfo) ? arg2 : "";
+bool isListImgs = arg2 == "--list-images";
+string words = (!isShowObj && !isQdf && !isInfo && !isListImgs) ? arg2 : "";
 
 using var lib = new Library();      // vlcpdf_Init / vlcpdf_Shutdown
 using var ctx = new Context();
@@ -54,6 +55,13 @@ else if (isShowObj)
 else if (isQdf)
 {
     st = ctx.ExportQdf(path, true, (file, data) => { stdout.Write(data, 0, data.Length); return true; });
+}
+else if (isListImgs)
+{
+    st = ctx.ExtractImages(path, ImageFormat.List, (file, info, data) => {
+        Console.WriteLine($"page={info.PageNumber} idx={info.ImageIndex} {info.Width}x{info.Height} color={info.ColorSpace} enc={info.Encoding} obj={info.ObjNum}");
+        return true;
+    });
 }
 else
 {

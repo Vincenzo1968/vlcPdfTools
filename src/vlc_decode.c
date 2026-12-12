@@ -20,8 +20,8 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include <math.h>
 #include "vlcpdf_internal.h"
-#include "myoctal.h"
-#include "mydecode.h"
+#include "vlc_octal.h"
+#include "vlc_decode.h"
 #include "vlEncoding.h"
 
 int PaethPredictor(int a, int b, int c)

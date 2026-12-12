@@ -23,9 +23,9 @@ for a in "$@"; do
 done
 if ((${#suites[@]} == 0)); then
     suites=(test_pdf_sintetici.sh test_deduplicazione.sh test_crypt_pdf_new.sh test_actualtext_multilingua.sh
-            test_cmap_unicode.sh test_regressioni_cjk.sh test_inspect_qdf.sh test_ricerca_parziale.sh test_isartor.sh)
+            test_cmap_unicode.sh test_regressioni_cjk.sh test_inspect_qdf.sh test_extract_images.sh test_ricerca_parziale.sh test_isartor.sh)
     ((quick)) && suites=(test_pdf_sintetici.sh test_deduplicazione.sh test_crypt_pdf_new.sh test_actualtext_multilingua.sh
-                         test_cmap_unicode.sh test_regressioni_cjk.sh test_inspect_qdf.sh)
+                         test_cmap_unicode.sh test_regressioni_cjk.sh test_inspect_qdf.sh test_extract_images.sh)
 fi
 
 my_pdf_require_exe || exit 1

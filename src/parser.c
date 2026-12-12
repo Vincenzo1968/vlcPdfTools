@@ -31,12 +31,13 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include "vlcpdf_utils.h"
 #include "parser.h"
-#include "mycrypt.h"
-#include "mydecode.h"
-#include "myGenHashTable.h"
-#include "myInitPredefCMapHT.h"
+#include "vlc_images.h"
+#include "vlc_crypt.h"
+#include "vlc_decode.h"
+#include "vlc_GenHashTable.h"
+#include "vlc_InitPredefCMapHT.h"
 
-#include "myUnicodeNFC.h"
+#include "vlc_UnicodeNFC.h"
 
 #include "cmap/cmap_Adobe-Japan1-7.h"
 #include "cmap/cmap_Adobe-CNS1-7.h"
@@ -2447,6 +2448,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 	InitializeCharSetArrays(pParams);
 	InitializeCharSetHashTable(pParams);
 
+	pParams->nCurrentPageImageIndex = 0;
 	vlrbtInit(&(pParams->myRedBlackTree), VlRbtCompareFuncOrd, VlRbtOnTraverseFunc);
 
 	pParams->pText = NULL;
@@ -6831,6 +6833,13 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					nRes = scopeFind(&(pParams->pPagesArray[nPageNumber].myScopeHT_XObjRef), szName, len + sizeof(char), (void *)&nTemp, &nDataSize, &bContentAlreadyProcessed, 0);
 					if (nRes >= 0) // TROVATO
 					{
+						if (pParams->bExtractImagesMode)
+						{
+							if (!vlc_OnImageXObjectDo(pParams, nTemp, nPageNumber))
+							{
+								retValue = 0;
+							}
+						}
 						if (!bContentAlreadyProcessed)
 						{
 							snprintf(keyImageObj, 256, "k%u", nTemp);
@@ -8248,7 +8257,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 		pParams->nStreamsStackTop--;
 	}
 
-	if (retValue && pParams->myRedBlackTree.count > 0)
+	if (retValue && !pParams->bExtractImagesMode && pParams->myRedBlackTree.count > 0)
 	{
 		int bPrint = 0;
 		int bSearch = 0;

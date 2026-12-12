@@ -25,7 +25,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <string.h>
 #include <wchar.h>
 
-#include "myScopeHashTable.h"
+#include "vlc_ScopeHashTable.h"
 
 #define SCOPE_TABLES_PER_LEVEL 1
 

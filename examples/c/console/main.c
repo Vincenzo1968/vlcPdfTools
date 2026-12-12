@@ -66,7 +66,7 @@ make clean
 #endif
 
 #include "vlcpdftools.h" // API pubblica: unico header della libreria
-#include "mytime.h"
+#include "vlc_time.h"
 #include "vlcpdf_cli.h"
 
 // #if !defined(_WIN64) && !defined(_WIN32)
@@ -304,7 +304,7 @@ int main(int argc, char **argv)
 		goto uscita;
 	}
 
-	if (cliOptions.szOutputFile[0] != '\0')
+	if (cliOptions.szOutputFile[0] != '\0' && !cliOptions.bExtractImages)
 	{
 		if (cliOptions.showObject > 0 || cliOptions.bQdf)
 		{
@@ -359,7 +359,7 @@ int main(int argc, char **argv)
 	vlcpdf_SetMessageCallback(ctx, CliOnMessage, &cliOutput);
 	vlcpdf_SetPasswordCallback(ctx, MyConsolePasswordCallback, NULL);
 	vlcpdf_SetFileStartCallback(ctx, CliOnFileStart, &cliOutput);
-	if (cliOptions.szFilePdf[0] != '\0')
+	if (cliOptions.szFilePdf[0] != '\0' && !cliOptions.bListImages && !cliOptions.bExtractImages)
 	{
 		vlcpdf_SetPageStartCallback(ctx, CliOnPageStart, &cliOutput);
 		vlcpdf_SetPageTextCallback(ctx, CliOnPageText, &cliOutput);
@@ -392,6 +392,19 @@ int main(int argc, char **argv)
 	{
 		fflush(stdout);
 		status = vlcpdf_GetObject(ctx, cliOptions.szFilePdf, cliOptions.showObject, cliOptions.bRawStream ? 0 : 1, CliOnObjectData, &cliOutput);
+		fflush(stdout);
+	}
+	else if (cliOptions.bListImages || cliOptions.bExtractImages)
+	{
+		CliImageOutput imgOut;
+		memset(&imgOut, 0, sizeof(imgOut));
+		imgOut.fpList = cliOutput.fpOutput;
+		imgOut.pszPrefix = cliOptions.szOutputFile;
+		vlcpdf_ImageFormat fmt = VLCPDF_IMG_FMT_LIST;
+		if (cliOptions.bExtractImages)
+			fmt = (cliOptions.nImgFormat > 0) ? (vlcpdf_ImageFormat)cliOptions.nImgFormat : VLCPDF_IMG_FMT_ALL;
+		fflush(stdout);
+		status = vlcpdf_ExtractImages(ctx, cliOptions.szFilePdf, fmt, CliOnImage, &imgOut);
 		fflush(stdout);
 	}
 	else

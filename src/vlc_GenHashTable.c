@@ -25,7 +25,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <string.h>
 #include <wchar.h>
 
-#include "myGenHashTable.h"
+#include "vlc_GenHashTable.h"
 
 int genhtInit(GenHashTable_t *p, uint32_t genhtSize, pfnGenHashFunc HashFunc, pfnGenCompareFunc CompareFunc)
 {

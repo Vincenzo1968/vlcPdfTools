@@ -17,7 +17,7 @@ VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). I
 
 ## Project status
 
-**Stable release — version 1.2.2**
+**Stable release — version 1.3.0**
 
 VlcPdfTools is actively maintained. While the core parsing engine, memory safety, and CMap/ToUnicode extraction have been validated against the Isartor PDF/A-1b test suite and multilingual documents, support for complex layouts and non-standard font encodings continues to evolve.
 
@@ -43,6 +43,7 @@ VlcPdfTools is a structural text parser, not a PDF page renderer or an OCR appli
 - Inspect PDF header version, `xref` type, `trailer` entries, encryption algorithm/permissions (even on encrypted PDFs without a password), and `/Info` metadata (`--info`).
 - Extract and inspect individual indirect objects (including objects compressed inside `/ObjStm`), automatically decoding streams or keeping them raw (`--show-object=N`, `--raw-stream`).
 - Export an entire PDF document in human-readable QDF mode with decoded streams, updated `/Length` entries, and a recalculated byte-exact `xref` table (`--qdf`).
+- List embedded raster images with resolution, color space, encoding, object ID, and effective PPI (`--list-images`), or extract them in native/lossless formats (`--extract-images`, `--img-format=all|png|j|ppm`).
 
 ## Prebuilt Packages & Distribution Repositories
 
@@ -227,6 +228,15 @@ Export the entire PDF in human-readable QDF mode (`%PDF-1.4` / `%QDF-1.0`), expa
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --qdf --outputfile="document.qdf"
 ```
 
+**4. Embedded image inspection and extraction (`--list-images`, `--extract-images`)**
+
+List all embedded raster images (`image`, `mask`, `smask`) with dimensions, color space, compression, object ID, and page PPI (matching Poppler `pdfimages -list`), or extract them to disk:
+
+```bash
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --list-images
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --extract-images --img-format=all --outputfile="/path/to/out/img"
+```
+
 ### Select text by glyph row order
 
 ```sh
@@ -289,6 +299,7 @@ In addition to text extraction and keyword search, `libvlcpdftools` exposes thre
 | PDF trailer & encryption report | `vlcpdf_GetPdfInfo()` | `ctx.getPdfInfo()` | `ctx.GetPdfInfo()` | `ctx.get_pdf_info()` |
 | Single object extraction | `vlcpdf_GetObject()` | `ctx.getObject()` | `ctx.GetObject()` | `ctx.get_object()` |
 | Full QDF export | `vlcpdf_ExportQdf()` | `ctx.exportQdf()` | `ctx.ExportQdf()` | `ctx.export_qdf()` |
+| Embedded image listing & extraction | `vlcpdf_ExtractImages()` | `ctx.extractImages()` | `ctx.ExtractImages()` | `ctx.extract_images()` |
 
 ### Multi-Language Examples
 

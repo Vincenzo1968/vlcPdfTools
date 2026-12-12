@@ -18,7 +18,7 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#include "myTree.h"
+#include "vlc_Tree.h"
 #include <wchar.h>
 
 Tree *treeNewNode(int32_t numObjNumber, int32_t numObjParent)

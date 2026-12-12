@@ -27,7 +27,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include "vlcpdf_internal.h"
 #include "vlcpdf_utils.h"
-#include "mycrypt.h"
+#include "vlc_crypt.h"
 #include "parser.h"
 #include "scanner.h"
 
@@ -646,6 +646,45 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_GetPdfInfo(vlcpdf_Context *ctx,
 	}
 
 	return VLCPDF_OK;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractImages(vlcpdf_Context *ctx,
+											   const char *utf8_path,
+											   vlcpdf_ImageFormat format,
+											   vlcpdf_ImageCallback cb,
+											   void *user_data)
+{
+	FilesList *pList;
+	vlcpdf_Status st;
+
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	if (format < VLCPDF_IMG_FMT_LIST || format > VLCPDF_IMG_FMT_PPM)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	strcpy(ctx->params.szFilePdf, utf8_path);
+	ctx->params.szPath[0] = '\0';
+
+	pList = MakeSingleFileList(utf8_path);
+	if (NULL == pList)
+		return VLCPDF_ERR_OUT_OF_MEMORY;
+
+	ctx->params.bExtractImagesMode = 1;
+	ctx->params.nImageExtractFormat = (int)format;
+	ctx->params.nCurrentPageImageIndex = 0;
+	ctx->params.pfnImageCallback = cb;
+	ctx->params.pImageCallbackUser = user_data;
+
+	st = RunParse(ctx, pList, 1);
+
+	ctx->params.bExtractImagesMode = 0;
+	ctx->params.nImageExtractFormat = 0;
+	ctx->params.pfnImageCallback = NULL;
+	ctx->params.pImageCallbackUser = NULL;
+
+	freeFilesList(pList);
+	return st;
 }
 
 void VLCPDF_CALL vlcpdf_Free(void *ptr)

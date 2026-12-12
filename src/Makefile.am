@@ -9,25 +9,26 @@ include_HEADERS = vlcpdftools.h
 libvlcpdftools_la_SOURCES = \
     vlcpdf_api.c \
     vlcpdf_internal.h \
-    mycontentqueuelist.c mycontentqueuelist.h \
+    vlc_contentqueuelist.c vlc_contentqueuelist.h \
     vlcpdf_utils.c vlcpdf_utils.h \
-    mycrypt.c mycrypt.h \
-    mycrypt_rc4.c mycrypt_rc4.h \
-    mydecode.c mydecode.h \
-    mydictionaryqueuelist.c mydictionaryqueuelist.h \
-    myGenHashTable.c myGenHashTable.h \
-    myinitarray.c \
-    myInitPredefCMapHT.c myInitPredefCMapHT.h \
-    myintqueuelist.c myintqueuelist.h \
-    mynumstacklist.c mynumstacklist.h \
-    myobjrefqueuelist.c myobjrefqueuelist.h \
-    myoctal.c \
-    myoctal.h \
-    myScopeHashTable.c myScopeHashTable.h \
-    mystringqueuelist.c mystringqueuelist.h \
-    myTernarySearchTree.c myTernarySearchTree.h \
-    myTree.c myTree.h \
-    myUnicodeNFC.c myUnicodeNFC.h \
+    vlc_images.c vlc_images.h \
+    vlc_crypt.c vlc_crypt.h \
+    vlc_crypt_rc4.c vlc_crypt_rc4.h \
+    vlc_decode.c vlc_decode.h \
+    vlc_dictionaryqueuelist.c vlc_dictionaryqueuelist.h \
+    vlc_GenHashTable.c vlc_GenHashTable.h \
+    vlc_initarray.c \
+    vlc_InitPredefCMapHT.c vlc_InitPredefCMapHT.h \
+    vlc_intqueuelist.c vlc_intqueuelist.h \
+    vlc_numstacklist.c vlc_numstacklist.h \
+    vlc_objrefqueuelist.c vlc_objrefqueuelist.h \
+    vlc_octal.c \
+    vlc_octal.h \
+    vlc_ScopeHashTable.c vlc_ScopeHashTable.h \
+    vlc_stringqueuelist.c vlc_stringqueuelist.h \
+    vlc_TernarySearchTree.c vlc_TernarySearchTree.h \
+    vlc_Tree.c vlc_Tree.h \
+    vlc_UnicodeNFC.c vlc_UnicodeNFC.h \
     parser.c parser.h \
     scanner.c scanner.h \
     vlEncoding.c vlEncoding.h \
@@ -48,7 +49,7 @@ libvlcpdftools_la_SOURCES = \
 #   - functions added (backward compatible):    CURRENT + 1, REVISION = 0, AGE + 1
 #   - functions removed or changed (breaking):  CURRENT + 1, REVISION = 0, AGE = 0
 # Format: -version-info CURRENT:REVISION:AGE
-libvlcpdftools_la_LDFLAGS = -version-info 1:2:1 -no-undefined \
+libvlcpdftools_la_LDFLAGS = -version-info 2:0:2 -no-undefined \
     -export-symbols-regex '^vlcpdf_'
 libvlcpdftools_la_LIBADD = -lm -lz -lcrypto
 libvlcpdftools_la_CPPFLAGS = $(AM_CPPFLAGS) -DVLCPDF_BUILDING_DLL=1

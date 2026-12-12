@@ -25,3 +25,4 @@ libvlcpdftools.so.0 libvlcpdftools0 #MINVER#
  vlcpdf_SetWordFoundCallback@Base 1.1.0
  vlcpdf_Shutdown@Base 1.1.0
  vlcpdf_StatusString@Base 1.1.0
+ vlcpdf_ExtractImages@Base 1.3.0

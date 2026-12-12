@@ -28,7 +28,7 @@
 // #include "vlcpdf_internal.h"
 // #include "scanner.h"
 #include "parser.h"
-// #include "mydecode.h"
+// #include "vlc_decode.h"
 
 int InitializeUnicodeArray(Params *pParams)
 {

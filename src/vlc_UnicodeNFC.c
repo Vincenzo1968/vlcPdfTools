@@ -18,7 +18,7 @@ GNU General Public License for details.
 You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
-#include "myUnicodeNFC.h"
+#include "vlc_UnicodeNFC.h"
 #include "cmap/cmap_UnicodeNfcData.h"
 #include "cmap/cmap_UnicodeNfkcArabic.h"
 

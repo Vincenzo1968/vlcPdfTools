@@ -63,6 +63,7 @@ public:
 	using FileStartFn = std::function<void(const std::string &file)>;
 	using ObjectDataFn = std::function<bool(const std::string &file, int objNum, bool isStream, const unsigned char *data, std::size_t len)>;
 	using QdfDataFn    = std::function<bool(const std::string &file, const unsigned char *data, std::size_t len)>;
+	using ImageDataFn  = std::function<bool(const std::string &file, const vlcpdf_ImageInfo &info, const unsigned char *data, std::size_t len)>;
 
 	Context() : ctx_(vlcpdf_CreateContext())
 	{
@@ -99,6 +100,11 @@ public:
 	{
 		qdfData_ = std::move(fn);
 		return run(vlcpdf_ExportQdf(ctx_, path.c_str(), decodeStreams ? 1 : 0, qdfData_ ? &qdfDataTramp : nullptr, this));
+	}
+	vlcpdf_Status extractImages(const std::string &path, vlcpdf_ImageFormat format, ImageDataFn fn)
+	{
+		imageData_ = std::move(fn);
+		return run(vlcpdf_ExtractImages(ctx_, path.c_str(), format, imageData_ ? &imageDataTramp : nullptr, this));
 	}
 
 	std::string getPdfInfo(const std::string &path)
@@ -180,7 +186,14 @@ private:
 	WordFoundFn wordFound_;
 	MessageFn message_;
 	ObjectDataFn objectData_;
+	static int VLCPDF_CALL imageDataTramp(void *u, const char *file, const vlcpdf_ImageInfo *info, const unsigned char *data, std::size_t len)
+	{
+		Context *c = self(u);
+		try { return (info && c->imageData_(str(file), *info, data, len)) ? 1 : 0; }
+		catch (...) { c->pending_ = std::current_exception(); return 0; }
+	}
 	QdfDataFn qdfData_;
+	ImageDataFn imageData_;
 	std::exception_ptr pending_;
 };
 

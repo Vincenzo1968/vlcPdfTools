@@ -21,14 +21,15 @@ def main(argv):
     flags = [a for a in argv[1:] if a in MODES]
     argv = [argv[0]] + [a for a in argv[1:] if a not in MODES]
     if len(argv) < 2 or len(argv) > 3 or len(flags) > 1 or (flags and len(argv) < 3):
-        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf]" % argv[0], file=sys.stderr)
+        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf | --list-images]" % argv[0], file=sys.stderr)
         return 1
     path = argv[1]
     arg2 = argv[2] if len(argv) == 3 else ""
     is_show_obj = arg2.startswith("--show-object=")
     is_qdf = (arg2 == "--qdf")
     is_info = (arg2 == "--info")
-    words = arg2 if (not is_show_obj and not is_qdf and not is_info) else ""
+    is_list_imgs = (arg2 == "--list-images")
+    words = arg2 if (not is_show_obj and not is_qdf and not is_info and not is_list_imgs) else ""
 
     with mp.Context() as ctx:
         print("libvlcpdftools", mp.version(), file=sys.stderr)
@@ -44,6 +45,10 @@ def main(argv):
         if is_qdf:
             data = ctx.export_qdf(path, decode_streams=True)
             sys.stdout.buffer.write(data)
+            return 0
+        if is_list_imgs:
+            ctx.extract_images(path, fmt=mp.IMG_FMT_LIST, on_image=lambda f, info, _: print(
+                "page=%d idx=%d %dx%d color=%s enc=%s obj=%d" % (info.page_number, info.image_index, info.width, info.height, info.color_space, info.encoding, info.obj_num)))
             return 0
         ctx.on_file_start(lambda f: print("==", f))
         if words:

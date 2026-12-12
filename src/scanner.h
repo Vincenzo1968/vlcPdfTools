@@ -22,18 +22,18 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define MYSCANNER_INCLUDED
 
 #include "vlcpdf_internal.h"
-#include "myTree.h"
-#include "myobjrefqueuelist.h"
-#include "mynumstacklist.h"
-#include "myintqueuelist.h"
-#include "mystringqueuelist.h"
-#include "mydictionaryqueuelist.h"
-#include "mycontentqueuelist.h"
-#include "myScopeHashTable.h"
-#include "myTernarySearchTree.h"
-#include "mycrypt.h"
-#include "mydecode.h"
-#include "myGenHashTable.h"
+#include "vlc_Tree.h"
+#include "vlc_objrefqueuelist.h"
+#include "vlc_numstacklist.h"
+#include "vlc_intqueuelist.h"
+#include "vlc_stringqueuelist.h"
+#include "vlc_dictionaryqueuelist.h"
+#include "vlc_contentqueuelist.h"
+#include "vlc_ScopeHashTable.h"
+#include "vlc_TernarySearchTree.h"
+#include "vlc_crypt.h"
+#include "vlc_decode.h"
+#include "vlc_GenHashTable.h"
 #include "vlRedBlackTrees.h"
 
 #ifndef MAX_STRLEN
@@ -990,6 +990,13 @@ typedef struct tagParams
 	int nCountFilters;
 
 	BidiState myBidi; // decision status regarding visual/logical ordering for RTL text (see parser.c)
+
+	/* Image extraction state (vlc_images.c) */
+	int bExtractImagesMode;
+	int nImageExtractFormat;
+	int nCurrentPageImageIndex;
+	vlcpdf_ImageCallback pfnImageCallback;
+	void *pImageCallbackUser;
 } Params;
 
 typedef enum tagStates

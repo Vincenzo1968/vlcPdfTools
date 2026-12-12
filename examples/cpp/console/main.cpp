@@ -22,7 +22,7 @@ int main(int argc, char **argv)
 {
 	if (argc < 2 || argc > 3)
 	{
-		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf]\n";
+		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf | --list-images]\n";
 		return EXIT_FAILURE;
 	}
 
@@ -31,7 +31,8 @@ int main(int argc, char **argv)
 	const bool isShowObj = (arg2.rfind("--show-object=", 0) == 0);
 	const bool isQdf = (arg2 == "--qdf");
 	const bool isInfo = (arg2 == "--info");
-	const std::string words = (!isShowObj && !isQdf && !isInfo) ? arg2 : "";
+	const bool isListImgs = (arg2 == "--list-images");
+	const std::string words = (!isShowObj && !isQdf && !isInfo && !isListImgs) ? arg2 : "";
 
 	try
 	{
@@ -85,6 +86,14 @@ int main(int argc, char **argv)
 			st = ctx.exportQdf(path, true, [](const std::string &, const unsigned char *data, std::size_t len) {
 				std::cout.write(reinterpret_cast<const char *>(data), static_cast<std::streamsize>(len));
 				return static_cast<bool>(std::cout);
+			});
+		}
+		else if (isListImgs)
+		{
+			st = ctx.extractImages(path, VLCPDF_IMG_FMT_LIST, [](const std::string &, const vlcpdf_ImageInfo &info, const unsigned char *, std::size_t) {
+				std::cout << "page=" << info.page_number << " idx=" << info.image_index << " " << info.width << "x" << info.height
+				          << " color=" << info.color_space << " enc=" << info.encoding << " obj=" << info.obj_num << "\n";
+				return true;
 			});
 		}
 		else

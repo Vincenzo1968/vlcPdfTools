@@ -118,7 +118,7 @@ extern "C"
 	} PdfCryptoParams;
 
 	// Params is defined by scanner.h in the integrating project. Forwarding
-	// avoids forcing mycrypt.h to include the parser's full dependency tree.
+	// avoids forcing vlc_crypt.h to include the parser's full dependency tree.
 	struct tagParams;
 
 	// Returns 1 on success, 0 on failure. Both operate on the bytes in pInput and

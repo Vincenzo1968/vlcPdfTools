@@ -37,6 +37,52 @@ OPT_MATCH_MODE = 4
 # How the words to search are compared with the words of the text (OPT_MATCH_MODE).
 MATCH_WORD, MATCH_PREFIX, MATCH_SUFFIX, MATCH_CONTAINS = 0, 1, 2, 3
 
+IMG_TYPE_IMAGE, IMG_TYPE_MASK, IMG_TYPE_SMASK = 0, 1, 2
+IMG_FMT_LIST, IMG_FMT_ALL, IMG_FMT_PNG, IMG_FMT_JPEG, IMG_FMT_PPM = 0, 1, 2, 3, 4
+
+
+class _RawImageInfo(ctypes.Structure):
+    _fields_ = [
+        ("page_number", ctypes.c_int32),
+        ("image_index", ctypes.c_int32),
+        ("obj_num", ctypes.c_int32),
+        ("obj_gen", ctypes.c_int32),
+        ("is_inline", ctypes.c_int32),
+        ("image_type", ctypes.c_int32),
+        ("width", ctypes.c_int32),
+        ("height", ctypes.c_int32),
+        ("components", ctypes.c_int32),
+        ("bits_per_component", ctypes.c_int32),
+        ("interpolated", ctypes.c_int32),
+        ("x_ppi", ctypes.c_double),
+        ("y_ppi", ctypes.c_double),
+        ("encoded_size", ctypes.c_size_t),
+        ("color_space", ctypes.c_char_p),
+        ("encoding", ctypes.c_char_p),
+        ("suggested_ext", ctypes.c_char_p),
+    ]
+
+
+class ImageInfo:
+    def __init__(self, raw):
+        self.page_number = raw.page_number
+        self.image_index = raw.image_index
+        self.obj_num = raw.obj_num
+        self.obj_gen = raw.obj_gen
+        self.is_inline = bool(raw.is_inline)
+        self.image_type = raw.image_type
+        self.width = raw.width
+        self.height = raw.height
+        self.components = raw.components
+        self.bits_per_component = raw.bits_per_component
+        self.interpolated = bool(raw.interpolated)
+        self.x_ppi = raw.x_ppi
+        self.y_ppi = raw.y_ppi
+        self.encoded_size = raw.encoded_size
+        self.color_space = _s(raw.color_space)
+        self.encoding = _s(raw.encoding)
+        self.suggested_ext = _s(raw.suggested_ext)
+
 
 class VlcpdfError(Exception):
     def __init__(self, status, message):
@@ -81,6 +127,7 @@ _PasswordCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, c
 _ObjectDataCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32,
                                  ctypes.c_int32, ctypes.c_void_p, ctypes.c_size_t)
 _QdfDataCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t)
+_ImageDataCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(_RawImageInfo), ctypes.c_void_p, ctypes.c_size_t)
 
 
 def _sig(name, restype, *argtypes):
@@ -114,6 +161,7 @@ _ProcessFile = _sig("vlcpdf_ProcessFile", ctypes.c_int, _Ctx, ctypes.c_char_p)
 _ProcessDirectory = _sig("vlcpdf_ProcessDirectory", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32)
 _GetObject = _sig("vlcpdf_GetObject", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32, ctypes.c_int32, _ObjectDataCb, ctypes.c_void_p)
 _ExportQdf = _sig("vlcpdf_ExportQdf", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32, _QdfDataCb, ctypes.c_void_p)
+_ExtractImages = _sig("vlcpdf_ExtractImages", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32, _ImageDataCb, ctypes.c_void_p)
 _GetPdfInfo = _sig("vlcpdf_GetPdfInfo", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p))
 _Free = _sig("vlcpdf_Free", None, ctypes.c_void_p)
 _GetStats = _sig("vlcpdf_GetStats", None, _Ctx, ctypes.POINTER(ctypes.c_int64),
@@ -302,6 +350,23 @@ class Context:
         if chunks is not None:
             self._check(st)
             return b"".join(chunks)
+        return st
+
+    def extract_images(self, path, fmt=IMG_FMT_ALL, on_image=None):
+        """Extracts or lists embedded images. If `on_image` is None, returns list of `(ImageInfo, bytes)`."""
+        items = [] if on_image is None else None
+        def _handler(u, f, info_ptr, ptr, n):
+            info = ImageInfo(info_ptr.contents)
+            data = ctypes.string_at(ptr, n) if (ptr and n > 0) else b""
+            if items is not None:
+                items.append((info, data))
+                return 1
+            return 1 if on_image(_s(f), info, data) is not False else 0
+        cb = _ImageDataCb(self._guard(_handler, 0))
+        st = self._run(_ExtractImages(self._h, os.fsencode(path), int(fmt), cb, None))
+        if items is not None:
+            self._check(st)
+            return items
         return st
 
     def stats(self):

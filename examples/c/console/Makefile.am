@@ -4,7 +4,7 @@ bin_PROGRAMS = vlcpdftools
 vlcpdftools_SOURCES = \
     main.c \
     vlcpdf_cli.c vlcpdf_cli.h \
-    mytime.c mytime.h
+    vlc_time.c vlc_time.h
 
 vlcpdftools_CFLAGS = -Wall -W -pedantic
 
@@ -27,4 +27,4 @@ vlcpdftools_LDADD = $(top_builddir)/src/libvlcpdftools.la
 
 # The sources are also installed, as a reference for those who use the library.
 exampledir = $(docdir)/examples/c/console
-example_DATA = main.c vlcpdf_cli.c vlcpdf_cli.h mytime.c mytime.h
+example_DATA = main.c vlcpdf_cli.c vlcpdf_cli.h vlc_time.c vlc_time.h

@@ -227,6 +227,62 @@ VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_GetPdfInfo(vlcpdf_Context *ctx,
                                                      const char *utf8_path,
                                                      char **out_utf8_info);
 
+/* ---------------------------------------------------------------------------
+ * Image inspection and extraction (equivalent to Poppler pdfimages)
+ * -------------------------------------------------------------------------*/
+typedef enum vlcpdf_ImageType
+{
+	VLCPDF_IMG_TYPE_IMAGE = 0,
+	VLCPDF_IMG_TYPE_MASK  = 1,
+	VLCPDF_IMG_TYPE_SMASK = 2,
+	VLCPDF_IMG_TYPE_FORCE_INT32 = 0x7fffffff
+} vlcpdf_ImageType;
+
+typedef enum vlcpdf_ImageFormat
+{
+	VLCPDF_IMG_FMT_LIST = 0,   /* Metadata only (no image bytes passed to callback) */
+	VLCPDF_IMG_FMT_ALL  = 1,   /* Native format where possible (.jpg, .jp2, .jb2, .ccitt, .png) */
+	VLCPDF_IMG_FMT_PNG  = 2,   /* Convert all non-DCT/JPX raw streams to lossless PNG */
+	VLCPDF_IMG_FMT_JPEG = 3,   /* Native .jpg for DCTDecode, .ppm/.pbm for others */
+	VLCPDF_IMG_FMT_PPM  = 4,   /* Raw .ppm / .pbm / .pgm for decoded streams */
+	VLCPDF_IMG_FMT_FORCE_INT32 = 0x7fffffff
+} vlcpdf_ImageFormat;
+
+typedef struct vlcpdf_ImageInfo
+{
+	int32_t page_number;        /* 1-based page number */
+	int32_t image_index;        /* 0-based sequential index within the page */
+	int32_t obj_num;            /* Indirect object number (0 if inline image) */
+	int32_t obj_gen;            /* Indirect object generation */
+	int32_t is_inline;          /* 1 if inline image (BI..ID..EI), 0 if XObject */
+	vlcpdf_ImageType image_type;/* image, mask, or smask */
+	int32_t width;              /* Width in pixels */
+	int32_t height;             /* Height in pixels */
+	int32_t components;         /* Number of color components (1, 3, 4...) */
+	int32_t bits_per_component; /* Bits per component (1, 2, 4, 8, 16) */
+	int32_t interpolated;       /* 1 if /Interpolate true, 0 otherwise */
+	double x_ppi;               /* Horizontal DPI on the page */
+	double y_ppi;               /* Vertical DPI on the page */
+	size_t encoded_size;        /* Raw stream byte size inside the PDF */
+	const char *color_space;    /* UTF-8 string: "gray", "rgb", "cmyk", "icc", "index", "lab", "sep", "devn" */
+	const char *encoding;       /* UTF-8 string: "jpeg", "jpx", "jbig2", "ccitt", "image" */
+	const char *suggested_ext;  /* UTF-8 extension without dot: "jpg", "png", "jp2", "jb2", "ccitt", "ppm", "pgm", "pbm" */
+} vlcpdf_ImageInfo;
+
+/* Callback invoked for each image (or smask) found in the requested page range.
+ * Return non-zero to continue, 0 to cancel processing. */
+typedef int (VLCPDF_CALL *vlcpdf_ImageCallback)(void *user_data,
+                                              const char *file_path,
+                                              const vlcpdf_ImageInfo *info,
+                                              const unsigned char *data,
+                                              size_t byte_len);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractImages(vlcpdf_Context *ctx,
+                                                          const char *utf8_path,
+                                                          vlcpdf_ImageFormat format,
+                                                          vlcpdf_ImageCallback cb,
+                                                          void *user_data);
+
 VLCPDF_API void VLCPDF_CALL vlcpdf_Free(void *ptr);
 
 VLCPDF_END_DECLS

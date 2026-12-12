@@ -27,7 +27,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #endif
 #endif
 
-#include "mytime.h"
+#include "vlc_time.h"
 
 #include <stddef.h>
 

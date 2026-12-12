@@ -1,4 +1,4 @@
-.TH VLCPDFTOOLS 1 "December 2026" "vlcpdftools 1.2.2" "User Commands"
+.TH VLCPDFTOOLS 1 "December 2026" "vlcpdftools 1.3.0" "User Commands"
 .SH NAME
 vlcpdftools \- extract Unicode text and search keywords in PDF files
 .SH SYNOPSIS
@@ -63,6 +63,15 @@ With \fB\-e\fR, inspect and dump indirect object \fIN\fR (1-based), decoding/dec
 .TP
 .B \-\-qdf
 With \fB\-e\fR, export the entire PDF document in QDF mode with decoded streams and a recalculated byte-exact xref table.
+.TP
+.B \-\-list\-images
+With \fB\-e\fR, list embedded raster images with dimensions, color space, compression, object ID, and effective page PPI (matching Poppler \fIpdfimages \-list\fR).
+.TP
+.B \-\-extract\-images
+With \fB\-e\fR and \fB\-o=PREFIX\fR, extract embedded raster images to disk (\fIPREFIX\-000.jpg\fR, \fIPREFIX\-001.png\fR, etc.).
+.TP
+.BI \-\-img\-format= FMT
+With \fB\-\-extract\-images\fR, select output format: \fBall\fR (default, native formats + lossless PNG), \fBpng\fR, \fBj\fR, or \fBppm\fR.
 .TP
 .B \-\-raw\-stream
 With \fB\-\-show\-object=\fR\fIN\fR or \fB\-\-qdf\fR, keep streams raw instead of decoding/decompressing them.

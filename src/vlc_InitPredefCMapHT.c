@@ -21,7 +21,7 @@
 */
 
 #include "scanner.h"
-#include "myInitPredefCMapHT.h"
+#include "vlc_InitPredefCMapHT.h"
 
 int InitCMapHT(Params *pParams)
 {

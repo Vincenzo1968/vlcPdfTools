@@ -24,7 +24,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <string.h>
 #include <wchar.h>
 
-#include "myTernarySearchTree.h"
+#include "vlc_TernarySearchTree.h"
 
 static int tstEnumRec(tnode_t *p, wchar_t *buf, size_t pos, pfnOnTstWord OnWord, void *user);
 
