@@ -5,7 +5,7 @@ All examples use **only the public API** (`vlcpdftools.h`).
 | Folder | Language | What | Built |
 |---|---|---|---|
 | `c/console` | C | the command line program `vlcpdftools` | always |
-| `c/gtk4` | C + GTK4 | graphical front end | `--enable-examples` (needs GTK4) |
+| `c/gtk4` | C + GTK4 | graphical front ends (`vlcpdftools-gtk4`, `vlcpdftools-gtk4-advanced`) | `--enable-examples` (needs GTK4) |
 | `cpp/console` | C++17 | header-only RAII wrapper (`vlcpdftools.hpp`) + console program | `--enable-examples` |
 | `python` | Python 3 (ctypes) | binding (`vlcpdftools.py`) + `extract_text.py` | no (scripts) |
 | `csharp` | C# (.NET 8, P/Invoke) | binding (`VlcPdfTools.cs`) + console project | no (`dotnet run`) |
