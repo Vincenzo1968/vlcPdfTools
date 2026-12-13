@@ -6644,7 +6644,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					goto uscita;
 				}
 
-				pParams->dsTextState.Th = dNumbersStack[nNumsStackTop] / 100.0; // percentale, therefore divided 100 -> cent.
+				pParams->dsTextState.Th = dNumbersStack[nNumsStackTop] / 100.0; // percentage, therefore divided by 100 -> cent.
 				nNumsStackTop--;
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_POSITIONING_STRING_OPERATOR)
