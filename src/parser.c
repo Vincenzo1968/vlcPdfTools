@@ -1511,9 +1511,10 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 											   (void **)&pmyHT_Data, &myHT_DataSize);
 						if (retKeyFind >= 0)
 						{
-							if (myHT_Data.Generation < Generation)
+							if (myHT_Data.Generation <= Generation)
 							{
 								myHT_Data.Generation = Generation;
+								myHT_Data.Offset = ObjOffset;
 
 								myHT_Data.Type = OBJ_TYPE_UNKNOWN;
 								myHT_Data.StreamOffset = 0;
@@ -4328,14 +4329,14 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 
 		/* Vero apice/pedice: o c'e' un salto di font size tipografico (tra 55% e 92%, escludendo
 		   i capilettera/drop-cap dove minTfs <= 0.50 * maxTfs), oppure cambia Trise */
-		int bIsScriptSize = (maxTfs > 0.0 && minTfs >= (maxTfs * 0.55) && minTfs <= (maxTfs * 0.92));
+		int bIsScriptSize = (maxTfs > 0.0 && minTfs > (maxTfs * 0.501) && minTfs <= (maxTfs * 0.92));
 		int bHasTriseShift = (pMyData->Trise != pMyDataPredecessor->Trise);
 
 		if ((bIsScriptSize || bHasTriseShift) &&
 			pMyKey->col >= (prevXCoordNext - 1.0) &&
 			(pMyKey->col - prevXCoordNext) < (dFontSpaceWidth * 1.5))
 		{
-			double subSupTol = maxTfs * 0.38;
+			double subSupTol = maxTfs * 0.55;
 			if (subSupTol > lineTol)
 				lineTol = subSupTol;
 		}
@@ -23785,14 +23786,24 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 			{
 				objOffset = atoi(lexeme);
 
-				pParams->myObjsTable[objNum]->Obj.Type = OBJ_TYPE_STREAM;
-				pParams->myObjsTable[objNum]->Obj.Number = objNum;
-				pParams->myObjsTable[objNum]->Obj.Generation = idx;
-				pParams->myObjsTable[objNum]->Obj.Offset = pParams->nCurrentParsingObj; // The object number of the object stream in which this object is stored. (The generation number of the object stream shall be implicitly 0.)
-				pParams->myObjsTable[objNum]->Obj.StreamOffset = objOffset;
-				pParams->myObjsTable[objNum]->Obj.StreamLength = objOffset - objOffsetPrev;
-				pParams->myObjsTable[objNum]->Obj.numObjParent = -1;
-				pParams->myObjsTable[objNum]->Obj.genObjParent = 0;
+				/* Do not overwrite a top-level OBJ_TYPE_IN_USE object updated in an incremental update
+				 * with an older compressed version from a pre-update /ObjStm. */
+				if (!(NULL != pParams->myObjsTable[objNum] &&
+					  OBJ_TYPE_IN_USE == pParams->myObjsTable[objNum]->Obj.Type &&
+					  pParams->myObjsTable[objNum]->Obj.Offset > 0 &&
+					  pParams->nCurrentParsingObj < pParams->nObjsTableSizeFromPrescanFile &&
+					  NULL != pParams->myObjsTable[pParams->nCurrentParsingObj] &&
+					  (uint32_t)pParams->myObjsTable[objNum]->Obj.Offset > pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Offset))
+				{
+					pParams->myObjsTable[objNum]->Obj.Type = OBJ_TYPE_STREAM;
+					pParams->myObjsTable[objNum]->Obj.Number = objNum;
+					pParams->myObjsTable[objNum]->Obj.Generation = idx;
+					pParams->myObjsTable[objNum]->Obj.Offset = pParams->nCurrentParsingObj; // The object number of the object stream in which this object is stored. (The generation number of the object stream shall be implicitly 0.)
+					pParams->myObjsTable[objNum]->Obj.StreamOffset = objOffset;
+					pParams->myObjsTable[objNum]->Obj.StreamLength = objOffset - objOffsetPrev;
+					pParams->myObjsTable[objNum]->Obj.numObjParent = -1;
+					pParams->myObjsTable[objNum]->Obj.genObjParent = 0;
+				}
 
 				if ((int)idx < pParams->currentObjStm.N)
 				{
@@ -23889,33 +23900,38 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 
 	if (1 == pParams->currentObjStm.N)
 	{
-		pParams->myObjsTable[pArray[0].Number]->Obj.StreamLength = pParams->currentObjStm.nDecodedStreamSize - pParams->currentObjStm.First;
+		pArray[0].StreamLength = pParams->currentObjStm.nDecodedStreamSize - pParams->currentObjStm.First;
 	}
 	else if (pParams->currentObjStm.N > 1)
 	{
 		int i;
 		for (i = 0; i < pParams->currentObjStm.N - 1; i++)
 		{
-			pParams->myObjsTable[pArray[i].Number]->Obj.StreamLength = pParams->myObjsTable[pArray[i + 1].Number]->Obj.StreamOffset - pParams->myObjsTable[pArray[i].Number]->Obj.StreamOffset;
+			pArray[i].StreamLength = pArray[i + 1].StreamOffset - pArray[i].StreamOffset;
 		}
 
-		pParams->myObjsTable[pArray[i].Number]->Obj.StreamLength = pParams->currentObjStm.nDecodedStreamSize - pParams->myObjsTable[pArray[i].Number]->Obj.StreamOffset - k;
+		pArray[i].StreamLength = pParams->currentObjStm.nDecodedStreamSize - pArray[i].StreamOffset - k;
 	}
 
 	for (uint32_t i = 0; i < idx; i++)
 	{
+		uint32_t itemNum = pArray[i].Number;
+		if (OBJ_TYPE_STREAM != pParams->myObjsTable[itemNum]->Obj.Type)
+			continue;
 
-		if (NULL == pParams->myObjsTable[pArray[i].Number]->Obj.pszDecodedStream)
+		pParams->myObjsTable[itemNum]->Obj.StreamLength = pArray[i].StreamLength;
+
+		if (NULL == pParams->myObjsTable[itemNum]->Obj.pszDecodedStream)
 		{
-			pParams->myObjsTable[pArray[i].Number]->Obj.pszDecodedStream = (unsigned char *)malloc(sizeof(unsigned char) * pParams->myObjsTable[pArray[i].Number]->Obj.StreamLength);
-			if (NULL == pParams->myObjsTable[pArray[i].Number]->Obj.pszDecodedStream)
+			pParams->myObjsTable[itemNum]->Obj.pszDecodedStream = (unsigned char *)malloc(sizeof(unsigned char) * pArray[i].StreamLength);
+			if (NULL == pParams->myObjsTable[itemNum]->Obj.pszDecodedStream)
 			{
 				snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): malloc 2 failed.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 				myShowErrorMessage(pParams, pParams->szError, 1);
 				retValue = 0;
 				goto uscita;
 			}
-			memcpy(pParams->myObjsTable[pArray[i].Number]->Obj.pszDecodedStream, pParams->currentObjStm.pszDecodedStream + pParams->myObjsTable[pArray[i].Number]->Obj.StreamOffset + k, pParams->myObjsTable[pArray[i].Number]->Obj.StreamLength);
+			memcpy(pParams->myObjsTable[itemNum]->Obj.pszDecodedStream, pParams->currentObjStm.pszDecodedStream + pArray[i].StreamOffset + k, pArray[i].StreamLength);
 		}
 	}
 
