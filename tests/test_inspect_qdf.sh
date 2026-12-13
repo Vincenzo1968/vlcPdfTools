@@ -216,5 +216,65 @@ check_err "--raw-stream alone rejected"            "$EXE" -e="$SYN_PDF" --raw-st
 check_err "--info without -e"                        "$EXE" --info
 check_err "--info and --qdf mutually exclusive"      "$EXE" -e="$SYN_PDF" --info --qdf
 
+# ---------------------------------------------------------------------------
+# 5. --show-object on an object stream container (/Type /ObjStm), on a missing object,
+#    and the /Info section of --info (one "Key : value" line per entry).
+# ---------------------------------------------------------------------------
+if command -v qpdf >/dev/null 2>&1; then
+    qpdf --object-streams=generate --compress-streams=y "$SYN_PDF" "$TMP/objstm.pdf" 2>/dev/null
+    found=0
+    for n in 1 2 3 4 5 6 7 8; do
+        out="$("$EXE" -e="$TMP/objstm.pdf" --show-object=$n 2>/dev/null)"; rc=$?
+        if grep -q '/Type /ObjStm' <<<"$out"; then
+            found=1
+            if (( rc == 0 )) && grep -q '^stream' <<<"$out" && grep -q '/Type /Catalog' <<<"$out"; then
+                ok "--show-object=$n on the object stream container (decoded)"
+            else
+                ko "--show-object=$n on the object stream container (rc=$rc)"
+            fi
+            if "$EXE" -e="$TMP/objstm.pdf" --show-object=$n --raw-stream >/dev/null 2>&1; then
+                ok "--show-object=$n --raw-stream on the object stream container"
+            else
+                ko "--show-object=$n --raw-stream on the object stream container"
+            fi
+        fi
+    done
+    (( found )) || ko "no object stream container found in the test PDF"
+else
+    echo "[SKIP] qpdf not found: object stream container test skipped"
+fi
+
+err_out="$("$EXE" -e="$SYN_PDF" --show-object=999 2>&1 >/dev/null)"; rc=$?
+if (( rc != 0 )) && grep -q 'object 999 not found' <<<"$err_out"; then
+    ok "--show-object on a missing object: error message on stderr, exit != 0"
+else
+    ko "--show-object on a missing object (rc=$rc, stderr='$err_out')"
+fi
+
+INFO_PDF="$TMP/info.pdf"
+python3 - "$INFO_PDF" <<'PYEOF'
+import sys
+info = (b"<< /Title <FEFF00480065006C006C006F00200041> /Author (Vincenzo \\(Lo\\) Cicero) "
+        b"/Producer (PDFlib Lite 7.0.5p3 \\(Win32\\)) /CreationDate (D:20180104065059+03'00') "
+        b"/ModDate (D:20260612113013Z) /Trapped /False /Pages 2 0 R >>")
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>", info]
+pdf = bytearray(b"%PDF-1.4\n"); offs = []
+for i, o in enumerate(objs):
+    offs.append(len(pdf)); pdf += b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n"
+x = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+for o in offs: pdf += b"%010d 00000 n \n" % o
+pdf += b"trailer\n<< /Size %d /Root 1 0 R /Info 4 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+open(sys.argv[1], "wb").write(pdf)
+PYEOF
+info_out="$("$EXE" -e="$INFO_PDF" --info 2>/dev/null)"
+info_ok=1
+for pat in '^Title +: Hello A$' '^Author +: Vincenzo \(Lo\) Cicero$' '^Producer +: PDFlib Lite 7\.0\.5p3 \(Win32\)$' \
+           '^CreationDate +: 2018-01-04 06:50:59 \+03:00 ' '^ModDate +: 2026-06-12 11:30:13 UTC ' '^Trapped +: /False$' '^Pages +: 2 0 R$'; do
+    grep -Eq "$pat" <<<"$info_out" || { info_ok=0; echo "  missing: $pat"; }
+done
+if (( info_ok )); then ok "--info: /Info entries one per line (UTF-16 title, escapes, dates, reference)"; else ko "--info: /Info section"; printf '%s\n' "$info_out"; fi
+
 echo
 if (( fail == 0 )); then echo "ALL TESTS PASSED"; exit 0; else echo "TESTS FAILED: $fail"; exit 1; fi

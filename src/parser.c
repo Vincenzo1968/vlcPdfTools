@@ -26936,6 +26936,17 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 	}
 
 	pParams->nObjToParse = objNum;
+
+	/* An object stream (/Type /ObjStm) is itself a normal indirect object with a stream, stored in the file.
+	 * Its type in the table is OBJ_TYPE_STREAM but, unlike the objects it contains, it has no decoded text
+	 * of its own: it must be read from the file like any other object. */
+	if (OBJ_TYPE_STREAM == pParams->myObjsTable[objNum]->Obj.Type &&
+		NULL == pParams->myObjsTable[objNum]->Obj.pszDecodedStream &&
+		pParams->myObjsTable[objNum]->Obj.Offset > 0)
+	{
+		pParams->myObjsTable[objNum]->Obj.Type = OBJ_TYPE_IN_USE;
+	}
+
 	if (!LoadFirstBlock(pParams, objNum, "ParseSingleObject"))
 	{
 		retValue = 0;
@@ -28236,6 +28247,360 @@ static void FillCryptDataFromParams(Params *pParams)
 	}
 }
 
+/* ---- /Info dictionary: one "Key : value" line per entry ---- */
+
+static void InfoAppendUtf8(char *dst, size_t *pLen, size_t cap, unsigned int cp)
+{
+	unsigned char t[4];
+	size_t n, k;
+
+	if (cp < 0x80)
+	{
+		t[0] = (unsigned char)cp;
+		n = 1;
+	}
+	else if (cp < 0x800)
+	{
+		t[0] = (unsigned char)(0xC0 | (cp >> 6));
+		t[1] = (unsigned char)(0x80 | (cp & 0x3F));
+		n = 2;
+	}
+	else if (cp < 0x10000)
+	{
+		t[0] = (unsigned char)(0xE0 | (cp >> 12));
+		t[1] = (unsigned char)(0x80 | ((cp >> 6) & 0x3F));
+		t[2] = (unsigned char)(0x80 | (cp & 0x3F));
+		n = 3;
+	}
+	else
+	{
+		t[0] = (unsigned char)(0xF0 | (cp >> 18));
+		t[1] = (unsigned char)(0x80 | ((cp >> 12) & 0x3F));
+		t[2] = (unsigned char)(0x80 | ((cp >> 6) & 0x3F));
+		t[3] = (unsigned char)(0x80 | (cp & 0x3F));
+		n = 4;
+	}
+	if (*pLen + n + 1 > cap)
+		return;
+	for (k = 0; k < n; k++)
+		dst[(*pLen)++] = (char)t[k];
+	dst[*pLen] = '\0';
+}
+
+/* Converts the raw bytes of a PDF text string (UTF-16BE with BOM, UTF-8 with BOM, or PDFDocEncoding
+ * approximated by Latin-1) into UTF-8. Control characters are replaced by a space. */
+static void InfoTextToUtf8(const unsigned char *raw, size_t rawLen, char *dst, size_t cap)
+{
+	size_t len = 0, i = 0;
+
+	dst[0] = '\0';
+	if (rawLen >= 2 && 0xFE == raw[0] && 0xFF == raw[1])
+	{
+		for (i = 2; i + 1 < rawLen; i += 2)
+		{
+			unsigned int cp = ((unsigned int)raw[i] << 8) | raw[i + 1];
+			if (cp >= 0xD800 && cp < 0xDC00 && i + 3 < rawLen)
+			{
+				unsigned int lo = ((unsigned int)raw[i + 2] << 8) | raw[i + 3];
+				if (lo >= 0xDC00 && lo < 0xE000)
+				{
+					cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+					i += 2;
+				}
+			}
+			InfoAppendUtf8(dst, &len, cap, cp < 0x20 ? 0x20u : cp);
+		}
+	}
+	else if (rawLen >= 3 && 0xEF == raw[0] && 0xBB == raw[1] && 0xBF == raw[2])
+	{
+		for (i = 3; i < rawLen && len + 1 < cap; i++)
+			dst[len++] = (raw[i] < 0x20) ? ' ' : (char)raw[i];
+		dst[len] = '\0';
+	}
+	else
+	{
+		for (i = 0; i < rawLen; i++)
+			InfoAppendUtf8(dst, &len, cap, raw[i] < 0x20 ? 0x20u : (unsigned int)raw[i]);
+	}
+}
+
+/* "D:YYYYMMDDHHmmSSOHH'mm'" -> "YYYY-MM-DD HH:mm:SS +HH:mm"; anything else is returned unchanged. */
+static void InfoFormatDate(const char *in, char *out, size_t cap)
+{
+	const char *p = in;
+	int f[6] = {0, 1, 1, 0, 0, 0};
+	static const int w[6] = {4, 2, 2, 2, 2, 2};
+	int k, n;
+	char zone[16] = "";
+
+	if (0 == strncmp(p, "D:", 2))
+		p += 2;
+	else
+	{
+		snprintf(out, cap, "%s", in);
+		return;
+	}
+	for (k = 0; k < 6; k++)
+	{
+		int v = 0, d;
+		for (d = 0; d < w[k]; d++)
+		{
+			if (*p < '0' || *p > '9')
+				break;
+			v = v * 10 + (*p - '0');
+			p++;
+		}
+		if (d < w[k])
+		{
+			if (0 == k)
+			{
+				snprintf(out, cap, "%s", in);
+				return;
+			}
+			break;
+		}
+		f[k] = v;
+	}
+	if ('Z' == *p)
+		snprintf(zone, sizeof(zone), " UTC");
+	else if (('+' == *p || '-' == *p))
+	{
+		int hh = 0, mm = 0;
+		char sg = *p++;
+		for (n = 0; n < 2 && *p >= '0' && *p <= '9'; n++)
+			hh = hh * 10 + (*p++ - '0');
+		if ('\'' == *p)
+			p++;
+		for (n = 0; n < 2 && *p >= '0' && *p <= '9'; n++)
+			mm = mm * 10 + (*p++ - '0');
+		snprintf(zone, sizeof(zone), " %c%02d:%02d", sg, hh, mm);
+	}
+	snprintf(out, cap, "%04d-%02d-%02d %02d:%02d:%02d%s", f[0], f[1], f[2], f[3], f[4], f[5], zone);
+}
+
+/* Parses the text of an indirect object holding a dictionary and appends one line per entry. */
+static void AppendInfoDictionary(char **pBuf, size_t *pLen, size_t *pCap, const char *text)
+{
+	const char *p = strstr(text, "<<");
+	int nEntries = 0;
+
+	if (NULL == p)
+		return;
+	p += 2;
+
+	for (;;)
+	{
+		char key[64];
+		char value[2048];
+		size_t kl = 0;
+		char shown[4400];
+
+		while (*p && isspace((unsigned char)*p))
+			p++;
+		if ('\0' == *p || '>' == *p || '/' != *p)
+			break;
+		p++;
+		while (*p && !isspace((unsigned char)*p) && !strchr("/()<>[]", *p) && kl + 1 < sizeof(key))
+			key[kl++] = *p++;
+		key[kl] = '\0';
+		while (*p && isspace((unsigned char)*p))
+			p++;
+
+		memset(value, 0, sizeof(value));
+		if ('(' == *p)
+		{
+			unsigned char raw[2048];
+			size_t rl = 0;
+			int depth = 1;
+
+			p++;
+			while (*p && depth > 0)
+			{
+				unsigned char c = (unsigned char)*p++;
+				if ('\\' == c)
+				{
+					unsigned char e = (unsigned char)*p;
+					if ('\0' == e)
+						break;
+					p++;
+					if ('n' == e)
+						c = '\n';
+					else if ('r' == e)
+						c = '\r';
+					else if ('t' == e)
+						c = '\t';
+					else if ('b' == e)
+						c = '\b';
+					else if ('f' == e)
+						c = '\f';
+					else if (e >= '0' && e <= '7')
+					{
+						int v = e - '0', d;
+						for (d = 0; d < 2 && *p >= '0' && *p <= '7'; d++)
+							v = v * 8 + (*p++ - '0');
+						c = (unsigned char)v;
+					}
+					else if ('\n' == e)
+						continue;
+					else if ('\r' == e)
+					{
+						if ('\n' == *p)
+							p++;
+						continue;
+					}
+					else
+						c = e;
+				}
+				else if ('(' == c)
+					depth++;
+				else if (')' == c)
+				{
+					if (0 == --depth)
+						break;
+				}
+				if (rl < sizeof(raw))
+					raw[rl++] = c;
+			}
+			InfoTextToUtf8(raw, rl, value, sizeof(value));
+		}
+		else if ('<' == *p && '<' != p[1])
+		{
+			unsigned char raw[2048];
+			size_t rl = 0;
+			int hi = -1;
+
+			p++;
+			while (*p && '>' != *p)
+			{
+				int h = -1;
+				if (*p >= '0' && *p <= '9')
+					h = *p - '0';
+				else if (*p >= 'a' && *p <= 'f')
+					h = *p - 'a' + 10;
+				else if (*p >= 'A' && *p <= 'F')
+					h = *p - 'A' + 10;
+				p++;
+				if (h < 0)
+					continue;
+				if (hi < 0)
+					hi = h;
+				else
+				{
+					if (rl < sizeof(raw))
+						raw[rl++] = (unsigned char)(hi * 16 + h);
+					hi = -1;
+				}
+			}
+			if (hi >= 0 && rl < sizeof(raw))
+				raw[rl++] = (unsigned char)(hi * 16);
+			if ('>' == *p)
+				p++;
+			InfoTextToUtf8(raw, rl, value, sizeof(value));
+		}
+		else if ('/' == *p || '[' == *p || '<' == *p || *p)
+		{
+			/* name, number, boolean, indirect reference (n g R) or anything else: copy the token */
+			size_t vl = 0;
+			int depth = 0;
+
+			if ('<' == *p) /* a nested dictionary: copy it as it is, up to the matching >> */
+			{
+				while (*p && vl + 1 < sizeof(value))
+				{
+					if ('<' == p[0] && '<' == p[1])
+					{
+						depth++;
+						value[vl++] = *p++;
+					}
+					else if ('>' == p[0] && '>' == p[1])
+					{
+						depth--;
+						value[vl++] = *p++;
+						if (0 == depth)
+						{
+							if (vl + 1 < sizeof(value))
+								value[vl++] = *p;
+							p++;
+							break;
+						}
+					}
+					value[vl] = '\0';
+					if (*p)
+					{
+						if (vl + 1 < sizeof(value))
+							value[vl++] = *p;
+						p++;
+					}
+				}
+			}
+			else if ('[' == *p)
+			{
+				while (*p && vl + 1 < sizeof(value))
+				{
+					if ('[' == *p)
+						depth++;
+					if (']' == *p)
+						depth--;
+					value[vl++] = *p++;
+					if (0 == depth)
+						break;
+				}
+			}
+			else
+			{
+				if ('/' == *p)
+					value[vl++] = *p++;
+				while (*p && !isspace((unsigned char)*p) && !strchr("/()<>[]", *p) && vl + 1 < sizeof(value))
+					value[vl++] = *p++;
+				/* indirect reference "n g R": the first token (n) is already in value */
+				if (value[0] >= '0' && value[0] <= '9')
+				{
+					const char *q = p;
+					char gen[24];
+					size_t gl = 0;
+
+					while (*q && isspace((unsigned char)*q))
+						q++;
+					while (*q >= '0' && *q <= '9' && gl + 1 < sizeof(gen))
+						gen[gl++] = *q++;
+					gen[gl] = '\0';
+					if (gl > 0 && isspace((unsigned char)*q))
+					{
+						while (*q && isspace((unsigned char)*q))
+							q++;
+						if ('R' == *q && (q[1] == '\0' || isspace((unsigned char)q[1]) || '/' == q[1] || '>' == q[1]))
+						{
+							snprintf(value + vl, sizeof(value) - vl, " %s R", gen);
+							vl = strlen(value);
+							p = q + 1;
+						}
+					}
+				}
+			}
+		}
+		else
+			break;
+
+		if (0 == strcmp(key, "CreationDate") || 0 == strcmp(key, "ModDate"))
+		{
+			char nice[2048];
+			InfoFormatDate(value, nice, sizeof(nice));
+			if (0 != strcmp(nice, value))
+				snprintf(shown, sizeof(shown), "%s  (%s)", nice, value);
+			else
+				snprintf(shown, sizeof(shown), "%s", value);
+		}
+		else
+			snprintf(shown, sizeof(shown), "%s", value);
+
+		AppendInfoFmt(pBuf, pLen, pCap, "%-15s: %s\n", key, shown);
+		nEntries++;
+	}
+
+	if (0 == nEntries)
+		AppendInfoFmt(pBuf, pLen, pCap, "(empty or not readable)\n");
+}
+
 int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 {
 	int retValue = 1;
@@ -28593,8 +28958,8 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 		if (LoadFirstBlock(pParams, infoNum, "GetPdfInfoText") && pParams->blockLen > 0)
 		{
 			size_t copyLen = (size_t)pParams->blockLen;
-			if (copyLen > 4096)
-				copyLen = 4096;
+			if (copyLen > 16384)
+				copyLen = 16384;
 			char *infoRaw = (char *)malloc(copyLen + 1);
 			if (NULL != infoRaw)
 			{
@@ -28603,7 +28968,8 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 				char *endPos = strstr(infoRaw, "endobj");
 				if (NULL != endPos)
 					*endPos = '\0';
-				AppendInfoFmt(&outBuf, &outLen, &outCap, "\n=== /INFO OBJECT (%d 0 R) ===\n%s\n", infoNum, infoRaw);
+				AppendInfoFmt(&outBuf, &outLen, &outCap, "\n=== /INFO OBJECT (%d 0 R) ===\n", infoNum);
+				AppendInfoDictionary(&outBuf, &outLen, &outCap, infoRaw);
 				free(infoRaw);
 			}
 		}

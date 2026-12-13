@@ -118,8 +118,10 @@ static int ReadPasswordFromTerminal(char *pszPassword, size_t capacity, size_t *
 		if (bEchoDisabled)
 		{
 			tcsetattr(STDIN_FILENO, TCSAFLUSH, &oldSettings);
-			wprintf(L"\n");
-			fflush(stdout);
+			/* stderr, narrow: a wprintf() on stdout would make it wide-oriented and break the later
+			 * fwrite() of --show-object / --qdf on stdout. */
+			fputc('\n', stderr);
+			fflush(stderr);
 		}
 	}
 #else
@@ -425,16 +427,18 @@ int main(int argc, char **argv)
 		if (cliOptions.bQdf || cliOptions.showObject > 0)
 		{
 			retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
-			if (cliOptions.bRawStream)
-				fprintf(stderr, "ERROR: --raw-stream cannot be used with an encrypted PDF.\n");
-			else
-				fprintf(stderr, "ERROR: the PDF is encrypted and could not be decrypted.\n");
+			const char *szLast = vlcpdf_GetLastError(ctx);
+			fprintf(stderr, "ERROR: %s\n", (NULL != szLast && '\0' != szLast[0]) ? szLast : "the PDF is encrypted and could not be decrypted");
 		}
 		break;
 	case VLCPDF_ERR_FILE_ERRORS:
 		retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
 		if (cliOptions.bQdf || cliOptions.showObject > 0)
-			fprintf(stderr, "ERROR: operation failed (details in AAA_vlcpdftools_parsing_errors.txt). Note: --raw-stream cannot be used with an encrypted PDF.\n");
+		{
+			const char *szLast = vlcpdf_GetLastError(ctx);
+			fprintf(stderr, "ERROR: %s (details in AAA_vlcpdftools_parsing_errors.txt)\n",
+					(NULL != szLast && '\0' != szLast[0]) ? szLast : "operation failed");
+		}
 		break;
 	default:
 		fprintf(stderr, "ERROR: %s\n", vlcpdf_GetLastError(ctx));

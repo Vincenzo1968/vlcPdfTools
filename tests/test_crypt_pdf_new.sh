@@ -264,6 +264,32 @@ for f in "${owner_files[@]}"; do
     printf 'OK       --qdf --raw-stream refused [%s]\n' "$f"
 done
 
+# --show-object on a file that needs the user password: the prompt must not break the output on stdout.
+python3 - "$MY_PDF_SEARCH_EXE" "${both_files[0]}" << 'PYEOF'
+import os, pty, sys, time
+exe, pdf = sys.argv[1], sys.argv[2]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv(exe, [exe, "-e=" + pdf, "--show-object=4"])
+out = b""; sent = False
+while True:
+    try:
+        d = os.read(fd, 65536)
+    except OSError:
+        break
+    if not d:
+        break
+    out += d
+    if not sent and b"password" in out:
+        time.sleep(0.3); os.write(fd, b"user123\n"); sent = True
+_, st = os.waitpid(pid, 0)
+text = out.decode("utf-8", "replace")
+if os.waitstatus_to_exitcode(st) != 0 or "Hello world" not in text or "cancelled" in text:
+    print("FAILED   --show-object with the user password prompt:\n" + text)
+    sys.exit(1)
+print("OK       --show-object asks the user password and prints the object")
+PYEOF
+
 # The reference (not encrypted) file: --raw-stream must keep working.
 if ! "$MY_PDF_SEARCH_EXE" -e="$BASE_PDF" --qdf --raw-stream -o="$tmpdir/raw_plain.pdf" </dev/null >/dev/null 2>&1; then
     echo "FAILED   --qdf --raw-stream on the unencrypted reference file" >&2; exit 1

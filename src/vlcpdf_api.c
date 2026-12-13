@@ -565,6 +565,27 @@ void VLCPDF_CALL vlcpdf_GetStats(const vlcpdf_Context *ctx,
 		*files_with_warnings = (NULL != ctx) ? ctx->params.nTotFilesWithWarnings : 0;
 }
 
+/* Copies into lastError the reason of the last failure recorded by the parser (pParams->szError), without the
+ * "ERROR xxx: " prefix and the trailing newline; returns 0 if there is nothing meaningful to copy. */
+static int CopyParserReason(vlcpdf_Context *ctx)
+{
+	const char *p = ctx->params.szError;
+	char *colon;
+
+	if ('\0' == p[0] || 0 != strncmp(p, "ERROR", 5))
+		return 0;
+	colon = strstr(p, ": ");
+	if (NULL != colon)
+		p = colon + 2;
+	snprintf(ctx->szLastError, sizeof(ctx->szLastError), "%.500s", p);
+	{
+		size_t n = strlen(ctx->szLastError);
+		while (n > 0 && ('\n' == ctx->szLastError[n - 1] || '\r' == ctx->szLastError[n - 1] || ' ' == ctx->szLastError[n - 1]))
+			ctx->szLastError[--n] = '\0';
+	}
+	return '\0' != ctx->szLastError[0];
+}
+
 vlcpdf_Status VLCPDF_CALL vlcpdf_GetObject(vlcpdf_Context *ctx,
 										   const char *utf8_path,
 										   int32_t obj_num,
@@ -577,6 +598,7 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_GetObject(vlcpdf_Context *ctx,
 
 	ctx->params.bCancelRequested = 0;
 	ctx->szLastError[0] = '\0';
+	ctx->params.szError[0] = '\0';
 
 	if (!ParseSingleObject(&(ctx->params), utf8_path, obj_num, decode_stream ? 1 : 0, cb, user_data))
 	{
@@ -590,7 +612,8 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_GetObject(vlcpdf_Context *ctx,
 			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "encrypted file skipped: password missing, wrong or request cancelled");
 			return VLCPDF_ERR_ENCRYPTED;
 		}
-		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot extract object %d from '%s'", obj_num, utf8_path);
+		if (!CopyParserReason(ctx))
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot extract object %d from '%s'", obj_num, utf8_path);
 		return VLCPDF_ERR_FILE_ERRORS;
 	}
 
@@ -608,6 +631,7 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ExportQdf(vlcpdf_Context *ctx,
 
 	ctx->params.bCancelRequested = 0;
 	ctx->szLastError[0] = '\0';
+	ctx->params.szError[0] = '\0';
 
 	if (!ExportPdfToQdf(&(ctx->params), utf8_path, decode_streams ? 1 : 0, cb, user_data))
 	{
@@ -618,10 +642,14 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ExportQdf(vlcpdf_Context *ctx,
 		}
 		if (ctx->params.isEncrypted)
 		{
-			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "encrypted file skipped: password missing, wrong or request cancelled");
+			if (!decode_streams)
+				snprintf(ctx->szLastError, sizeof(ctx->szLastError), "--raw-stream cannot be used with an encrypted PDF (or the password is missing, wrong or the request was cancelled)");
+			else
+				snprintf(ctx->szLastError, sizeof(ctx->szLastError), "encrypted file skipped: password missing, wrong or request cancelled");
 			return VLCPDF_ERR_ENCRYPTED;
 		}
-		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot export QDF for '%s'", utf8_path);
+		if (!CopyParserReason(ctx))
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot export QDF for '%s'", utf8_path);
 		return VLCPDF_ERR_FILE_ERRORS;
 	}
 
