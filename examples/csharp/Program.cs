@@ -33,7 +33,7 @@ ctx.OnFileStart(file => Console.WriteLine("== " + file));
 if (words.Length > 0)
 {
     ctx.SetSearchWords(words);
-    ctx.OnWordFound((file, page, word) => { Console.WriteLine($"  '{word}' found on page {page}"); return true; });
+    ctx.OnWordFound((file, page, word) => { Console.WriteLine($"\u200E  '{word}' found on page {page}"); return true; });
 }
 else
 {

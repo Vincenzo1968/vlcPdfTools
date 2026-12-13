@@ -62,7 +62,7 @@ int main(int argc, char **argv)
 			ctx.setSearchWords(words);
 			ctx.onWordFound([](const std::string &, int page, const std::string &word)
 			{
-				std::cout << "  '" << word << "' found on page " << page << "\n";
+				std::cout << "\xE2\x80\x8E  '" << word << "' found on page " << page << "\n";
 				return true;
 			});
 		}
