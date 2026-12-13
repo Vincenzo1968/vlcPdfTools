@@ -669,6 +669,16 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_GetPdfInfo(vlcpdf_Context *ctx,
 
 	if (!GetPdfInfoText(&(ctx->params), utf8_path, out_utf8_info) || NULL == *out_utf8_info)
 	{
+		if (ctx->params.bCancelRequested)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cancelled by a callback");
+			return VLCPDF_ERR_CANCELLED;
+		}
+		if (ctx->params.isEncrypted)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "encrypted file skipped: password missing, wrong or request cancelled");
+			return VLCPDF_ERR_ENCRYPTED;
+		}
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "cannot read PDF metadata/trailer from '%s'", utf8_path);
 		return VLCPDF_ERR_FILE_ERRORS;
 	}

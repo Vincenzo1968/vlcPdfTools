@@ -424,7 +424,7 @@ int main(int argc, char **argv)
 	case VLCPDF_OK:
 		break;
 	case VLCPDF_ERR_ENCRYPTED:
-		if (cliOptions.bQdf || cliOptions.showObject > 0)
+		if (cliOptions.bQdf || cliOptions.showObject > 0 || cliOptions.bPdfInfo)
 		{
 			retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
 			const char *szLast = vlcpdf_GetLastError(ctx);
@@ -433,7 +433,7 @@ int main(int argc, char **argv)
 		break;
 	case VLCPDF_ERR_FILE_ERRORS:
 		retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
-		if (cliOptions.bQdf || cliOptions.showObject > 0)
+		if (cliOptions.bQdf || cliOptions.showObject > 0 || cliOptions.bPdfInfo)
 		{
 			const char *szLast = vlcpdf_GetLastError(ctx);
 			fprintf(stderr, "ERROR: %s (details in AAA_vlcpdftools_parsing_errors.txt)\n",

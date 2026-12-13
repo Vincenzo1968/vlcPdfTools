@@ -28848,6 +28848,15 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 		FillCryptDataFromParams(pParams);
 	}
 
+	if (pParams->isEncrypted)
+	{
+		if (!AuthenticateCurrentPdf(pParams))
+		{
+			retValue = 0;
+			goto uscita_info;
+		}
+	}
+
 	AppendInfoFmt(&outBuf, &outLen, &outCap, "=== PDF INFORMATION ===\n");
 	AppendInfoFmt(&outBuf, &outLen, &outCap, "File           : %s\n", pParams->szFileName);
 	AppendInfoFmt(&outBuf, &outLen, &outCap, "File Size      : %d bytes\n", pParams->dimFile);
@@ -28949,7 +28958,7 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 		AppendInfoFmt(&outBuf, &outLen, &outCap, "  Assemble Doc : %s\n", (P & (1 << 10)) ? "allowed" : "denied");
 	}
 
-	if (!pParams->isEncrypted && pParams->myPdfTrailer.Info.Number > 0 &&
+	if (pParams->myPdfTrailer.Info.Number > 0 &&
 		(uint32_t)pParams->myPdfTrailer.Info.Number < pParams->nObjsTableSizeFromPrescanFile &&
 		NULL != pParams->myObjsTable[pParams->myPdfTrailer.Info.Number])
 	{
