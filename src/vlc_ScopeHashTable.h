@@ -51,7 +51,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define SCOPE_SIZE 128
 
 #include <stdint.h>
-#include "vlcpdf_internal.h"
+#include "vlcpdf_Internal.h"
 
 typedef struct tagHashTable *HTptr;
 

@@ -38,7 +38,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #endif
 
 #include <stdint.h>
-#include "vlcpdf_internal.h"
+#include "vlcpdf_Internal.h"
 
 typedef int (*pfnVlRbtOnTraverse)(void *pCurrNode);
 

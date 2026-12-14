@@ -31,7 +31,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define END_C_DECLS
 #endif //
 
-#include "vlcpdf_internal.h"
+#include "vlcpdf_Internal.h"
 
 typedef struct tagTree
 {

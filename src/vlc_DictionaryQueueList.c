@@ -23,8 +23,8 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <stdlib.h>
 
 #define MAX_STRLEN 1024
-#include "scanner.h"
-#include "vlc_dictionaryqueuelist.h"
+#include "vlc_Scanner.h"
+#include "vlc_DictionaryQueueList.h"
 
 int mydictionaryqueuelist_GetUserDataParams(MyDictionaryQueueList_t *p, int *bFreeUserDataOnEnqueue, int *bAllocUserDataOnDequeue)
 {

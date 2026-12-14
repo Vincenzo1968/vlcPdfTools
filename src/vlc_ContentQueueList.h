@@ -37,8 +37,8 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include <stdint.h>
 
-#include "vlc_stringqueuelist.h"
-#include "vlc_dictionaryqueuelist.h"
+#include "vlc_StringQueueList.h"
+#include "vlc_DictionaryQueueList.h"
 
 // The following example shows a stream, containing the marking instructions for a page, that was
 // compressed using the LZW compression method and then encoded in ASCII base-85 representation.

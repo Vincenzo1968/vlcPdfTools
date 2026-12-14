@@ -25,10 +25,10 @@
 #include <math.h>
 #include <string.h>
 
-// #include "vlcpdf_internal.h"
-// #include "scanner.h"
-#include "parser.h"
-// #include "vlc_decode.h"
+// #include "vlcpdf_Internal.h"
+// #include "vlc_Scanner.h"
+#include "vlc_Parser.h"
+// #include "vlc_Decode.h"
 
 int InitializeUnicodeArray(Params *pParams)
 {

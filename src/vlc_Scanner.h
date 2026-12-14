@@ -21,18 +21,18 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #ifndef MYSCANNER_INCLUDED
 #define MYSCANNER_INCLUDED
 
-#include "vlcpdf_internal.h"
+#include "vlcpdf_Internal.h"
 #include "vlc_Tree.h"
-#include "vlc_objrefqueuelist.h"
-#include "vlc_numstacklist.h"
-#include "vlc_intqueuelist.h"
-#include "vlc_stringqueuelist.h"
-#include "vlc_dictionaryqueuelist.h"
-#include "vlc_contentqueuelist.h"
+#include "vlc_ObjRefQueueList.h"
+#include "vlc_NumStackList.h"
+#include "vlc_IntQueueList.h"
+#include "vlc_StringQueueList.h"
+#include "vlc_DictionaryQueueList.h"
+#include "vlc_ContentQueueList.h"
 #include "vlc_ScopeHashTable.h"
 #include "vlc_TernarySearchTree.h"
-#include "vlc_crypt.h"
-#include "vlc_decode.h"
+#include "vlc_Crypt.h"
+#include "vlc_Decode.h"
 #include "vlc_GenHashTable.h"
 #include "vlRedBlackTrees.h"
 
@@ -565,7 +565,7 @@ typedef int (*OnUserPasswordCallback)(void *pUser,
 									  size_t max_password_len,
 									  size_t *out_password_len);
 
-// Used to determine, line by line, whether RTL text is stored in visual or logical order (used by parser.c).
+// Used to determine, line by line, whether RTL text is stored in visual or logical order (used by vlc_Parser.c).
 // It is contained within Params, so there are no global variables.
 typedef struct tagBidiState
 {
@@ -989,9 +989,9 @@ typedef struct tagParams
 	int nCountDecodeParams;
 	int nCountFilters;
 
-	BidiState myBidi; // decision status regarding visual/logical ordering for RTL text (see parser.c)
+	BidiState myBidi; // decision status regarding visual/logical ordering for RTL text (see vlc_Parser.c)
 
-	/* Image extraction state (vlc_images.c) */
+	/* Image extraction state (vlc_PdfImages.c) */
 	int bExtractImagesMode;
 	int nImageExtractFormat;
 	int nCurrentPageImageIndex;

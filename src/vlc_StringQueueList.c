@@ -26,7 +26,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define MAX_STRLEN 1024
 #endif
 
-#include "vlc_stringqueuelist.h"
+#include "vlc_StringQueueList.h"
 
 int mystringqueuelist_Init(MyStringQueueList_t *p)
 {

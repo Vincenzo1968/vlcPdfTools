@@ -21,8 +21,8 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #ifndef MYPARSER_INCLUDED
 #define MYPARSER_INCLUDED
 
-#include "vlcpdf_internal.h"
-#include "scanner.h"
+#include "vlcpdf_Internal.h"
+#include "vlc_Scanner.h"
 
 typedef enum tagPreParseStates
 {

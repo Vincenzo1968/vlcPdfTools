@@ -29,11 +29,11 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <unistd.h>
 #endif
 
-#include "vlcpdf_utils.h"
-#include "parser.h"
-#include "vlc_images.h"
-#include "vlc_crypt.h"
-#include "vlc_decode.h"
+#include "vlcpdf_Utils.h"
+#include "vlc_Parser.h"
+#include "vlc_PdfImages.h"
+#include "vlc_Crypt.h"
+#include "vlc_Decode.h"
 #include "vlc_GenHashTable.h"
 #include "vlc_InitPredefCMapHT.h"
 
@@ -154,7 +154,7 @@ static void ReverseRTLRuns(wchar_t *s, size_t len)
 }
 
 // ------------ Visual/logical Vote per line (Decision by col/ord) ------------
-// The state (BidiState, in scanner.h) is held in pParams->myBidi: there are no global variables, so multiple
+// The state (BidiState, in vlc_Scanner.h) is held in pParams->myBidi: there are no global variables, so multiple
 // independent operations can coexist within the same process.
 //   pLineVisual: for a given line, 1 = visual order, 0 = logical, -1 = unknown.
 static void BidiReset(BidiState *b)
@@ -8368,8 +8368,8 @@ uscita:
 // ============================================================
 // Helper for Bug C (CJK multi-character and single characters).
 // Must be FIRST of ManageExtractedText and FOLLOW InsertWordIntoTst
-// (or after parser.h was included, because the
-// InsertWordIntoTst statement is in parser.h).
+// (or after vlc_Parser.h was included, because the
+// InsertWordIntoTst statement is in vlc_Parser.h).
 // ============================================================
 
 // Inserts the current CJK run into the TST, temporarily switching

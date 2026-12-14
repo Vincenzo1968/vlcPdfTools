@@ -25,11 +25,11 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include <sys/stat.h>
 
-#include "vlcpdf_internal.h"
-#include "vlcpdf_utils.h"
-#include "vlc_crypt.h"
-#include "parser.h"
-#include "scanner.h"
+#include "vlcpdf_Internal.h"
+#include "vlcpdf_Utils.h"
+#include "vlc_Crypt.h"
+#include "vlc_Parser.h"
+#include "vlc_Scanner.h"
 
 #ifndef VERSION
 #define VERSION "0.0.0"

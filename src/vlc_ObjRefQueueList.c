@@ -26,7 +26,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define MAX_STROBJKEYLEN 1024
 #endif
 
-#include "vlc_objrefqueuelist.h"
+#include "vlc_ObjRefQueueList.h"
 
 int myobjreflist_Init(MyObjRefList_t *p)
 {

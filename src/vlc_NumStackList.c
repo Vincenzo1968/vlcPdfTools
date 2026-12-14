@@ -26,7 +26,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define MAX_STRLEN 1024
 #endif
 
-#include "vlc_numstacklist.h"
+#include "vlc_NumStackList.h"
 
 int mynumstacklist_Init(MyNumStackList_t *p)
 {

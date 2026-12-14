@@ -44,10 +44,10 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <windows.h>
 #endif
 
-#include "vlcpdf_internal.h"
-#include "scanner.h"
+#include "vlcpdf_Internal.h"
+#include "vlc_Scanner.h"
 #include "vlc_UnicodeNFC.h"
-#include "vlcpdf_utils.h"
+#include "vlcpdf_Utils.h"
 
 static int IsWordSeparator(wchar_t c);
 static int AppendWordToSearchArray(Params *pParams, const wchar_t *pwszWord, size_t len);

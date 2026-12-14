@@ -30,7 +30,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <locale.h>
 #include <wchar.h>
 #include "zlib.h"
-#include "scanner.h"
+#include "vlc_Scanner.h"
 
 #define BYTE uint8_t
 
@@ -69,7 +69,7 @@ typedef enum tagDecodeStates
 	DS7
 } DecodeStates;
 
-struct tagParams; // forward declaration (scanner.h includes this header)
+struct tagParams; // forward declaration (vlc_Scanner.h includes this header)
 void zerr(int ret, struct tagParams *pParams);
 
 int myInflate(unsigned char **dest, size_t *destLen, const unsigned char *source, size_t sourceLen);

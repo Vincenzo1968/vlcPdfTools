@@ -23,7 +23,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <stdlib.h>
 
 #define MAX_STRLEN 1024
-#include "vlc_intqueuelist.h"
+#include "vlc_IntQueueList.h"
 
 int myintqueuelist_Init(MyIntQueueList_t *p)
 {

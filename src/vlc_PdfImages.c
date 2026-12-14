@@ -25,9 +25,9 @@ along with vlcpdftools. If not, see <http://gnu.org>. */
 #include <ctype.h>
 #include "zlib.h"
 
-#include "vlc_images.h"
-#include "parser.h"
-#include "vlc_decode.h"
+#include "vlc_PdfImages.h"
+#include "vlc_Parser.h"
+#include "vlc_Decode.h"
 
 /* ---------------------------------------------------------------------------
  * 1. Minimalist pure-C PNG & PNM (PPM/PGM/PBM) encoders (using zlib)

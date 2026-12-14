@@ -19,9 +19,9 @@ You should have received a copy of the GNU General Public License
 along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #include <math.h>
-#include "vlcpdf_internal.h"
-#include "vlc_octal.h"
-#include "vlc_decode.h"
+#include "vlcpdf_Internal.h"
+#include "vlc_Octal.h"
+#include "vlc_Decode.h"
 #include "vlEncoding.h"
 
 int PaethPredictor(int a, int b, int c)

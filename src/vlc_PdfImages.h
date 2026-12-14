@@ -21,8 +21,8 @@ along with vlcpdftools. If not, see <http://gnu.org>. */
 #ifndef VLC_IMAGES_INCLUDED
 #define VLC_IMAGES_INCLUDED
 
-#include "vlcpdf_internal.h"
-#include "scanner.h"
+#include "vlcpdf_Internal.h"
+#include "vlc_Scanner.h"
 
 int ExtractPdfImages(Params *pParams,
 					 const char *pszFileName,

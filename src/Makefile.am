@@ -7,30 +7,30 @@ lib_LTLIBRARIES = libvlcpdftools.la
 include_HEADERS = vlcpdftools.h
 
 libvlcpdftools_la_SOURCES = \
-    vlcpdf_api.c \
-    vlcpdf_internal.h \
-    vlc_contentqueuelist.c vlc_contentqueuelist.h \
-    vlcpdf_utils.c vlcpdf_utils.h \
-    vlc_images.c vlc_images.h \
-    vlc_crypt.c vlc_crypt.h \
-    vlc_crypt_rc4.c vlc_crypt_rc4.h \
-    vlc_decode.c vlc_decode.h \
-    vlc_dictionaryqueuelist.c vlc_dictionaryqueuelist.h \
+    vlcpdf_Api.c \
+    vlcpdf_Internal.h \
+    vlc_ContentQueueList.c vlc_ContentQueueList.h \
+    vlcpdf_Utils.c vlcpdf_Utils.h \
+    vlc_PdfImages.c vlc_PdfImages.h \
+    vlc_Crypt.c vlc_Crypt.h \
+    vlc_Crypt_rc4.c vlc_Crypt_rc4.h \
+    vlc_Decode.c vlc_Decode.h \
+    vlc_DictionaryQueueList.c vlc_DictionaryQueueList.h \
     vlc_GenHashTable.c vlc_GenHashTable.h \
-    vlc_initarray.c \
+    vlc_InitArray.c \
     vlc_InitPredefCMapHT.c vlc_InitPredefCMapHT.h \
-    vlc_intqueuelist.c vlc_intqueuelist.h \
-    vlc_numstacklist.c vlc_numstacklist.h \
-    vlc_objrefqueuelist.c vlc_objrefqueuelist.h \
-    vlc_octal.c \
-    vlc_octal.h \
+    vlc_IntQueueList.c vlc_IntQueueList.h \
+    vlc_NumStackList.c vlc_NumStackList.h \
+    vlc_ObjRefQueueList.c vlc_ObjRefQueueList.h \
+    vlc_Octal.c \
+    vlc_Octal.h \
     vlc_ScopeHashTable.c vlc_ScopeHashTable.h \
-    vlc_stringqueuelist.c vlc_stringqueuelist.h \
+    vlc_StringQueueList.c vlc_StringQueueList.h \
     vlc_TernarySearchTree.c vlc_TernarySearchTree.h \
     vlc_Tree.c vlc_Tree.h \
     vlc_UnicodeNFC.c vlc_UnicodeNFC.h \
-    parser.c parser.h \
-    scanner.c scanner.h \
+    vlc_Parser.c vlc_Parser.h \
+    vlc_Scanner.c vlc_Scanner.h \
     vlEncoding.c vlEncoding.h \
     vlRedBlackTrees.c vlRedBlackTrees.h \
     cmap/cmap_Adobe-CNS1-7.h \

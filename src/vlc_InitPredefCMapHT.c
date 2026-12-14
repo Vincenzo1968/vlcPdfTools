@@ -20,7 +20,7 @@
    along with vlcpdftools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "scanner.h"
+#include "vlc_Scanner.h"
 #include "vlc_InitPredefCMapHT.h"
 
 int InitCMapHT(Params *pParams)

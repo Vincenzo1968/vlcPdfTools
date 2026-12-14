@@ -83,7 +83,7 @@ typedef struct tagFilesList
 } FilesList;
 
 // ---------------------------------------------------------------------------
-// Shared macros, collected here by parser.c and scanner.c (for internal library use only)
+// Shared macros, collected here by vlc_Parser.c and vlc_Scanner.c (for internal library use only)
 // ---------------------------------------------------------------------------
 
 // Surrogati UTF-16
@@ -111,7 +111,7 @@ typedef struct tagFilesList
 // or malicious file from causing us to allocate enormous tables.
 #define VLCPDF_MAX_OBJS_TABLE_SIZE 8388608u
 
-// Macro per byte/word (usate da scanner.c)
+// Macro per byte/word (usate da vlc_Scanner.c)
 #define MY_BYTE uint8_t
 #define MY_WORD uint16_t
 #define MY_DWORD uint32_t
