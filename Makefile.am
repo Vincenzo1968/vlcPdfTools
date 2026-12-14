@@ -7,11 +7,14 @@ pkgconfig_DATA = vlcpdftools.pc
 
 dist_doc_DATA = README.md LICENSE
 
+man_MANS = docs/vlcpdftools.1
+
 # Test harness: run_tests.sh aggregates 7 suites
 TESTS = tests/run_tests.sh
 
 EXTRA_DIST = \
     vlcpdftools.pc.in \
+    docs/vlcpdftools.1.in \
     LICENSES/README.md \
     LICENSES/Unicode-LICENSE.txt \
     LICENSES/Adobe-CMap-Resources-LICENSE.md \

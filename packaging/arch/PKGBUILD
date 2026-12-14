@@ -27,7 +27,6 @@ check() {
 package() {
   cd "vlcPdfTools-${pkgver}"
   make DESTDIR="${pkgdir}" install
-  install -Dm644 packaging/debian/vlcpdftools.1 "${pkgdir}/usr/share/man/man1/vlcpdftools.1"
   install -Dm644 LICENSES/Unicode-LICENSE.txt "${pkgdir}/usr/share/licenses/${pkgname}/Unicode-LICENSE.txt"
   install -Dm644 LICENSES/Adobe-CMap-Resources-LICENSE.md "${pkgdir}/usr/share/licenses/${pkgname}/Adobe-CMap-Resources-LICENSE.md"
 }

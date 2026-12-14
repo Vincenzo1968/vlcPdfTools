@@ -15,7 +15,7 @@ AC_SUBST([VLCPDF_VERSION_MINOR])
 AC_SUBST([VLCPDF_VERSION_PATCH])
 
 AC_CONFIG_SRCDIR([src/vlcpdf_Api.c])
-AC_CONFIG_FILES([Makefile src/Makefile src/vlcpdftools.h vlcpdftools.pc
+AC_CONFIG_FILES([Makefile src/Makefile src/vlcpdftools.h vlcpdftools.pc docs/vlcpdftools.1
                  examples/Makefile
                  examples/c/console/Makefile
                  examples/c/gtk4/Makefile
