@@ -211,6 +211,74 @@ static int VLCPDF_CALL OnPassword(void *user, const char *file, const char *reas
 	return ret;
 }
 
+#if GTK_CHECK_VERSION(4, 10, 0)
+static void ApplySelectedGFile(App *app, GFile *file)
+{
+	if (file)
+	{
+		char *path = g_file_get_path(file);
+		if (path)
+		{
+			gtk_editable_set_text(GTK_EDITABLE(app->entryPath), path);
+			g_free(path);
+		}
+		g_object_unref(file);
+	}
+}
+
+static void OnOpenFileFinish(GObject *source, GAsyncResult *res, gpointer data)
+{
+	GError *err = NULL;
+	GFile *file = gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), res, &err);
+	g_clear_error(&err);
+	ApplySelectedGFile((App *)data, file);
+}
+
+static void OnSelectFolderFinish(GObject *source, GAsyncResult *res, gpointer data)
+{
+	GError *err = NULL;
+	GFile *file = gtk_file_dialog_select_folder_finish(GTK_FILE_DIALOG(source), res, &err);
+	g_clear_error(&err);
+	ApplySelectedGFile((App *)data, file);
+}
+
+static void OnBrowseFile(GtkButton *btn, gpointer data)
+{
+	App *app = (App *)data;
+	GtkFileDialog *dialog = gtk_file_dialog_new();
+	GtkFileFilter *filter = gtk_file_filter_new();
+	GListStore *filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+	(void)btn;
+
+	gtk_file_dialog_set_title(dialog, "Select a PDF file");
+	gtk_file_dialog_set_modal(dialog, TRUE);
+
+	gtk_file_filter_set_name(filter, "PDF documents (*.pdf)");
+	gtk_file_filter_add_pattern(filter, "*.pdf");
+	gtk_file_filter_add_pattern(filter, "*.PDF");
+	g_list_store_append(filters, filter);
+	gtk_file_dialog_set_filters(dialog, G_LIST_MODEL(filters));
+	gtk_file_dialog_set_default_filter(dialog, filter);
+	g_object_unref(filter);
+	g_object_unref(filters);
+
+	gtk_file_dialog_open(dialog, GTK_WINDOW(app->window), NULL, OnOpenFileFinish, app);
+	g_object_unref(dialog);
+}
+
+static void OnBrowseFolder(GtkButton *btn, gpointer data)
+{
+	App *app = (App *)data;
+	GtkFileDialog *dialog = gtk_file_dialog_new();
+	(void)btn;
+
+	gtk_file_dialog_set_title(dialog, "Select a folder (searched recursively)");
+	gtk_file_dialog_set_modal(dialog, TRUE);
+
+	gtk_file_dialog_select_folder(dialog, GTK_WINDOW(app->window), NULL, OnSelectFolderFinish, app);
+	g_object_unref(dialog);
+}
+#else
 static void OnChooserResponse(GtkNativeDialog *native, int response, gpointer data)
 {
 	App *app = (App *)data;
@@ -263,6 +331,7 @@ static void OnBrowseFolder(GtkButton *btn, gpointer data)
 	g_signal_connect(native, "response", G_CALLBACK(OnChooserResponse), app);
 	gtk_native_dialog_show(GTK_NATIVE_DIALOG(native));
 }
+#endif
 
 static void SetRunning(App *app, gboolean bRunning)
 {
