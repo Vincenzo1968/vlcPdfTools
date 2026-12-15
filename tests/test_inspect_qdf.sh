@@ -276,5 +276,41 @@ for pat in '^Title +: Hello A$' '^Author +: Vincenzo \(Lo\) Cicero$' '^Producer 
 done
 if (( info_ok )); then ok "--info: /Info entries one per line (UTF-16 title, escapes, dates, reference)"; else ko "--info: /Info section"; printf '%s\n' "$info_out"; fi
 
+# ---------------------------------------------------------------------------
+# 6. Incremental updates with a classic xref table: the newest definition of an object must win
+#    (the xref sections are read newest to oldest, an older section must not replace it).
+# ---------------------------------------------------------------------------
+INC_PDF="$TMP/incremental.pdf"
+python3 - "$INC_PDF" <<'PYEOF'
+import sys
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        None, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+def contents(extra):
+    c = b"BT /F1 12 Tf 20 150 Td (Original text) Tj ET" + extra
+    return b"4 0 obj\n<< /Length %d >>\nstream\n" % len(c) + c + b"\nendstream\nendobj\n"
+pdf = bytearray(b"%PDF-1.4\n"); offs = {}
+for i, o in enumerate(objs):
+    offs[i + 1] = len(pdf)
+    if i == 3:
+        pdf += contents(b"")
+    else:
+        pdf += b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n"
+prev = len(pdf)
+pdf += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % offs[i] for i in range(1, 6))
+pdf += b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % prev
+for n, extra in enumerate((b" BT /F1 8 Tf 20 20 Td (First update footer) Tj ET", b" BT /F1 8 Tf 20 20 Td (Second update footer) Tj ET")):
+    off = len(pdf); pdf += contents(extra); x = len(pdf)
+    pdf += b"xref\n0 1\n0000000000 65535 f \n4 1\n%010d 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R /Prev %d >>\nstartxref\n%d\n%%%%EOF\n" % (off, prev, x)
+    prev = x
+open(sys.argv[1], "wb").write(pdf)
+PYEOF
+inc_out="$("$EXE" -e="$INC_PDF" 2>/dev/null)"
+if grep -q 'Second update footer' <<<"$inc_out" && ! grep -q 'First update footer' <<<"$inc_out" && grep -q 'Original text' <<<"$inc_out"; then
+    ok "incremental updates (classic xref): the newest version of the object is used"
+else
+    ko "incremental updates (classic xref): wrong version of the object"; printf '%s\n' "$inc_out" | tail -5
+fi
+
 echo
 if (( fail == 0 )); then echo "ALL TESTS PASSED"; exit 0; else echo "TESTS FAILED: $fail"; exit 1; fi
