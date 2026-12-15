@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.3.4
+Version:        1.3.5
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -73,6 +73,10 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Wed Dec 16 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.5-1
+- Fix encrypted PDFs with a cross-reference stream and object streams (text, --info, --show-object, --qdf)
+- Fix incremental updates with classic xref tables: the newest xref section wins
+
 * Sun Dec 13 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.4-1
 - Fix incremental updates with same generation number and /ObjStm objects
 - Improve subscript/superscript line grouping tolerance
