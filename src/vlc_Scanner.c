@@ -2506,6 +2506,18 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 
 		if (numInit >= 1 && numInit < pParams->nObjsTableSizeFromPrescanFile)
 		{
+			/* The xref sections are read from the newest to the oldest (/Prev chain): an older section must not
+			 * replace what the object scan of the file (which keeps the last definition of each object) or a
+			 * newer section has already set. */
+			int bKeepOffset = 0;
+			uint32_t keepOffset = 0, keepGeneration = 0;
+			if (NULL != pParams->myObjsTable[numInit] && 'n' == c && pParams->myObjsTable[numInit]->Obj.Offset > 0)
+			{
+				bKeepOffset = 1;
+				keepOffset = pParams->myObjsTable[numInit]->Obj.Offset;
+				keepGeneration = pParams->myObjsTable[numInit]->Obj.Generation;
+			}
+
 			if (NULL == pParams->myObjsTable[numInit])
 			{
 				pParams->myObjsTable[numInit] = (PdfObjsTableItem *)malloc(sizeof(PdfObjsTableItem));
@@ -2524,7 +2536,9 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 				pParams->myObjsTable[numInit]->Obj.Type = OBJ_TYPE_FREE;
 			pParams->myObjsTable[numInit]->Obj.Number = numInit;
 			pParams->myObjsTable[numInit]->Obj.Generation = GenNum;
-			pParams->myObjsTable[numInit]->Obj.Offset = Offset;
+			pParams->myObjsTable[numInit]->Obj.Offset = bKeepOffset ? keepOffset : Offset;
+			if (bKeepOffset)
+				pParams->myObjsTable[numInit]->Obj.Generation = keepGeneration;
 			pParams->myObjsTable[numInit]->Obj.numObjParent = -1;
 			pParams->myObjsTable[numInit]->Obj.pszDecodedStream = NULL;
 			pParams->myObjsTable[numInit]->Obj.pTreeNode = NULL;
