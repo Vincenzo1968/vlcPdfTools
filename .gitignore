@@ -91,3 +91,7 @@ ltmain.sh
 test-suite.log
 test-driver
 src/vlcpdftools.h
+
+# Additional generated build artifacts
+/docs/vlcpdftools.1
+/examples/c/gtk4/vlcpdftools-gtk4-advanced
