@@ -80,6 +80,7 @@ static void ComposeTamilKannadaMatras(Params *pParams);
 static void NormalizeBengaliSpuriousSpace(Params *pParams);
 static int IsSingleFilePasswordRequest(Params *pParams);
 static int AuthenticateCurrentPdf(Params *pParams);
+static int PrepareEncryptionBeforeObjStm(Params *pParams);
 static void FlushAsianRunToTst(Params *pParams, wchar_t *pwszAsianRun, int *pIdxAsianRun);
 static void InsertSingleCharToTst(Params *pParams, wchar_t c);
 static int GetIndirectArrayRefs(Params *pParams, int objNum, int **ppRefs, int *pnRefs);
@@ -2785,6 +2786,14 @@ int Parse(Params *pParams, FilesList *myFilesList)
 				pParams->myObjsTable[k]->lenDirectFontResourceString = 0;
 				pParams->myObjsTable[k]->pszDirectGsResourceString = NULL;
 				pParams->myObjsTable[k]->lenDirectGsResourceString = 0;
+			}
+
+			if (!PrepareEncryptionBeforeObjStm(pParams))
+			{
+				myintqueuelist_Free(&myObjsQueue);
+				retValue = 0;
+				pParams->bSkipCurrentPdf = 1;
+				goto successivo;
 			}
 
 			while (myintqueuelist_Dequeue(&myObjsQueue, &myObjNum))
@@ -7897,6 +7906,36 @@ static int IsSingleFilePasswordRequest(Params *pParams)
 #else
 	return !S_ISDIR(st.st_mode);
 #endif
+}
+
+/* In a file with a cross-reference stream, /Encrypt and /ID are in the dictionary of the xref stream, which is read only
+ * after the object streams. But the object streams of an encrypted file can be decoded only once the encryption is
+ * initialised and the password checked. So, before decoding them: read the xref stream (errors are not reported:
+ * it is read again later as usual), then the /Encrypt dictionary and authenticate.
+ * Returns 0 only if the file is encrypted and the authentication failed (password missing, wrong or cancelled). */
+static int PrepareEncryptionBeforeObjStm(Params *pParams)
+{
+	if (pParams->myPdfTrailer.Encrypt.Number <= 0)
+		(void)ReadEncryptFromXRefStreamDict(pParams);
+
+	if (pParams->myPdfTrailer.Encrypt.Number > 0)
+	{
+		pParams->bSuppressErrors = 1;
+		pParams->bOnParseEncryptObject = 1;
+		/* /Size is not known yet (it is read later from the xref stream): ParseEncryptObject needs it as a bound */
+		int savedSize = pParams->myPdfTrailer.Size;
+		if (pParams->nObjsTableSizeFromPrescanFile > (uint32_t)pParams->myPdfTrailer.Size)
+			pParams->myPdfTrailer.Size = (int)pParams->nObjsTableSizeFromPrescanFile;
+		(void)ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number);
+		pParams->myPdfTrailer.Size = savedSize;
+		pParams->bOnParseEncryptObject = 0;
+		pParams->bSuppressErrors = 0;
+
+		if (pParams->isEncrypted)
+			return AuthenticateCurrentPdf(pParams);
+	}
+
+	return 1;
 }
 
 static int AuthenticateCurrentPdf(Params *pParams)
@@ -26910,6 +26949,13 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 			myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
 		}
 
+		if (!PrepareEncryptionBeforeObjStm(pParams))
+		{
+			myintqueuelist_Free(&myObjsQueue);
+			retValue = 0;
+			goto uscita_single;
+		}
+
 		while (myintqueuelist_Dequeue(&myObjsQueue, &myObjNum))
 		{
 			if (!ParseStmObj(pParams, myObjNum))
@@ -27750,6 +27796,13 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 			myobjreflist_Init(&(pParams->myObjsTable[k]->myXObjRefList));
 			myobjreflist_Init(&(pParams->myObjsTable[k]->myFontsRefList));
 			myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
+		}
+
+		if (!PrepareEncryptionBeforeObjStm(pParams))
+		{
+			myintqueuelist_Free(&myObjsQueue);
+			retValue = 0;
+			goto uscita_qdf;
 		}
 
 		while (myintqueuelist_Dequeue(&myObjsQueue, &myObjNum))
@@ -28828,6 +28881,13 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 				myobjreflist_Init(&(pParams->myObjsTable[k]->myFontsRefList));
 				myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
 			}
+			if (!PrepareEncryptionBeforeObjStm(pParams))
+			{
+				myintqueuelist_Free(&myObjsQueue);
+				retValue = 0;
+				goto uscita_info;
+			}
+
 			while (myintqueuelist_Dequeue(&myObjsQueue, &myObjNum))
 			{
 				(void)ParseStmObj(pParams, myObjNum);

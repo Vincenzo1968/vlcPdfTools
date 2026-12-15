@@ -1057,6 +1057,7 @@ int trailerarrayobjs(Params *pParams);
 int trailerdictobjs(Params *pParams);
 
 int ReadTrailerBody(Params *pParams, unsigned char *szInput, int index);
+int ReadEncryptFromXRefStreamDict(Params *pParams);
 int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int numObjs, int *index);
 int ReadLastTrailer(Params *pParams, unsigned char *szInput);
 int GetLenNextInput(Params *pParams, int startxref, int *len);

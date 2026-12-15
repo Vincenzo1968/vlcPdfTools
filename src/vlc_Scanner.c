@@ -2436,6 +2436,71 @@ int ReadLastTrailer(Params *pParams, unsigned char *szInput)
 	return 1;
 }
 
+/* In a file with a cross-reference stream the /Encrypt and /ID entries are in the dictionary of the xref stream.
+ * The dictionary is not parsed for them elsewhere, so this reads the text of the dictionary (up to the "stream"
+ * keyword), picks "/Encrypt n g R" and "/ID [...]" and feeds a synthetic trailer to ReadTrailerBody, which stores
+ * Encrypt, ID and the isEncrypted flag as for a classic trailer. Size, Root, Info and Prev are left untouched.
+ * Returns 1 if /Encrypt was found and stored. */
+int ReadEncryptFromXRefStreamDict(Params *pParams)
+{
+	unsigned char buf[8192];
+	unsigned char syn[8192];
+	size_t n, len = 0;
+	char *pEnc, *pId, *pStream;
+	int savedSize = pParams->myPdfTrailer.Size;
+	int savedPrev = pParams->myPdfTrailer.Prev;
+	int ok;
+
+	if (pParams->offsetXRefObjStream <= 0 || NULL == pParams->fp)
+		return 0;
+	if (fseek(pParams->fp, pParams->offsetXRefObjStream, SEEK_SET))
+		return 0;
+	n = fread(buf, 1, sizeof(buf) - 1, pParams->fp);
+	buf[n] = '\0';
+
+	/* the dictionary ends at the "stream" keyword; the buffer can contain NULs only after it */
+	pStream = strstr((char *)buf, "stream");
+	if (pStream)
+		*pStream = '\0';
+
+	pEnc = strstr((char *)buf, "/Encrypt");
+	if (NULL == pEnc)
+		return 0;
+	{
+		int num = 0, gen = 0;
+		if (sscanf(pEnc + 8, " %d %d R", &num, &gen) != 2 || num <= 0)
+			return 0;
+		len = (size_t)snprintf((char *)syn, sizeof(syn), "<< /Size 1 /Root 1 0 R /Encrypt %d %d R ", num, gen);
+	}
+
+	pId = strstr((char *)buf, "/ID");
+	if (pId)
+	{
+		char *e = strchr(pId, ']');
+		if (e)
+		{
+			size_t l = (size_t)(e - pId) + 1;
+			if (len + l + 8 < sizeof(syn))
+			{
+				memcpy(syn + len, pId, l);
+				len += l;
+				syn[len++] = ' ';
+			}
+		}
+	}
+	syn[len++] = '>';
+	syn[len++] = '>';
+	syn[len] = '\0';
+
+	pParams->bSuppressErrors = 1;
+	ok = ReadTrailerBody(pParams, syn, 0);
+	pParams->bSuppressErrors = 0;
+
+	pParams->myPdfTrailer.Size = savedSize;
+	pParams->myPdfTrailer.Prev = savedPrev;
+	return ok && pParams->myPdfTrailer.Encrypt.Number > 0;
+}
+
 int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int numObjs, int *index)
 {
 	uint32_t x;

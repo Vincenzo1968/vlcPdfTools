@@ -296,6 +296,58 @@ if ! "$MY_PDF_SEARCH_EXE" -e="$BASE_PDF" --qdf --raw-stream -o="$tmpdir/raw_plai
 fi
 printf 'OK       --info/--qdf/--raw-stream checks passed: %s encrypted files\n' "$info_tests"
 
+printf '\n===== 7. Encrypted PDFs with a cross-reference stream and object streams =====\n'
+# /Encrypt and /ID are in the dictionary of the xref stream, and the object streams are encrypted too:
+# text, --info, --show-object and --qdf must all work (empty user password, then a real user password).
+objstm_tests=0
+for prof in "40" "128 --use-aes=n" "128 --use-aes=y" "256"; do
+    tag=${prof// /_}; tag=${tag//--use-aes=/aes}
+    f_open="$tmpdir/os_open_$tag.pdf"; f_user="$tmpdir/os_user_$tag.pdf"
+    # shellcheck disable=SC2086
+    qpdf --allow-weak-crypto --object-streams=generate --encrypt "" owner123 $prof -- "$BASE_PDF" "$f_open" >/dev/null 2>&1 || { echo "FAILED   qpdf could not create $f_open" >&2; exit 1; }
+    # shellcheck disable=SC2086
+    qpdf --allow-weak-crypto --object-streams=generate --encrypt user123 owner123 $prof -- "$BASE_PDF" "$f_user" >/dev/null 2>&1 || { echo "FAILED   qpdf could not create $f_user" >&2; exit 1; }
+
+    txt=$("$MY_PDF_SEARCH_EXE" -e="$f_open" </dev/null 2>/dev/null) || txt=""
+    grep -q 'Hello world' <<<"$txt" || { echo "FAILED   text of xref-stream+ObjStm file (profile $prof)" >&2; exit 1; }
+    info=$("$MY_PDF_SEARCH_EXE" -e="$f_open" --info </dev/null 2>/dev/null) || info=""
+    grep -Eq '^Encrypted +: yes' <<<"$info" || { echo "FAILED   --info: Encrypted: yes expected (profile $prof)" >&2; exit 1; }
+    "$MY_PDF_SEARCH_EXE" -e="$f_open" --show-object=3 </dev/null 2>/dev/null | grep -q '/Kids' \
+        || { echo "FAILED   --show-object=3 of an ObjStm-stored object (profile $prof)" >&2; exit 1; }
+    "$MY_PDF_SEARCH_EXE" -e="$f_open" --qdf -o="$tmpdir/os_qdf_$tag.pdf" </dev/null >/dev/null 2>&1 \
+        || { echo "FAILED   --qdf (profile $prof)" >&2; exit 1; }
+    [[ "$(pdftotext "$tmpdir/os_qdf_$tag.pdf" - 2>/dev/null)" == *"Hello world"* ]] \
+        || { echo "FAILED   --qdf output is not decrypted (profile $prof)" >&2; exit 1; }
+    printf 'OK       xref stream + ObjStm, empty user password [qpdf %s]\n' "$prof"
+    objstm_tests=$((objstm_tests + 1))
+
+    python3 - "$MY_PDF_SEARCH_EXE" "$f_user" "$prof" << 'PYEOF'
+import os, pty, sys, time
+exe, pdf, prof = sys.argv[1], sys.argv[2], sys.argv[3]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv(exe, [exe, "-e=" + pdf])
+out = b""; sent = False
+while True:
+    try:
+        d = os.read(fd, 65536)
+    except OSError:
+        break
+    if not d:
+        break
+    out += d
+    if not sent and b"password" in out:
+        time.sleep(0.3); os.write(fd, b"user123\n"); sent = True
+_, st = os.waitpid(pid, 0)
+text = out.decode("utf-8", "replace")
+if os.waitstatus_to_exitcode(st) != 0 or "Hello world" not in text or "cancelled" in text:
+    print("FAILED   xref stream + ObjStm with a user password (qpdf %s):\n%s" % (prof, text))
+    sys.exit(1)
+print("OK       xref stream + ObjStm, user password asked at the prompt [qpdf %s]" % prof)
+PYEOF
+    objstm_tests=$((objstm_tests + 1))
+done
+
 printf '\n===============================================================\n'
 printf 'ALL TESTS PASSED\n'
 printf 'PDFs with valid passwords checked (qpdf): 20 combinations\n'
@@ -303,4 +355,5 @@ printf 'Wrong passwords rejected (qpdf): %s PDFs\n' "${#encrypted_files[@]}"
 printf 'Text comparisons passed (qpdf): %s\n' "$text_tests"
 printf 'vlcpdftools decryption checks passed: 25\n'
 printf -- '--info/--qdf/--raw-stream checks passed: %s encrypted files\n' "$info_tests"
+printf 'xref stream + ObjStm checks passed: %s\n' "$objstm_tests"
 printf '===============================================================\n'
