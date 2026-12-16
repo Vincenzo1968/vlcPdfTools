@@ -256,7 +256,8 @@ python3 - "$INFO_PDF" <<'PYEOF'
 import sys
 info = (b"<< /Title <FEFF00480065006C006C006F00200041> /Author (Vincenzo \\(Lo\\) Cicero) "
         b"/Producer (PDFlib Lite 7.0.5p3 \\(Win32\\)) /CreationDate (D:20180104065059+03'00') "
-        b"/ModDate (D:20260612113013Z) /Trapped /False /Pages 2 0 R >>")
+        b"/ModDate (D:20260612113013Z) /Trapped /False /Pages 2 0 R "
+        b"/Subject (\\215Hi\\216 \\200 \\240 caf\\351 \\204) >>")
 objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>", info]
 pdf = bytearray(b"%PDF-1.4\n"); offs = []
@@ -271,10 +272,11 @@ PYEOF
 info_out="$("$EXE" -e="$INFO_PDF" --info 2>/dev/null)"
 info_ok=1
 for pat in '^Title +: Hello A$' '^Author +: Vincenzo \(Lo\) Cicero$' '^Producer +: PDFlib Lite 7\.0\.5p3 \(Win32\)$' \
-           '^CreationDate +: 2018-01-04 06:50:59 \+03:00 ' '^ModDate +: 2026-06-12 11:30:13 UTC ' '^Trapped +: /False$' '^Pages +: 2 0 R$'; do
+           '^CreationDate +: 2018-01-04 06:50:59 \+03:00 ' '^ModDate +: 2026-06-12 11:30:13 UTC ' '^Trapped +: /False$' '^Pages +: 2 0 R$' \
+           '^Subject +: “Hi” • € café —$'; do
     grep -Eq "$pat" <<<"$info_out" || { info_ok=0; echo "  missing: $pat"; }
 done
-if (( info_ok )); then ok "--info: /Info entries one per line (UTF-16 title, escapes, dates, reference)"; else ko "--info: /Info section"; printf '%s\n' "$info_out"; fi
+if (( info_ok )); then ok "--info: /Info entries one per line (UTF-16 title, escapes, PDFDocEncoding, dates, reference)"; else ko "--info: /Info section"; printf '%s\n' "$info_out"; fi
 
 # ---------------------------------------------------------------------------
 # 6. Incremental updates with a classic xref table: the newest definition of an object must win

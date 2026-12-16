@@ -28655,8 +28655,27 @@ static void InfoAppendUtf8(char *dst, size_t *pLen, size_t cap, unsigned int cp)
 	dst[*pLen] = '\0';
 }
 
-/* Converts the raw bytes of a PDF text string (UTF-16BE with BOM, UTF-8 with BOM, or PDFDocEncoding
- * approximated by Latin-1) into UTF-8. Control characters are replaced by a space. */
+/* PDFDocEncoding (ISO 32000-1, Annex D) differs from Latin-1 in 0x18-0x1F and 0x80-0xA0; the rest is identical.
+ * Returns the Unicode code point of a byte, or 0 for the undefined ones (0x9F and the other C0 controls). */
+static unsigned int PdfDocEncodingToUnicode(unsigned char c)
+{
+	static const unsigned short low[8] = {0x02D8, 0x02C7, 0x02C6, 0x02D9, 0x02DD, 0x02DB, 0x02DA, 0x02DC};
+	static const unsigned short high[33] = {
+		0x2022, 0x2020, 0x2021, 0x2026, 0x2014, 0x2013, 0x0192, 0x2044, 0x2039, 0x203A, 0x2212,
+		0x2030, 0x201E, 0x201C, 0x201D, 0x2018, 0x2019, 0x201A, 0x2122, 0xFB01, 0xFB02, 0x0141,
+		0x0152, 0x0160, 0x0178, 0x017D, 0x0131, 0x0142, 0x0153, 0x0161, 0x017E, 0x0000, 0x20AC};
+
+	if (c >= 0x18 && c <= 0x1F)
+		return low[c - 0x18];
+	if (c >= 0x80 && c <= 0xA0)
+		return high[c - 0x80];
+	if (c < 0x20 || 0x7F == c)
+		return 0;
+	return c;
+}
+
+/* Converts the raw bytes of a PDF text string (UTF-16BE with BOM, UTF-8 with BOM, or PDFDocEncoding)
+ * into UTF-8. Control characters are replaced by a space. */
 static void InfoTextToUtf8(const unsigned char *raw, size_t rawLen, char *dst, size_t cap)
 {
 	size_t len = 0, i = 0;
@@ -28688,7 +28707,10 @@ static void InfoTextToUtf8(const unsigned char *raw, size_t rawLen, char *dst, s
 	else
 	{
 		for (i = 0; i < rawLen; i++)
-			InfoAppendUtf8(dst, &len, cap, raw[i] < 0x20 ? 0x20u : (unsigned int)raw[i]);
+		{
+			unsigned int cp = PdfDocEncodingToUnicode(raw[i]);
+			InfoAppendUtf8(dst, &len, cap, 0 == cp ? 0x20u : cp);
+		}
 	}
 }
 
