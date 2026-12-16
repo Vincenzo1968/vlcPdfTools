@@ -78,6 +78,7 @@ public:
 	void setSearchWords(const std::string &words) { check(vlcpdf_SetSearchWords(ctx_, words.c_str())); }
 	void setPageRange(int first, int last)        { check(vlcpdf_SetPageRange(ctx_, first, last)); }
 	void setSortGlyphsByRow(bool on)              { check(vlcpdf_SetOptionInt(ctx_, VLCPDF_OPT_SORT_GLYPHS, on ? 1 : 0)); }
+	void setLayout(bool on)                       { check(vlcpdf_SetOptionInt(ctx_, VLCPDF_OPT_LAYOUT, on ? 1 : 0)); }
 	// VLCPDF_MATCH_WORD (default), VLCPDF_MATCH_PREFIX, VLCPDF_MATCH_SUFFIX or VLCPDF_MATCH_CONTAINS. With the partial
 	// modes the word found callback receives the word of the text that matches, not the word searched.
 	void setMatchMode(vlcpdf_MatchMode mode)       { check(vlcpdf_SetOptionInt(ctx_, VLCPDF_OPT_MATCH_MODE, static_cast<int64_t>(mode))); }

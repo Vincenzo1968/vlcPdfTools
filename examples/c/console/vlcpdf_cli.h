@@ -44,6 +44,7 @@ typedef struct tagCliOptions
 	int bOptVersionOrHelp;
 	int bNoSubDirs;
 	int bSortGlyphs;
+	int bLayout;
 	int bShowErrors;
 	int bShowWarnings;
 	int bPrefix;   // --prefix:   le parole cercate sono prefissi

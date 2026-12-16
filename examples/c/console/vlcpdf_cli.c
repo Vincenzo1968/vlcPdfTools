@@ -82,6 +82,8 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'-s, --sortglyphsbyrow' (optional)   Select the text based on the row order of the glyphs. If this option is not specified, the text is selected based on the order of appearance.\n");
 	wprintf(L"\n");
+	wprintf(L"'--layout' (optional)                Maintain (as best as possible) the original physical layout of the text (like pdftotext -layout)\n");
+	wprintf(L"\n");
 	wprintf(L"'-w, --words' (optional)             Specifies words to search\n");
 	wprintf(L"   Arguments for option '-w, --words': exactly 1(string) containing one on more words to search, separated by space character\n");
 	wprintf(L"\n");
@@ -315,6 +317,11 @@ readlongname:
 		else if (wcsncmp(szName, L"sortglyphsbyrow", CLI_MAX_STR) == 0)
 		{
 			pParams->bSortGlyphs = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"layout", CLI_MAX_STR) == 0)
+		{
+			pParams->bLayout = 1;
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"prefix", CLI_MAX_STR) == 0)

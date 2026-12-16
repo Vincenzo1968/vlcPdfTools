@@ -716,6 +716,11 @@ typedef struct tagParams
 	int toPage;
 	int bNoSubDirs;
 	int nSortGlyphs;
+	int bLayout;
+	size_t nLayoutTextCap;
+	void *pLayoutGlyphs;
+	size_t nLayoutGlyphCount;
+	size_t nLayoutGlyphCap;
 	wchar_t szWordsToSearch[MAX_LEN_STR + 1];
 	char szOutputFile[MAX_LEN_STR + 1];
 

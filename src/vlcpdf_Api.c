@@ -163,6 +163,7 @@ vlcpdf_Context *VLCPDF_CALL vlcpdf_CreateContext(void)
 	ctx->params.toPage = 0;
 	ctx->params.bNoSubDirs = 0;
 	ctx->params.nSortGlyphs = SORT_GLYPHS_BY_APPEARANCE;
+	ctx->params.bLayout = 0;
 	ctx->params.szOutputFile[0] = '\0';
 	ctx->params.fpOutput = NULL;
 	ctx->params.fpErrors = NULL; // The log file, if needed, belongs to the caller (message callback)
@@ -376,6 +377,9 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetOptionInt(vlcpdf_Context *ctx, vlcpdf_Option
 	{
 	case VLCPDF_OPT_SORT_GLYPHS:
 		ctx->params.nSortGlyphs = value ? SORT_GLYPHS_BY_ROW : SORT_GLYPHS_BY_APPEARANCE;
+		return VLCPDF_OK;
+	case VLCPDF_OPT_LAYOUT:
+		ctx->params.bLayout = value ? 1 : 0;
 		return VLCPDF_OK;
 	case VLCPDF_OPT_SHOW_ERRORS:
 		ctx->params.bShowErrors = value ? 1 : 0;

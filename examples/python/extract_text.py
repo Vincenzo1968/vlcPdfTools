@@ -18,6 +18,8 @@ MODES = {"--prefix": mp.MATCH_PREFIX, "--suffix": mp.MATCH_SUFFIX, "--contains":
 
 
 def main(argv):
+    use_layout = "--layout" in argv[1:]
+    argv = [argv[0]] + [a for a in argv[1:] if a != "--layout"]
     flags = [a for a in argv[1:] if a in MODES]
     argv = [argv[0]] + [a for a in argv[1:] if a not in MODES]
     if len(argv) < 2 or len(argv) > 3 or len(flags) > 1 or (flags and len(argv) < 3):
@@ -50,6 +52,8 @@ def main(argv):
             ctx.extract_images(path, fmt=mp.IMG_FMT_LIST, on_image=lambda f, info, _: print(
                 "page=%d idx=%d %dx%d color=%s enc=%s obj=%d" % (info.page_number, info.image_index, info.width, info.height, info.color_space, info.encoding, info.obj_num)))
             return 0
+        if use_layout:
+            ctx.set_layout(True)
         ctx.on_file_start(lambda f: print("==", f))
         if words:
             ctx.set_search_words(words)

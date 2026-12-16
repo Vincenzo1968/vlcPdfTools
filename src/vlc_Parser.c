@@ -4149,6 +4149,275 @@ int VlRbtCompareFuncOrd(const void *pKey1, uint32_t keysize1, const void *pKey2,
 	}
 }
 
+typedef struct tagLayoutGlyph
+{
+	double row;
+	double col;
+	double xCoordNext;
+	double Tfs;
+	double widthScaled;
+	double spaceW;
+	wchar_t c;
+	uint8_t bFromActualText;
+} LayoutGlyph;
+
+static int CompareLayoutGlyph(const void *a, const void *b)
+{
+	const LayoutGlyph *ga = (const LayoutGlyph *)a;
+	const LayoutGlyph *gb = (const LayoutGlyph *)b;
+	double refTfs = (ga->Tfs > gb->Tfs) ? ga->Tfs : gb->Tfs;
+	if (refTfs <= 0.0)
+		refTfs = 10.0;
+	double tol = refTfs * 0.42;
+	if (tol < 2.0)
+		tol = 2.0;
+	double diffY = ga->row - gb->row;
+	if (diffY > tol)
+		return -1;
+	if (diffY < -tol)
+		return 1;
+	if (ga->col < gb->col)
+		return -1;
+	if (ga->col > gb->col)
+		return 1;
+	return 0;
+}
+
+static int VlRbtCollectLayoutGlyph(void *pCurrNode)
+{
+	vlrbtTreeNode *pMyCurrNode = (vlrbtTreeNode *)pCurrNode;
+	vlrbtKey_t *pMyKey = (vlrbtKey_t *)pMyCurrNode->pKey;
+	vlrbtData_t *pMyData = (vlrbtData_t *)pMyCurrNode->pData;
+	Params *pParams = pMyData->pParams;
+
+	/* Deduplication of overlapping glyphs (faux bold / shadows) */
+	if (pMyData->c != L' ' && !pMyData->bFromActualText)
+	{
+		double tolY = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
+		if (tolY < 1.0)
+			tolY = 1.0;
+		double tolX = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
+		if (pMyData->widthScaled > 0.0 && (pMyData->widthScaled * 0.45) < tolX)
+			tolX = pMyData->widthScaled * 0.45;
+		if (tolX < 0.5)
+			tolX = 0.5;
+
+		for (int ri = 0; ri < pParams->recentGlyphCount; ri++)
+		{
+			if (pParams->recentGlyphs[ri].c == pMyData->c)
+			{
+				double rDiff = pMyKey->row - pParams->recentGlyphs[ri].row;
+				if (rDiff < 0.0)
+					rDiff = -rDiff;
+				double cDiff = pMyKey->col - pParams->recentGlyphs[ri].col;
+				if (cDiff < 0.0)
+					cDiff = -cDiff;
+				if (rDiff < tolY && cDiff < tolX)
+					return 1;
+			}
+		}
+	}
+
+	if (pMyData->c != L' ')
+	{
+		int idx = pParams->recentGlyphHead;
+		pParams->recentGlyphs[idx].c = pMyData->c;
+		pParams->recentGlyphs[idx].row = pMyKey->row;
+		pParams->recentGlyphs[idx].col = pMyKey->col;
+		pParams->recentGlyphHead = (idx + 1) % 128;
+		if (pParams->recentGlyphCount < 128)
+			pParams->recentGlyphCount++;
+	}
+
+	LayoutGlyph *arr = (LayoutGlyph *)pParams->pLayoutGlyphs;
+	if (NULL != arr && pParams->nLayoutGlyphCount < pParams->nLayoutGlyphCap)
+	{
+		double spW = (pMyData->currFontSpaceWidthScaled < 0.0)
+						 ? -pMyData->currFontSpaceWidthScaled
+						 : pMyData->currFontSpaceWidthScaled;
+		LayoutGlyph *g = &arr[pParams->nLayoutGlyphCount++];
+		g->row = pMyKey->row;
+		g->col = pMyKey->col;
+		g->xCoordNext = pMyData->xCoordNext;
+		g->Tfs = pMyData->Tfs;
+		g->widthScaled = pMyData->widthScaled;
+		g->spaceW = spW;
+		g->c = pMyData->c;
+		g->bFromActualText = pMyData->bFromActualText ? 1 : 0;
+	}
+	return 1;
+}
+
+static int AppendLayoutChar(Params *pParams, wchar_t ch, uint8_t fromActual)
+{
+	if (pParams->TextLength + 8 >= pParams->nLayoutTextCap)
+	{
+		size_t newCap = (pParams->nLayoutTextCap > 0) ? (pParams->nLayoutTextCap * 2) : 4096;
+		wchar_t *pNewText = (wchar_t *)realloc(pParams->pText, (newCap + 1) * sizeof(wchar_t));
+		if (NULL == pNewText)
+			return 0;
+		pParams->pText = pNewText;
+		if (NULL != pParams->pTextFromActualText)
+		{
+			unsigned char *pNewAct = (unsigned char *)realloc(pParams->pTextFromActualText, (newCap + 1) * sizeof(unsigned char));
+			if (NULL == pNewAct)
+				return 0;
+			pParams->pTextFromActualText = pNewAct;
+		}
+		pParams->nLayoutTextCap = newCap;
+	}
+	pParams->pText[pParams->TextLength] = ch;
+	if (NULL != pParams->pTextFromActualText)
+		pParams->pTextFromActualText[pParams->TextLength] = fromActual;
+	pParams->TextLength++;
+	pParams->pText[pParams->TextLength] = L'\0';
+	return 1;
+}
+
+static void RenderLayoutPage(Params *pParams)
+{
+	LayoutGlyph *arr = (LayoutGlyph *)pParams->pLayoutGlyphs;
+	size_t n = pParams->nLayoutGlyphCount;
+	if (NULL == arr || n == 0)
+		return;
+
+	qsort(arr, n, sizeof(LayoutGlyph), CompareLayoutGlyph);
+
+	/* Find global left margin and typical character cell width */
+	double minX = 1e18;
+	double sumW = 0.0;
+	size_t cntW = 0;
+	for (size_t i = 0; i < n; i++)
+	{
+		if (arr[i].c == L' ')
+			continue;
+		if (arr[i].col < minX)
+			minX = arr[i].col;
+		if (arr[i].widthScaled > 1.0 && arr[i].widthScaled < 40.0)
+		{
+			sumW += arr[i].widthScaled;
+			cntW++;
+		}
+	}
+	if (minX > 1e17)
+		minX = 0.0;
+	double cellW = (cntW > 0) ? (sumW / (double)cntW) : 5.0;
+	if (cellW < 2.5)
+		cellW = 2.5;
+
+	double lineRow = arr[0].row;
+	double lineMaxTfs = (arr[0].Tfs > 0.0) ? arr[0].Tfs : 10.0;
+	int curGridCol = 0;
+
+	for (size_t i = 0; i < n; i++)
+	{
+		LayoutGlyph *g = &arr[i];
+		if (g->c == L' ')
+			continue;
+
+		double refTfs = (lineMaxTfs > g->Tfs) ? lineMaxTfs : g->Tfs;
+		if (refTfs <= 0.0)
+			refTfs = 10.0;
+		double lineTol = refTfs * 0.42;
+		if (lineTol < 2.0)
+			lineTol = 2.0;
+
+		double rowDiff = lineRow - g->row;
+		if (rowDiff < 0.0)
+			rowDiff = -rowDiff;
+
+		if (i > 0 && rowDiff > lineTol)
+		{
+			while (pParams->TextLength > 0 && pParams->pText[pParams->TextLength - 1] == L' ')
+				pParams->TextLength--;
+			AppendLayoutChar(pParams, L'\n', 0);
+
+			int blankLines = (int)(rowDiff / (refTfs * 1.45)) - 1;
+			if (blankLines > 6)
+				blankLines = 6;
+			for (int bl = 0; bl < blankLines; bl++)
+				AppendLayoutChar(pParams, L'\n', 0);
+
+			lineRow = g->row;
+			lineMaxTfs = (g->Tfs > 0.0) ? g->Tfs : 10.0;
+			curGridCol = 0;
+		}
+		else if (g->Tfs > lineMaxTfs)
+		{
+			lineMaxTfs = g->Tfs;
+		}
+
+		int targetCol = (int)((g->col - minX) / cellW + 0.5);
+		if (targetCol < 0)
+			targetCol = 0;
+
+		/* Ensure word separation if xGap indicates a space even when rounded to same grid col */
+		if (curGridCol > 0 && i > 0)
+		{
+			LayoutGlyph *prev = &arr[i - 1];
+			double prevDiff = lineRow - prev->row;
+			if (prevDiff < 0.0)
+				prevDiff = -prevDiff;
+			if (prevDiff <= lineTol)
+			{
+				double xGap = g->col - prev->xCoordNext;
+				double spW = (g->spaceW > 0.0) ? g->spaceW : (refTfs * 0.25);
+				double minGap = spW * 0.45;
+				if (minGap > refTfs * 0.18)
+					minGap = refTfs * 0.18;
+				if (xGap > minGap && targetCol <= curGridCol)
+					targetCol = curGridCol + 1;
+				else if (xGap <= minGap && targetCol > curGridCol)
+					targetCol = curGridCol;
+			}
+		}
+
+		int spaces = targetCol - curGridCol;
+		if (spaces > 240)
+			spaces = 240;
+		for (int s = 0; s < spaces; s++)
+		{
+			AppendLayoutChar(pParams, L' ', 0);
+			curGridCol++;
+		}
+
+		if (g->c >= 0xFB00 && g->c <= 0xFB04)
+		{
+			const wchar_t *lig = NULL;
+			switch (g->c)
+			{
+			case 0xFB00:
+				lig = L"ff";
+				break;
+			case 0xFB01:
+				lig = L"fi";
+				break;
+			case 0xFB02:
+				lig = L"fl";
+				break;
+			case 0xFB03:
+				lig = L"ffi";
+				break;
+			case 0xFB04:
+				lig = L"ffl";
+				break;
+			}
+			if (NULL != lig)
+			{
+				for (size_t lk = 0; lig[lk] != 0; lk++)
+				{
+					AppendLayoutChar(pParams, lig[lk], g->bFromActualText);
+					curGridCol++;
+				}
+				continue;
+			}
+		}
+
+		AppendLayoutChar(pParams, g->c, g->bFromActualText);
+		curGridCol++;
+	}
+}
+
 int VlRbtOnTraverseFunc(void *pCurrNode)
 {
 	double xDiff;
@@ -4932,7 +5201,11 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 	fontUmWidth = pParams->pCurrFontGlyphsWidths->dFontUmWidth;
 
 	if (fontSpaceWidth <= 0.0)
+	{
 		fontSpaceWidth = (avgWidth > 0.0) ? (avgWidth * 0.5) : 0.25;
+		if (avgWidth >= 0.99 && fontSpaceWidth > 0.30)
+			fontSpaceWidth = 0.30;
+	}
 	else if (fontSpaceWidth < 0.1)
 		fontSpaceWidth = 0.1;
 
@@ -8293,12 +8566,15 @@ int ManageContent(Params *pParams, int nPageNumber)
 
 	pParams->myRedBlackTreeData.pParams = pParams;
 
-	if (SORT_GLYPHS_BY_ROW == pParams->nSortGlyphs)
+	if (SORT_GLYPHS_BY_ROW == pParams->nSortGlyphs || pParams->bLayout)
 		vlrbtSetCompareFunc(&(pParams->myRedBlackTree), VlRbtCompareFuncRow);
 	else
 		vlrbtSetCompareFunc(&(pParams->myRedBlackTree), VlRbtCompareFuncOrd);
 
-	vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), VlRbtOnTraverseFunc);
+	if (pParams->bLayout)
+		vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), VlRbtCollectLayoutGlyph);
+	else
+		vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), VlRbtOnTraverseFunc);
 
 	pParams->TextLength = 0;
 	pParams->recentGlyphCount = 0;
@@ -8326,6 +8602,15 @@ int ManageContent(Params *pParams, int nPageNumber)
 		int bSearch = 0;
 
 		int numChars = (pParams->myRedBlackTree.count * 2) + 64;
+		pParams->nLayoutTextCap = (size_t)numChars;
+		pParams->pLayoutGlyphs = NULL;
+		pParams->nLayoutGlyphCount = 0;
+		pParams->nLayoutGlyphCap = 0;
+		if (pParams->bLayout)
+		{
+			pParams->nLayoutGlyphCap = (size_t)pParams->myRedBlackTree.count + 16;
+			pParams->pLayoutGlyphs = malloc(pParams->nLayoutGlyphCap * sizeof(LayoutGlyph));
+		}
 
 		pParams->pText = (wchar_t *)calloc((size_t)numChars + 1, sizeof(wchar_t));
 		if (NULL == pParams->pText)
@@ -8346,6 +8631,12 @@ int ManageContent(Params *pParams, int nPageNumber)
 		}
 
 		vlrbtTraverseInOrder(&(pParams->myRedBlackTree));
+		if (pParams->bLayout && NULL != pParams->pLayoutGlyphs)
+		{
+			RenderLayoutPage(pParams);
+			free(pParams->pLayoutGlyphs);
+			pParams->pLayoutGlyphs = NULL;
+		}
 
 		BidiEndLine(&(pParams->myBidi));
 

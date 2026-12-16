@@ -33,6 +33,7 @@ OPT_SORT_GLYPHS = 1
 OPT_SHOW_ERRORS = 2
 OPT_SHOW_WARNINGS = 3
 OPT_MATCH_MODE = 4
+OPT_LAYOUT = 5
 
 # How the words to search are compared with the words of the text (OPT_MATCH_MODE).
 MATCH_WORD, MATCH_PREFIX, MATCH_SUFFIX, MATCH_CONTAINS = 0, 1, 2, 3
@@ -267,6 +268,9 @@ class Context:
 
     def set_sort_glyphs_by_row(self, on=True):
         self._check(_SetOptionInt(self._h, OPT_SORT_GLYPHS, 1 if on else 0))
+
+    def set_layout(self, on=True):
+        self._check(_SetOptionInt(self._h, OPT_LAYOUT, 1 if on else 0))
 
     def set_match_mode(self, mode):
         """MATCH_WORD (default), MATCH_PREFIX, MATCH_SUFFIX or MATCH_CONTAINS.

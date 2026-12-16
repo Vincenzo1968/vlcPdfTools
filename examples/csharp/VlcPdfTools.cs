@@ -156,6 +156,7 @@ namespace VlcPdfTools
         public void SetSearchWords(string words) => Check(Native.vlcpdf_SetSearchWords(_ctx, words));
         public void SetPageRange(int first, int last) => Check(Native.vlcpdf_SetPageRange(_ctx, first, last));
         public void SetSortGlyphsByRow(bool on) => Check(Native.vlcpdf_SetOptionInt(_ctx, 1, on ? 1 : 0));
+        public void SetLayout(bool on) => Check(Native.vlcpdf_SetOptionInt(_ctx, 5, on ? 1 : 0));
         // With the partial modes OnWordFound receives the word of the text that matches, not the word searched.
         public void SetMatchMode(MatchMode mode) => Check(Native.vlcpdf_SetOptionInt(_ctx, 4, (long)mode));
 
