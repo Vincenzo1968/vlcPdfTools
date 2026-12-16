@@ -4283,7 +4283,7 @@ static void RenderLayoutPage(Params *pParams)
 
 	qsort(arr, n, sizeof(LayoutGlyph), CompareLayoutGlyph);
 
-	/* Find global left margin and typical character cell width */
+	/* Global left margin and base character pitch */
 	double minX = 1e18;
 	double sumW = 0.0;
 	size_t cntW = 0;
@@ -4293,7 +4293,7 @@ static void RenderLayoutPage(Params *pParams)
 			continue;
 		if (arr[i].col < minX)
 			minX = arr[i].col;
-		if (arr[i].widthScaled > 1.0 && arr[i].widthScaled < 40.0)
+		if (arr[i].widthScaled > 1.0 && arr[i].widthScaled < 18.0)
 		{
 			sumW += arr[i].widthScaled;
 			cntW++;
@@ -4301,13 +4301,16 @@ static void RenderLayoutPage(Params *pParams)
 	}
 	if (minX > 1e17)
 		minX = 0.0;
-	double cellW = (cntW > 0) ? (sumW / (double)cntW) : 5.0;
-	if (cellW < 2.5)
-		cellW = 2.5;
+	double pagePitch = (cntW > 0) ? (sumW / (double)cntW) : 5.0;
+	if (pagePitch < 3.0)
+		pagePitch = 3.0;
+	if (pagePitch > 8.0)
+		pagePitch = 8.0;
 
 	double lineRow = arr[0].row;
 	double lineMaxTfs = (arr[0].Tfs > 0.0) ? arr[0].Tfs : 10.0;
 	int curGridCol = 0;
+	const LayoutGlyph *prevVisible = NULL;
 
 	for (size_t i = 0; i < n; i++)
 	{
@@ -4326,15 +4329,16 @@ static void RenderLayoutPage(Params *pParams)
 		if (rowDiff < 0.0)
 			rowDiff = -rowDiff;
 
-		if (i > 0 && rowDiff > lineTol)
+		int isNewLine = (prevVisible != NULL && rowDiff > lineTol);
+		if (isNewLine)
 		{
 			while (pParams->TextLength > 0 && pParams->pText[pParams->TextLength - 1] == L' ')
 				pParams->TextLength--;
 			AppendLayoutChar(pParams, L'\n', 0);
 
 			int blankLines = (int)(rowDiff / (refTfs * 1.45)) - 1;
-			if (blankLines > 6)
-				blankLines = 6;
+			if (blankLines > 2)
+				blankLines = 2;
 			for (int bl = 0; bl < blankLines; bl++)
 				AppendLayoutChar(pParams, L'\n', 0);
 
@@ -4346,39 +4350,41 @@ static void RenderLayoutPage(Params *pParams)
 		{
 			lineMaxTfs = g->Tfs;
 		}
-
-		int targetCol = (int)((g->col - minX) / cellW + 0.5);
-		if (targetCol < 0)
-			targetCol = 0;
-
-		/* Ensure word separation if xGap indicates a space even when rounded to same grid col */
-		if (curGridCol > 0 && i > 0)
+		else if (prevVisible == NULL)
 		{
-			LayoutGlyph *prev = &arr[i - 1];
-			double prevDiff = lineRow - prev->row;
-			if (prevDiff < 0.0)
-				prevDiff = -prevDiff;
-			if (prevDiff <= lineTol)
-			{
-				double xGap = g->col - prev->xCoordNext;
-				double spW = (g->spaceW > 0.0) ? g->spaceW : (refTfs * 0.25);
-				double minGap = spW * 0.45;
-				if (minGap > refTfs * 0.18)
-					minGap = refTfs * 0.18;
-				if (xGap > minGap && targetCol <= curGridCol)
-					targetCol = curGridCol + 1;
-				else if (xGap <= minGap && targetCol > curGridCol)
-					targetCol = curGridCol;
-			}
+			lineRow = g->row;
+			lineMaxTfs = g->Tfs;
 		}
 
-		int spaces = targetCol - curGridCol;
-		if (spaces > 240)
-			spaces = 240;
-		for (int s = 0; s < spaces; s++)
+		/* Word boundary detection aligned with VlRbtOnTraverseFunc */
+		int isWordStart = (prevVisible == NULL || isNewLine);
+		if (!isWordStart)
 		{
-			AppendLayoutChar(pParams, L' ', 0);
-			curGridCol++;
+			double xGap = g->col - prevVisible->xCoordNext;
+			double dFontSpaceWidth = g->spaceW;
+			if (prevVisible->spaceW > 0.0 && dFontSpaceWidth > 0.0 && prevVisible->spaceW != dFontSpaceWidth)
+				dFontSpaceWidth = (dFontSpaceWidth + prevVisible->spaceW) * 0.5;
+			double sogliaSpazio = (dFontSpaceWidth > 0.0) ? (dFontSpaceWidth * 0.5) : (g->Tfs * 0.15);
+			if (xGap > sogliaSpazio)
+				isWordStart = 1;
+		}
+
+		if (isWordStart)
+		{
+			int targetCol = (int)((g->col - minX) / pagePitch + 0.5);
+			if (targetCol < 0)
+				targetCol = 0;
+			if (!isNewLine && curGridCol > 0 && targetCol <= curGridCol)
+				targetCol = curGridCol + 1;
+
+			int spaces = targetCol - curGridCol;
+			if (spaces > 240)
+				spaces = 240;
+			for (int s = 0; s < spaces; s++)
+			{
+				AppendLayoutChar(pParams, L' ', 0);
+				curGridCol++;
+			}
 		}
 
 		if (g->c >= 0xFB00 && g->c <= 0xFB04)
@@ -4409,12 +4415,14 @@ static void RenderLayoutPage(Params *pParams)
 					AppendLayoutChar(pParams, lig[lk], g->bFromActualText);
 					curGridCol++;
 				}
+				prevVisible = g;
 				continue;
 			}
 		}
 
 		AppendLayoutChar(pParams, g->c, g->bFromActualText);
 		curGridCol++;
+		prevVisible = g;
 	}
 }
 
