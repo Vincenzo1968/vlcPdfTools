@@ -88,6 +88,12 @@ AS_IF([test "x$enable_examples" = "xyes"], [
         [AC_MSG_WARN([no C++ compiler found: the C++ example will not be built])])
 ])
 
+AS_IF([test "x$have_gtk4" = "xyes" && test "x$GCC" = "xyes"], [
+  _vlcpdf_c=""; for _f in $GTK4_CFLAGS; do case "$_f" in
+    -I/usr/include|-I/usr/include/) _vlcpdf_c="$_vlcpdf_c $_f";; -I/*) _vlcpdf_c="$_vlcpdf_c -isystem ${_f#-I}";; *) _vlcpdf_c="$_vlcpdf_c $_f";;
+  esac; done; GTK4_CFLAGS="${_vlcpdf_c# }"
+])
+
 AM_CONDITIONAL([BUILD_EXAMPLE_GTK4], [test "x$have_gtk4" = "xyes"])
 AM_CONDITIONAL([BUILD_EXAMPLE_CPP], [test "x$have_cxx" = "xyes"])
 
