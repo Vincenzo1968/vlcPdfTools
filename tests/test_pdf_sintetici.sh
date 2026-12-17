@@ -117,6 +117,12 @@ def build_tex(path, content):
 build_tex(d + "/tex_space.pdf",
           b"BT /F1 10 Tf 10 700 Td [(hello)-200(world)-200(hello)] TJ 0 -20 Td [(hello)-250(world)] TJ ET")
 
+# --layout: a title in a large type is spaced like the text, not by the absolute column of each word
+# (a 24 pt glyph is wider than a grid cell of the body text, the words would drift apart)
+body = b"".join(b"0 -14 Td (The quick brown fox jumps over the lazy dog, again and again.) Tj " for _ in range(8))
+build(d + "/layout_title.pdf",
+      b"BT /F1 24 Tf 72 740 Td (Big Title Here) Tj /F1 10 Tf 0 -30 Td (Body text starts here.) Tj " + body + b"ET")
+
 # ExtGState with /Font [object size]: 'gs' changes the current font
 def build_gs(path, gsdict, content):
     objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -221,6 +227,18 @@ check gs_font          "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_real     "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_key_first "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_nested   "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
+
+# --layout: title with single spaces between the words
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+lt_out=$("$EXE" -e="$WORK/layout_title.pdf" --layout 2>"$WORK/layout_title.err" | sed 's/[[:space:]]*$//')
+if printf '%s\n' "$lt_out" | grep -Eq '^ *Big Title Here$' && [ ! -s "$WORK/layout_title.err" ]; then
+	echo "PASS: layout_title"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: layout_title"
+	printf '%s\n' "$lt_out" | sed -n '/TEXT EXTRACTED/,$p' | sed 's/^/      /' | head -6
+	FAIL=$((FAIL + 1))
+fi
 
 # Isolated drop-cap search checks
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"

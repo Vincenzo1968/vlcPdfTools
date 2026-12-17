@@ -4306,6 +4306,26 @@ static void RenderLayoutPage(Params *pParams)
 		pagePitch = 3.0;
 	if (pagePitch > 8.0)
 		pagePitch = 8.0;
+	/* The mean glyph width is a little wider than the real advance of a column of text (narrow letters are
+	 * more frequent than wide ones, and the spaces are narrower than the letters): with the plain mean the
+	 * grid column of a word falls behind the text already written and the gap is made up with a double space. */
+	pagePitch *= 1.06;
+
+	/* Dominant (body text) font size of the page: the mean of the font sizes weighted by the glyph count */
+	double pageTfs = 0.0;
+	{
+		double sumT = 0.0;
+		size_t cntT = 0;
+		for (size_t i = 0; i < n; i++)
+		{
+			if (arr[i].c != L' ' && arr[i].Tfs > 0.0)
+			{
+				sumT += arr[i].Tfs;
+				cntT++;
+			}
+		}
+		pageTfs = (cntT > 0) ? (sumT / (double)cntT) : 10.0;
+	}
 
 	double lineRow = arr[0].row;
 	double lineMaxTfs = (arr[0].Tfs > 0.0) ? arr[0].Tfs : 10.0;
@@ -4374,8 +4394,22 @@ static void RenderLayoutPage(Params *pParams)
 			int targetCol = (int)((g->col - minX) / pagePitch + 0.5);
 			if (targetCol < 0)
 				targetCol = 0;
-			if (!isNewLine && curGridCol > 0 && targetCol <= curGridCol)
-				targetCol = curGridCol + 1;
+			if (!isNewLine && curGridCol > 0)
+			{
+				if (lineMaxTfs > pageTfs * 1.15)
+				{
+					/* Larger type (titles): a glyph is wider than one grid cell, so the absolute column drifts
+					 * ahead of the text already written. Space the word from the previous one instead, in cells
+					 * as wide as the glyphs of this line. */
+					double localPitch = pagePitch * (lineMaxTfs / pageTfs);
+					int cells = (int)((g->col - prevVisible->xCoordNext) / localPitch + 0.5);
+					targetCol = curGridCol + ((cells < 1) ? 1 : cells);
+				}
+				else if (targetCol <= curGridCol)
+				{
+					targetCol = curGridCol + 1;
+				}
+			}
 
 			int spaces = targetCol - curGridCol;
 			if (spaces > 240)
