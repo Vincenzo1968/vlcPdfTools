@@ -87,6 +87,36 @@ build(d + "/paren_nested.pdf",
       b"BT /F1 12 Tf 10 700 Td (a(b)c) Tj 0 -20 Td (x(y(z)w)v) Tj 0 -20 Td (p\\(q) Tj"
       b" 0 -20 Td (m\\)n) Tj 0 -20 Td (f(x) = 3) Tj 0 -20 Td () Tj 0 -20 Td (end) Tj ET")
 
+# TeX-style Type1 subset: custom encoding without a glyph for code 32, whose /Widths entry is the width of
+# another glyph (0.408 em). It must not be taken as the width of the space: the word gaps of a justified line
+# (here 0.20 em) are narrower than half of it and the words would be joined ("helloworld").
+def build_tex(path, content):
+    widths = [400] * 121
+    widths[32 - 2] = 408
+    widths[119 - 2] = 1000
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R"
+            b" /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+NimbusRomNo9L-Regu /FirstChar 2 /LastChar 122"
+            b" /Widths [" + b" ".join(b"%d" % w for w in widths) + b"]"
+            b" /Encoding << /Type /Encoding /Differences [100 /d /e 104 /h 108 /l 111 /o 114 /r 119 /w] >> >>"]
+    out = b"%PDF-1.4\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for o in offs:
+        out += b"%010d 00000 n \n" % o
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+    open(path, "wb").write(out)
+
+build_tex(d + "/tex_space.pdf",
+          b"BT /F1 10 Tf 10 700 Td [(hello)-200(world)-200(hello)] TJ 0 -20 Td [(hello)-250(world)] TJ ET")
+
 # ExtGState with /Font [object size]: 'gs' changes the current font
 def build_gs(path, gsdict, content):
     objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -186,6 +216,7 @@ check oct_short    "TEXT EXTRACTED FROM PAGE 1:" "a+bcd" "xyz" "mAnop"
 check oct_close    "TEXT EXTRACTED FROM PAGE 1:" "first+" "second" "third" "fourth"
 check name_hex     "TEXT EXTRACTED FROM PAGE 1:" "hello name"
 check paren_nested "TEXT EXTRACTED FROM PAGE 1:" "a(b)c" "x(y(z)w)v" "p(q" "m)n" "f(x) = 3" "end"
+check tex_space        "TEXT EXTRACTED FROM PAGE 1:" "hello world hello" "hello world"
 check gs_font          "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_real     "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_key_first "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"

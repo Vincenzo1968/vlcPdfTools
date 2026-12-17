@@ -5216,6 +5216,15 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 	}
 	else if (fontSpaceWidth < 0.1)
 		fontSpaceWidth = 0.1;
+	else if (fontSpaceWidth > 0.33 && maxWidth > avgWidth * 1.25)
+	{
+		/* The width of code 32 is not always the width of the space: in the custom encodings of the TeX/LaTeX
+		 * Type1 subsets code 32 is often another glyph (the font has no space at all). A proportional text
+		 * font never has a space wider than ~0.33 em; trusting such a value raises the word-break threshold
+		 * above the narrower gaps of justified lines and joins the words ("nobodyever"). Monospaced fonts
+		 * (maxWidth ~ avgWidth) keep their real value. */
+		fontSpaceWidth = 0.30;
+	}
 
 	for (i = 0; i < lenString; i++)
 	{
