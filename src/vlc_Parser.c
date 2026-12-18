@@ -4696,7 +4696,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	}
 	else
 	{
-		if (prevRow > 0.0)
+		if (NULL != pMyKeyPredecessor)
 		{
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SINGLE_CHAR_COORD3)
 			wprintf(L"NEW LINE: pMyKey->row = %f; pMyData->prevRow = %f (diff = %f)\n", pMyKey->row, prevRow, rowDiff);
@@ -5655,17 +5655,54 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 		// ---------- Insertion into the tree ------------
 		if (bInsertCurrentGlyph)
 		{
-			pParams->myRedBlackTreeKey.row = yCoordCurrent;
-			pParams->myRedBlackTreeKey.col = xCoordCurrent;
+			double keyRow = yCoordCurrent;
+			double keyCol = xCoordCurrent;
+			double keyNextCol = xCoordNext;
+			double keyNextRow = yCoordNext;
+
+			/* Text running vertically (rotated by 90 or 270 degrees: side credits, barcodes, margin notes).
+			 * The glyphs are put in the tree in the frame of the text itself: the position along the line
+			 * becomes the column and the position across it the row (in a band below the page rows), so that
+			 * the glyphs of a run stay on one line, with the spaces detected as for horizontal text, and a
+			 * run is separated from the horizontal text around it. */
+			if (WRITING_MODE_HORIZONTAL == pParams->pCurrFontGlyphsWidths->WritingMode)
+			{
+				double ra = pParams->dsRenderingMatrix.a;
+				double rb = pParams->dsRenderingMatrix.b;
+				double thTfs = pParams->dsTextState.Tfs * pParams->dsTextState.Th;
+				if (rb != 0.0 && fabs(ra) < 0.1 * fabs(rb) && thTfs != 0.0)
+				{
+					double devAdvance = Tx * sqrt(ra * ra + rb * rb) / thTfs;
+					if (devAdvance < 0.0)
+						devAdvance = -devAdvance;
+					if (rb > 0.0)
+					{
+						keyCol = yCoordCurrent;
+						keyRow = -10000.0 - xCoordCurrent;
+					}
+					else
+					{
+						keyCol = -yCoordCurrent;
+						keyRow = -10000.0 + xCoordCurrent;
+					}
+					keyNextCol = keyCol + devAdvance;
+					keyNextRow = keyRow;
+					pParams->myRedBlackTreeData.widthScaled = devAdvance;
+				}
+			}
+
+			pParams->myRedBlackTreeKey.row = keyRow;
+			pParams->myRedBlackTreeKey.col = keyCol;
 			pParams->myRedBlackTreeKey.ord++;
 			pParams->myRedBlackTreeData.c = finalChar;
 			pParams->myRedBlackTreeData.bFromActualText = bActualTextCharUsed ? 1 : 0;
 			pParams->myRedBlackTreeData.currFontSpaceWidth = fontSpaceWidth;
 			pParams->myRedBlackTreeData.currFontSpaceWidthScaled = fontSpaceWidthScaled;
 			pParams->myRedBlackTreeData.width = dblCurrCharWidth;
-			pParams->myRedBlackTreeData.widthScaled = Tx;
-			pParams->myRedBlackTreeData.xCoordNext = xCoordNext;
-			pParams->myRedBlackTreeData.yCoordNext = yCoordNext;
+			if (keyCol == xCoordCurrent && keyRow == yCoordCurrent)
+				pParams->myRedBlackTreeData.widthScaled = Tx;
+			pParams->myRedBlackTreeData.xCoordNext = keyNextCol;
+			pParams->myRedBlackTreeData.yCoordNext = keyNextRow;
 			pParams->myRedBlackTreeData.nCurrentFontSubtype = pParams->nCurrentFontSubtype;
 			pParams->myRedBlackTreeData.nCurrentCIDFontSubtype = pParams->nCurrentCIDFontSubtype;
 			pParams->myRedBlackTreeData.avgWidth = avgWidth;
@@ -9113,7 +9150,38 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 											cUp == 0x00C0 || cUp == 0x00C1 || cUp == 0x00C8 || cUp == 0x00C9 ||
 											cUp == 0x00CC || cUp == 0x00CD || cUp == 0x00D2 || cUp == 0x00D3);
 
-					if (!bStandaloneVowel)
+					if (bStandaloneVowel && (cUp == L'A' || cUp == L'E' || cUp == L'I' || cUp == L'O'))
+					{
+						/* A vowel alone on a line can be a real word ("A", "O") or a drop cap ("A\nntonio"): the two
+						 * cannot be told apart here, so both are indexed: the vowel as a word of its own, as always,
+						 * and the vowel joined to the word of the next line, as an additional word. */
+						size_t j = k + 1;
+						while (j < searchTextLength &&
+							   (pSearchText[j] == L'\n' || pSearchText[j] == L'\r' ||
+								pSearchText[j] == L' ' || pSearchText[j] == L'\t'))
+						{
+							j++;
+						}
+
+						if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+						{
+							wchar_t wszMerged[128];
+							size_t m = 0;
+
+							wszMerged[m++] = towlower(cPrev);
+							while (j < searchTextLength && m < (sizeof(wszMerged) / sizeof(wszMerged[0])) - 1 &&
+								   iswalpha(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+							{
+								wszMerged[m++] = towlower(pSearchText[j]);
+								j++;
+							}
+							wszMerged[m] = L'\0';
+
+							if (m > 2)
+								pParams->myTST.pRoot = tstInsertRecursive(pParams->myTST.pRoot, wszMerged, NULL, 0, NULL);
+						}
+					}
+					else if (!bStandaloneVowel)
 					{
 						size_t j = k + 1;
 						while (j < searchTextLength &&

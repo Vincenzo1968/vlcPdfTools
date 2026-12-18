@@ -123,6 +123,13 @@ body = b"".join(b"0 -14 Td (The quick brown fox jumps over the lazy dog, again a
 build(d + "/layout_title.pdf",
       b"BT /F1 24 Tf 72 740 Td (Big Title Here) Tj /F1 10 Tf 0 -30 Td (Body text starts here.) Tj " + body + b"ET")
 
+# Text rotated by 90 and 270 degrees (side credits, barcodes): each run on one line, not one glyph per line
+build(d + "/rotated_text.pdf",
+      b"BT /F1 12 Tf 72 700 Td (Horizontal line) Tj ET "
+      b"BT /F1 9 Tf 0 1 -1 0 40 100 Tm (Vertical credit text) Tj ET "
+      b"BT /F1 12 Tf 1 0 0 1 72 650 Tm (Another horizontal line) Tj ET "
+      b"BT /F1 9 Tf 0 -1 1 0 560 600 Tm (Top to bottom text) Tj ET")
+
 # ExtGState with /Font [object size]: 'gs' changes the current font
 def build_gs(path, gsdict, content):
     objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -156,7 +163,8 @@ build_gs(d + "/gs_font_nested.pdf",
 # Isolated drop-cap merge during search indexing (consonant vs standalone vowel)
 build(d + "/drop_cap.pdf",
       b"BT /F1 24 Tf 10 700 Td (D) Tj /F1 12 Tf 20 -10 Td (opo due anni) Tj "
-      b"/F1 24 Tf -20 -40 Td (\\310) Tj /F1 12 Tf 20 0 Td (scattata la caccia) Tj ET")
+      b"/F1 24 Tf -20 -40 Td (\\310) Tj /F1 12 Tf 20 0 Td (scattata la caccia) Tj "
+      b"/F1 24 Tf -20 -40 Td (A) Tj /F1 12 Tf 20 -10 Td (ntonio Rossi) Tj ET")
 
 # For --show_errors: a file that is not a PDF
 open(d + "/not_a_pdf.pdf", "wb").write(b"this is not a PDF\n")
@@ -223,6 +231,7 @@ check oct_close    "TEXT EXTRACTED FROM PAGE 1:" "first+" "second" "third" "four
 check name_hex     "TEXT EXTRACTED FROM PAGE 1:" "hello name"
 check paren_nested "TEXT EXTRACTED FROM PAGE 1:" "a(b)c" "x(y(z)w)v" "p(q" "m)n" "f(x) = 3" "end"
 check tex_space        "TEXT EXTRACTED FROM PAGE 1:" "hello world hello" "hello world"
+check rotated_text      "TEXT EXTRACTED FROM PAGE 1:" "Horizontal line" "Vertical credit text" "Another horizontal line" "Top to bottom text"
 check gs_font          "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_real     "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_key_first "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
@@ -242,11 +251,12 @@ fi
 
 # Isolated drop-cap search checks
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
-dc_out=$("$EXE" -p="$WORK/drop_cap.pdf" -w="dopo scattata èscattata" 2>"$WORK/drop_cap.err")
+dc_out=$("$EXE" -p="$WORK/drop_cap.pdf" -w="dopo scattata èscattata antonio" 2>"$WORK/drop_cap.err")
 dc_ok=1
 printf '%s\n' "$dc_out" | grep -Fq "Key 'dopo' found on page 1" || dc_ok=0
 printf '%s\n' "$dc_out" | grep -Fq "Key 'scattata' found on page 1" || dc_ok=0
 printf '%s\n' "$dc_out" | grep -Fq "Key 'èscattata' found" && dc_ok=0
+printf '%s\n' "$dc_out" | grep -Fq "Key 'antonio' found on page 1" || dc_ok=0
 [ -s "$WORK/drop_cap.err" ] && dc_ok=0
 if [ $dc_ok -eq 1 ]; then
 	echo "PASS: drop_cap"
