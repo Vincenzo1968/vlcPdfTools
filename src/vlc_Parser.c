@@ -20958,7 +20958,11 @@ uscita:
 	{
 		if (pParams->nCurrentBaseFont >= 1 && pParams->nCurrentBaseFont <= 14)
 		{
-			pParams->pCurrentEncodingArray = &(pParams->aSTD_CharSet[0]);
+			// Preserve an explicit /Encoding (e.g. WinAnsiEncoding or Differences) if present
+			if (NULL == pParams->pCurrentEncodingArray)
+			{
+				pParams->pCurrentEncodingArray = &(pParams->aSTD_CharSet[0]);
+			}
 
 			pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->FirstChar = 0;
 
