@@ -105,6 +105,10 @@ build_pdf(os.path.join(d, "case12_rotated_dup.pdf"),
 # Case 13: rotated text (90 degrees) with legitimately doubled letters
 build_pdf(os.path.join(d, "case13_rotated_lettera.pdf"),
           b"BT /F1 24 Tf 0 1 -1 0 100 600 Tm (lettera) Tj ET")
+
+# Case 14: OCR-style globally scaled text (glyph advance < 0.5 pt) with doubled letters
+build_pdf(os.path.join(d, "case14_scaled_ocr_doubles.pdf"),
+          b"0.08 0 0 0.08 0 0 cm BT /F1 10 Tf 1000 8000 Td (occurrence pattern allows actually supported) Tj ET")
 PY
 
 passed=0
@@ -194,6 +198,7 @@ check_case "10. Same word twice on a line (keep)" "$WORK/case10_same_line.pdf"  
 check_case "11. Overlapping by Tc (eee, keep)"  "$WORK/case11_negative_tc.pdf"          "eee"     1
 check_letters "12. Rotated 90 deg overlapping word" "$WORK/case12_rotated_dup.pdf"       "TITOLO"
 check_letters "13. Rotated 90 deg doubled letters (keep)" "$WORK/case13_rotated_lettera.pdf" "lettera"
+check_case "14. Scaled OCR-like doubled letters (keep)" "$WORK/case14_scaled_ocr_doubles.pdf" "occurrence pattern allows actually supported" 1
 
 echo "Deduplication tests: passed=$passed, failed=$failed"
 [ $failed -eq 0 ]

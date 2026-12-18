@@ -5717,8 +5717,10 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.width = dblCurrCharWidth;
 			if (keyCol == xCoordCurrent && keyRow == yCoordCurrent)
 			{
-				double pageAdvance = fabs(keyNextCol - keyCol);
-				pParams->myRedBlackTreeData.widthScaled = (pageAdvance > 0.0) ? pageAdvance : fabs(Tx);
+				double thTfs = fabs(pParams->dsTextState.Tfs * pParams->dsTextState.Th);
+				double scaleX = (thTfs > 0.0) ? (fabs(pParams->dsRenderingMatrix.a) / thTfs) : 1.0;
+				double pageAdvance = (scaleX > 0.0) ? fabs(Tx * scaleX) : fabs(Tx);
+				pParams->myRedBlackTreeData.widthScaled = pageAdvance;
 			}
 			pParams->myRedBlackTreeData.xCoordNext = keyNextCol;
 			pParams->myRedBlackTreeData.yCoordNext = keyNextRow;
