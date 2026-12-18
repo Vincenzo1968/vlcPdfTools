@@ -1,3 +1,18 @@
+vlcpdftools (1.3.6-1) unstable; urgency=medium
+
+  * Fix missing spaces between words with TeX/LaTeX Type1 subsets: the width of
+    code 32 is no longer taken as the width of the space when it belongs to
+    another glyph.
+  * Keep text rotated by 90 or 270 degrees (side credits, barcodes) on one
+    line instead of one glyph per line.
+  * --layout: space titles in large type by glyph-sized cells and reduce
+    double spaces in body text.
+  * --info: decode /Info strings with PDFDocEncoding instead of Latin-1.
+  * Search: also index a standalone vowel drop cap joined to the next-line
+    word ("A" + "ntonio" finds "antonio").
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Fri, 18 Dec 2026 21:30:00 +0100
+
 vlcpdftools (1.3.5-1) unstable; urgency=medium
 
   * Fix encrypted PDFs that use a cross-reference stream and object streams:

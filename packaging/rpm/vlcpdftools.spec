@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.3.5
+Version:        1.3.6
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -73,6 +73,13 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Fri Dec 18 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.6-1
+- Fix missing spaces between words with TeX/LaTeX Type1 subsets
+- Keep text rotated by 90/270 degrees on one line (side credits, barcodes)
+- --layout: better spacing of titles and body text
+- --info: decode /Info strings with PDFDocEncoding
+- Search: index a standalone vowel drop cap joined to the next-line word
+
 * Wed Dec 16 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.5-1
 - Fix encrypted PDFs with a cross-reference stream and object streams (text, --info, --show-object, --qdf)
 - Fix incremental updates with classic xref tables: the newest xref section wins
