@@ -4190,17 +4190,26 @@ static int VlRbtCollectLayoutGlyph(void *pCurrNode)
 	vlrbtData_t *pMyData = (vlrbtData_t *)pMyCurrNode->pData;
 	Params *pParams = pMyData->pParams;
 
-	/* Deduplication of overlapping glyphs (faux bold / shadows) */
+	// Deduplication of overlapping glyphs (faux bold / shadows)
 	if (pMyData->c != L' ' && !pMyData->bFromActualText)
 	{
 		double tolY = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
 		if (tolY < 1.0)
+		{
 			tolY = 1.0;
+		}
 		double tolX = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
-		if (pMyData->widthScaled > 0.0 && (pMyData->widthScaled * 0.45) < tolX)
-			tolX = pMyData->widthScaled * 0.45;
-		if (tolX < 0.5)
+		if (pMyData->widthScaled > 0.0)
+		{
+			if ((pMyData->widthScaled * 0.45) < tolX)
+			{
+				tolX = pMyData->widthScaled * 0.45;
+			}
+		}
+		else if (tolX < 0.5)
+		{
 			tolX = 0.5;
+		}
 
 		for (int ri = 0; ri < pParams->recentGlyphCount; ri++)
 		{
@@ -4505,10 +4514,17 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			tolY = 1.0;
 
 		double tolX = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
-		if (pMyData->widthScaled > 0.0 && (pMyData->widthScaled * 0.45) < tolX)
-			tolX = pMyData->widthScaled * 0.45;
-		if (tolX < 0.5)
+		if (pMyData->widthScaled > 0.0)
+		{
+			if ((pMyData->widthScaled * 0.45) < tolX)
+			{
+				tolX = pMyData->widthScaled * 0.45;
+			}
+		}
+		else if (tolX < 0.5)
+		{
 			tolX = 0.5;
+		}
 
 		for (int ri = 0; ri < pMyData->pParams->recentGlyphCount; ri++)
 		{
@@ -5700,7 +5716,10 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.currFontSpaceWidthScaled = fontSpaceWidthScaled;
 			pParams->myRedBlackTreeData.width = dblCurrCharWidth;
 			if (keyCol == xCoordCurrent && keyRow == yCoordCurrent)
-				pParams->myRedBlackTreeData.widthScaled = Tx;
+			{
+				double pageAdvance = fabs(keyNextCol - keyCol);
+				pParams->myRedBlackTreeData.widthScaled = (pageAdvance > 0.0) ? pageAdvance : fabs(Tx);
+			}
 			pParams->myRedBlackTreeData.xCoordNext = keyNextCol;
 			pParams->myRedBlackTreeData.yCoordNext = keyNextRow;
 			pParams->myRedBlackTreeData.nCurrentFontSubtype = pParams->nCurrentFontSubtype;
