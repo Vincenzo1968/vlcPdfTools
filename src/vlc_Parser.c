@@ -4201,9 +4201,9 @@ static int VlRbtCollectLayoutGlyph(void *pCurrNode)
 		double tolX = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
 		if (pMyData->widthScaled > 0.0)
 		{
-			if ((pMyData->widthScaled * 0.45) < tolX)
+			if ((pMyData->widthScaled * 0.30) < tolX)
 			{
-				tolX = pMyData->widthScaled * 0.45;
+				tolX = pMyData->widthScaled * 0.30;
 			}
 		}
 		else if (tolX < 0.5)
@@ -4516,9 +4516,9 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		double tolX = (pMyData->Tfs > 0.0) ? (pMyData->Tfs * 0.25) : 1.0;
 		if (pMyData->widthScaled > 0.0)
 		{
-			if ((pMyData->widthScaled * 0.45) < tolX)
+			if ((pMyData->widthScaled * 0.30) < tolX)
 			{
-				tolX = pMyData->widthScaled * 0.45;
+				tolX = pMyData->widthScaled * 0.30;
 			}
 		}
 		else if (tolX < 0.5)
