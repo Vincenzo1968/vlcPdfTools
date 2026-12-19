@@ -513,6 +513,7 @@ typedef struct tag_vlrbtData
 	int16_t nCurrentFontSubtype;
 	int16_t nCurrentCIDFontSubtype;
 	uint8_t bFromActualText;
+	uint8_t bWordGapViaTc;
 } vlrbtData_t;
 
 typedef struct tagFontCacheEntry

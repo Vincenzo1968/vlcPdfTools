@@ -4705,7 +4705,27 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			{
 				if (TcPrev != TcCurr)
 				{
-					xDiff += (TcPrev - TcCurr);
+					if (TcCurr > TcPrev)
+					{
+						/* The new, larger Tc belongs to the glyphs that follow: it is not the normal
+						 * letter spacing that precedes the current glyph, so it must not be subtracted
+						 * (justified lines that give each word its own Tc, with the words placed by Td).
+						 * Only the Tc already added by the previous glyph is removed from the gap. */
+						if (TcPrev < 0.0)
+							xDiff += TcPrev;
+					}
+					else
+					{
+						xDiff += (TcPrev - TcCurr);
+					}
+				}
+				else if (pMyData->bWordGapViaTc)
+				{
+					/* Two-glyph string whose (large) Tc stands for the space between the last glyph of a
+					 * word and the first of the next one: the gap is the Tc itself. */
+					xDiff += TcPrev;
+					if (xDiff <= sogliaSpazio)
+						xDiff = sogliaSpazio * 1.01;
 				}
 			}
 		}
@@ -5736,6 +5756,10 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.currFontUmWidthScaled = fontUmWidthScaled;
 			pParams->myRedBlackTreeData.currFontObjRef = pParams->nCurrentParsingFontObjNum;
 			pParams->myRedBlackTreeData.Tc = pParams->dsTextState.Tc;
+			pParams->myRedBlackTreeData.bWordGapViaTc = 0;
+			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
+				pParams->dsTextState.Tc >= 0.10 * pParams->dsTextState.Tfs)
+				pParams->myRedBlackTreeData.bWordGapViaTc = 1;
 			pParams->myRedBlackTreeData.Tw = pParams->dsTextState.Tw;
 			pParams->myRedBlackTreeData.Th = pParams->dsTextState.Th;
 			pParams->myRedBlackTreeData.Tl = pParams->dsTextState.Tl;

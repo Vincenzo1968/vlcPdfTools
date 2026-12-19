@@ -117,6 +117,16 @@ def build_tex(path, content):
 build_tex(d + "/tex_space.pdf",
           b"BT /F1 10 Tf 10 700 Td [(hello)-200(world)-200(hello)] TJ 0 -20 Td [(hello)-250(world)] TJ ET")
 
+# Justified lines (newspapers): the producer gives each fragment its own Tc and has no space glyph.
+#  - line 1: a fragment with a larger Tc follows a fragment with a negative Tc; the real gap between
+#    the two words (2.5 pt) must not be cancelled by the new Tc
+#  - line 2: a two-glyph string whose Tc stands for the space between two words ("o" + "w")
+#  - line 3: a letter-spaced heading in one string (Tc 3) stays one word
+build(d + "/tc_word_gap.pdf",
+      b"BT /F1 10 Tf 72 700 Td -0.1 Tc (destra) Tj 29.7 0 Td 1.7 Tc (a) Tj 9.8 0 Td -0.1 Tc (sinistra) Tj ET "
+      b"BT /F1 10 Tf 72 680 Td 0 Tc (Hell) Tj 17.2 0 Td 2.5 Tc (ow) Tj 15.3 0 Td 0 Tc (orld) Tj ET "
+      b"BT /F1 10 Tf 72 660 Td 3 Tc (TITLE) Tj ET")
+
 # --layout: a title in a large type is spaced like the text, not by the absolute column of each word
 # (a 24 pt glyph is wider than a grid cell of the body text, the words would drift apart)
 body = b"".join(b"0 -14 Td (The quick brown fox jumps over the lazy dog, again and again.) Tj " for _ in range(8))
@@ -231,6 +241,7 @@ check oct_close    "TEXT EXTRACTED FROM PAGE 1:" "first+" "second" "third" "four
 check name_hex     "TEXT EXTRACTED FROM PAGE 1:" "hello name"
 check paren_nested "TEXT EXTRACTED FROM PAGE 1:" "a(b)c" "x(y(z)w)v" "p(q" "m)n" "f(x) = 3" "end"
 check tex_space        "TEXT EXTRACTED FROM PAGE 1:" "hello world hello" "hello world"
+check tc_word_gap       "TEXT EXTRACTED FROM PAGE 1:" "destra a sinistra" "Hello world" "TITLE"
 check rotated_text      "TEXT EXTRACTED FROM PAGE 1:" "Horizontal line" "Vertical credit text" "Another horizontal line" "Top to bottom text"
 check gs_font          "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_real     "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
