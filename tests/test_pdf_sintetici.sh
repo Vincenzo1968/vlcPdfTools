@@ -128,6 +128,15 @@ build(d + "/tc_word_gap.pdf",
       b"BT /F1 10 Tf 72 660 Td 3 Tc (TITLE) Tj ET "
       b"BT /F1 10 Tf 72 640 Td 2.5 Tc (IRAN) Tj ET")
 
+# A two-letter word written with its own Tc (justification) is not a pair split by a space; text drawn
+# twice on top of itself keeps its spaces; columns written from right to left stay in stream order
+build(d + "/tc_own_word.pdf",
+      b"BT /F1 10 Tf 72 700 Td 0 Tc (tor) Tj 14.2 0 Td 2.5 Tc (to) Tj 16.1 0 Td 0 Tc (Israel) Tj ET")
+build(d + "/text_twice.pdf",
+      b"BT /F1 10 Tf 72 700 Td 0 Tc (aa bb cc) Tj ET BT /F1 10 Tf 72 700 Td (aa bb cc) Tj ET")
+build(d + "/right_to_left_cols.pdf",
+      b"BT /F1 10 Tf 200 700 Td (X) Tj -20 0 Td (Y) Tj -20 0 Td (Z) Tj ET")
+
 # Glyphs of one line written out of order, with blank placeholders under the letters drawn later
 # ("H  llo" then the "e" over the two blanks), and a Form XObject drawn twice (two positions)
 scattered = (b"BT /F1 1 Tf 20 0 0 20 142.0021 500 Tm 0 Tc 0 Tw (or) Tj -3.5001 0 TD [(H  llo)-2333.1(d)] TJ "
@@ -276,6 +285,8 @@ check name_hex     "TEXT EXTRACTED FROM PAGE 1:" "hello name"
 check paren_nested "TEXT EXTRACTED FROM PAGE 1:" "a(b)c" "x(y(z)w)v" "p(q" "m)n" "f(x) = 3" "end"
 check tex_space        "TEXT EXTRACTED FROM PAGE 1:" "hello world hello" "hello world"
 check tc_word_gap       "TEXT EXTRACTED FROM PAGE 1:" "destra a sinistra" "Hello world" "TITLE" "IRAN"
+check tc_own_word       "TEXT EXTRACTED FROM PAGE 1:" "tor to Israel"
+check text_twice        "TEXT EXTRACTED FROM PAGE 1:" "aa bb cc"
 check scattered_line    "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"
 EXTRA_OPT="--sortglyphsbyrow"
 check scattered_line_row "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"

@@ -4239,7 +4239,10 @@ static int CmpGlyphRefRow(const void *a, const void *b)
 
 static int IsRtlGlyphChar(wchar_t c)
 {
-	return (c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF);
+	// right-to-left scripts and CJK text (vertical columns run from right to left): never reordered by x
+	return (c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF) ||
+		   (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0xF900 && c <= 0xFAFF) ||
+		   (c >= 0xFF00 && c <= 0xFFEF);
 }
 
 // Glyphs of the same line written by the same operators have the same baseline (to within the
@@ -4273,6 +4276,36 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 	pParams->pGlyphNodes = NULL;
 	pParams->nGlyphNodes = 0;
 
+	// ---- 0) space made by Tc: the flag set while the strings were read stands only if the glyph that
+	// follows the string starts BEFORE the end of its advance (the producer takes back the Tc added after
+	// the last glyph, because the next string continues the word). A word written with its own Tc (the
+	// next word starts after a real gap) is not a pair split by a space: "to" with Tc stays "to".
+	for (i = 0; i < n; i++)
+	{
+		vlrbtData_t *d = (vlrbtData_t *)nodes[i]->pData;
+		if (!d->bWordGapViaTc)
+			continue;
+		size_t last = i;
+		while (last + 1 < n && ((vlrbtData_t *)nodes[last + 1]->pData)->bWordGapViaTc)
+			last++;
+		int bKeep = 0;
+		if (last + 1 < n)
+		{
+			vlrbtKey_t *kl = (vlrbtKey_t *)nodes[last]->pKey;
+			vlrbtData_t *dl = (vlrbtData_t *)nodes[last]->pData;
+			vlrbtKey_t *kn = (vlrbtKey_t *)nodes[last + 1]->pKey;
+			double tc = (dl->Tc < 0.0) ? -dl->Tc : dl->Tc;
+			if (kn->col - (kl->col + dl->widthScaled) < -0.5 * tc)
+				bKeep = 1;
+		}
+		if (!bKeep)
+		{
+			for (size_t j = i; j <= last; j++)
+				((vlrbtData_t *)nodes[j]->pData)->bWordGapViaTc = 0;
+		}
+		i = last;
+	}
+
 	// ---- 2) scattered lines
 	if (bReorder)
 	{
@@ -4303,7 +4336,13 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 					}
 
 					int bScattered = 0;
+					int bForwardStep = 0;
 					for (i = s + 1; i < e; i++)
+					{
+						if (((vlrbtKey_t *)nodes[i]->pKey)->col > ((vlrbtKey_t *)nodes[i - 1]->pKey)->col)
+							bForwardStep = 1;
+					}
+					for (i = s + 1; bForwardStep && i < e; i++)
 					{
 						vlrbtKey_t *kp = (vlrbtKey_t *)nodes[i - 1]->pKey;
 						vlrbtData_t *dp = (vlrbtData_t *)nodes[i - 1]->pData;
@@ -4413,12 +4452,26 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 							if (L' ' != sd->c || sd->bFromActualText || sd->widthScaled <= 0.0)
 								continue;
 							double sw = sd->widthScaled;
+
+							// A blank that has a twin at the same place belongs to a text drawn twice on top of
+							// itself (faux bold): the letters of the other copy do not replace it.
+							int bTwin = 0;
+							for (size_t j = g0; j < g1 && !bTwin; j++)
+							{
+								if (j != i && L' ' == refs[j].d->c && fabs(refs[j].k->col - sk->col) <= 0.25 * sw)
+									bTwin = 1;
+							}
+							if (bTwin)
+								continue;
+
 							for (size_t j = g0; j < g1; j++)
 							{
 								vlrbtData_t *gd = refs[j].d;
 								vlrbtKey_t *gk = refs[j].k;
 								if (j == i || L' ' == gd->c || 0 == gd->c || gd->bSkip || gd->widthScaled <= 0.0)
 									continue;
+								if (gd->widthScaled > 8.0 * sw)
+									continue; // a glyph that wide is not the letter drawn over the blank
 								if (gk->col <= sk->col + 0.2 * sw && gk->col + gd->widthScaled >= sk->col + 0.8 * sw)
 								{
 									sd->bSkip = 1;
