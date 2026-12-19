@@ -443,6 +443,9 @@ typedef struct tagStreamsStack
 	int bStringIsDecoded;
 	unsigned char *pszDecodedStream;
 	size_t DecodedStreamSize;
+	int bXObjNameValid; // the frame is a Form XObject invoked by 'Do': name and object to re-enable at the end
+	char szXObjName[128];
+	int nXObjRef;
 } StreamsStack;
 
 typedef struct tagCodeSpaceRange
@@ -514,6 +517,7 @@ typedef struct tag_vlrbtData
 	int16_t nCurrentCIDFontSubtype;
 	uint8_t bFromActualText;
 	uint8_t bWordGapViaTc;
+	uint8_t bSkip; // glyph discarded by NormalizeGlyphOrder (blank placeholder covered by another glyph)
 } vlrbtData_t;
 
 typedef struct tagFontCacheEntry
@@ -668,6 +672,8 @@ typedef struct tagParams
 	int recentGlyphCount;
 	int recentGlyphHead;
 	vlrbtTreeNode *pLastAcceptedNode;
+	vlrbtTreeNode **pGlyphNodes; // scratch array used by NormalizeGlyphOrder
+	size_t nGlyphNodes;
 	double xCoordPrev;
 	double xCoordNextPrev;
 	double yCoordNextPrev;

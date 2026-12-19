@@ -125,7 +125,40 @@ build_tex(d + "/tex_space.pdf",
 build(d + "/tc_word_gap.pdf",
       b"BT /F1 10 Tf 72 700 Td -0.1 Tc (destra) Tj 29.7 0 Td 1.7 Tc (a) Tj 9.8 0 Td -0.1 Tc (sinistra) Tj ET "
       b"BT /F1 10 Tf 72 680 Td 0 Tc (Hell) Tj 17.2 0 Td 2.5 Tc (ow) Tj 15.3 0 Td 0 Tc (orld) Tj ET "
-      b"BT /F1 10 Tf 72 660 Td 3 Tc (TITLE) Tj ET")
+      b"BT /F1 10 Tf 72 660 Td 3 Tc (TITLE) Tj ET "
+      b"BT /F1 10 Tf 72 640 Td 2.5 Tc (IRAN) Tj ET")
+
+# Glyphs of one line written out of order, with blank placeholders under the letters drawn later
+# ("H  llo" then the "e" over the two blanks), and a Form XObject drawn twice (two positions)
+scattered = (b"BT /F1 1 Tf 20 0 0 20 142.0021 500 Tm 0 Tc 0 Tw (or) Tj -3.5001 0 TD [(H  llo)-2333.1(d)] TJ "
+             b"4.3891 0 TD (l  !) Tj -3.6671 0 TD 1.2781 Tc (eW) Tj ET")
+build(d + "/scattered_line.pdf", scattered)
+build(d + "/scattered_line_row.pdf", scattered)
+
+def build_form_twice(path):
+    page_content = b"q 1 0 0 1 50 50 cm /Fm1 Do Q q 1 0 0 1 120 130 cm /Fm1 Do Q"
+    form_content = b"BT /F1 12 Tf 5 30 Td (GO!) Tj ET"
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R"
+            b" /Resources << /XObject << /Fm1 6 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(page_content) + page_content + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            b"<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /Font << /F1 5 0 R >> >>"
+            b" /Length %d >>\nstream\n" % len(form_content) + form_content + b"\nendstream"]
+    out = b"%PDF-1.4\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for o in offs:
+        out += b"%010d 00000 n \n" % o
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+    open(path, "wb").write(out)
+
+build_form_twice(d + "/form_twice.pdf")
 
 # --layout: a title in a large type is spaced like the text, not by the absolute column of each word
 # (a 24 pt glyph is wider than a grid cell of the body text, the words would drift apart)
@@ -192,6 +225,7 @@ fi
 
 PASS=0
 FAIL=0
+EXTRA_OPT=
 
 # check NAME EXPECTED_LINE...   (every expected line must appear in full in the output)
 check() {
@@ -199,7 +233,7 @@ check() {
 	local ok=1 line out
 
 	rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
-	out=$("$EXE" --extracttextfrom="$WORK/$name.pdf" 2>"$WORK/$name.err" | sed 's/[[:space:]]*$//')
+	out=$("$EXE" $EXTRA_OPT --extracttextfrom="$WORK/$name.pdf" 2>"$WORK/$name.err" | sed 's/[[:space:]]*$//')
 
 	for line in "$@"; do
 		if ! printf '%s\n' "$out" | grep -Fxq -- "$line"; then
@@ -241,7 +275,18 @@ check oct_close    "TEXT EXTRACTED FROM PAGE 1:" "first+" "second" "third" "four
 check name_hex     "TEXT EXTRACTED FROM PAGE 1:" "hello name"
 check paren_nested "TEXT EXTRACTED FROM PAGE 1:" "a(b)c" "x(y(z)w)v" "p(q" "m)n" "f(x) = 3" "end"
 check tex_space        "TEXT EXTRACTED FROM PAGE 1:" "hello world hello" "hello world"
-check tc_word_gap       "TEXT EXTRACTED FROM PAGE 1:" "destra a sinistra" "Hello world" "TITLE"
+check tc_word_gap       "TEXT EXTRACTED FROM PAGE 1:" "destra a sinistra" "Hello world" "TITLE" "IRAN"
+check scattered_line    "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"
+EXTRA_OPT="--sortglyphsbyrow"
+check scattered_line_row "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"
+EXTRA_OPT=
+# the same Form XObject drawn twice must give its text twice
+out=$("$EXE" --extracttextfrom="$WORK/form_twice.pdf" 2>/dev/null)
+if [ "$(printf '%s\n' "$out" | grep -Fxc "GO!")" = "2" ]; then
+	echo "PASS: form_twice"; PASS=$((PASS + 1))
+else
+	echo "FAIL: form_twice"; echo "    output obtained:"; printf '%s\n' "$out" | sed -n '/TEXT EXTRACTED/,$p' | sed 's/^/      /' | head -8; FAIL=$((FAIL + 1))
+fi
 check rotated_text      "TEXT EXTRACTED FROM PAGE 1:" "Horizontal line" "Vertical credit text" "Another horizontal line" "Top to bottom text"
 check gs_font          "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_real     "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"

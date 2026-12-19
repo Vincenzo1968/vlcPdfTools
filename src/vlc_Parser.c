@@ -3868,6 +3868,7 @@ int PushXObjDecodedContent(Params *pParams, int nPageNumber, int nXObjNumber)
 
 		pParams->pMyBlockSrc = NULL;
 		pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = NULL;
+		pParams->myStreamsStack[pParams->nStreamsStackTop].bXObjNameValid = 0;
 
 		pParams->myStreamsStack[pParams->nStreamsStackTop].bStreamState = 1;
 		pParams->myStreamsStack[pParams->nStreamsStackTop].bStringIsDecoded = 1;
@@ -4183,12 +4184,268 @@ static int CompareLayoutGlyph(const void *a, const void *b)
 	return 0;
 }
 
+// ---------------------------------------------------------------------------------------------
+// NormalizeGlyphOrder
+//
+// Runs on the glyph tree of a page right before the traversal that builds the text.
+//  1) Blank placeholders: some producers write blank glyphs where a letter will be drawn later
+//     ("H  llo" and then the "e" on top of the two blanks). A blank glyph whose advance is entirely
+//     under another (non blank) glyph of the same line is discarded.
+//  2) Scattered lines (only in content-stream order): when the glyphs of one line are written in
+//     a different order than they are drawn (a big jump backwards on the same baseline), that line is
+//     put in left-to-right order. Lines with right-to-left characters and rotated text are left alone.
+// The nodes keep their position in the tree: only the (key, data) pairs are moved between nodes,
+// so the in-order traversal that follows visits the glyphs in the new order.
+// ---------------------------------------------------------------------------------------------
+typedef struct tagGlyphRef
+{
+	vlrbtKey_t *k;
+	vlrbtData_t *d;
+	size_t seq;
+} GlyphRef;
+
+static int VlRbtCollectGlyphNode(void *pCurrNode)
+{
+	vlrbtTreeNode *pNode = (vlrbtTreeNode *)pCurrNode;
+	vlrbtData_t *pData = (vlrbtData_t *)pNode->pData;
+	Params *pParams = pData->pParams;
+
+	if (pParams->nGlyphNodes < (size_t)pParams->myRedBlackTree.count)
+		pParams->pGlyphNodes[pParams->nGlyphNodes++] = pNode;
+	return 1;
+}
+
+static int CmpGlyphRefCol(const void *a, const void *b)
+{
+	const GlyphRef *x = (const GlyphRef *)a;
+	const GlyphRef *y = (const GlyphRef *)b;
+	if (x->k->col < y->k->col)
+		return -1;
+	if (x->k->col > y->k->col)
+		return 1;
+	return (x->seq < y->seq) ? -1 : ((x->seq > y->seq) ? 1 : 0);
+}
+
+static int CmpGlyphRefRow(const void *a, const void *b)
+{
+	const GlyphRef *x = (const GlyphRef *)a;
+	const GlyphRef *y = (const GlyphRef *)b;
+	if (x->k->row < y->k->row)
+		return -1;
+	if (x->k->row > y->k->row)
+		return 1;
+	return CmpGlyphRefCol(a, b);
+}
+
+static int IsRtlGlyphChar(wchar_t c)
+{
+	return (c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF);
+}
+
+// Glyphs of the same line written by the same operators have the same baseline (to within the
+// rounding of the matrices): a tight tolerance keeps superscripts, formulas and overprinted
+// layers out of the line.
+static double GlyphRowTolerance(const vlrbtData_t *d)
+{
+	UNUSED(d);
+	return 0.1;
+}
+
+static void NormalizeGlyphOrder(Params *pParams, int bReorder)
+{
+	size_t n = (size_t)pParams->myRedBlackTree.count;
+	size_t i;
+
+	if (n < 2 || n > 4000000)
+		return;
+
+	vlrbtTreeNode **nodes = (vlrbtTreeNode **)malloc(n * sizeof(vlrbtTreeNode *));
+	if (NULL == nodes)
+		return;
+
+	pParams->pGlyphNodes = nodes;
+	pParams->nGlyphNodes = 0;
+	pfnVlRbtOnTraverse savedFunc = pParams->myRedBlackTree.pOnTraverseFunc;
+	vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), VlRbtCollectGlyphNode);
+	vlrbtTraverseInOrder(&(pParams->myRedBlackTree));
+	vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), savedFunc);
+	n = pParams->nGlyphNodes;
+	pParams->pGlyphNodes = NULL;
+	pParams->nGlyphNodes = 0;
+
+	// ---- 2) scattered lines
+	if (bReorder)
+	{
+		GlyphRef *run = (GlyphRef *)malloc(n * sizeof(GlyphRef));
+		if (NULL != run)
+		{
+			size_t s = 0;
+			while (s < n)
+			{
+				vlrbtKey_t *k0 = (vlrbtKey_t *)nodes[s]->pKey;
+				vlrbtData_t *d0 = (vlrbtData_t *)nodes[s]->pData;
+				double tolY = GlyphRowTolerance(d0);
+				size_t e = s + 1;
+				int bOk = (k0->row > -5000.0) && !d0->bFromActualText && !IsRtlGlyphChar(d0->c);
+
+				if (bOk)
+				{
+					while (e < n)
+					{
+						vlrbtKey_t *ke = (vlrbtKey_t *)nodes[e]->pKey;
+						vlrbtData_t *de = (vlrbtData_t *)nodes[e]->pData;
+						double dr = ke->row - k0->row;
+						if (dr < 0.0)
+							dr = -dr;
+						if (dr > tolY || de->bFromActualText || IsRtlGlyphChar(de->c))
+							break;
+						e++;
+					}
+
+					int bScattered = 0;
+					for (i = s + 1; i < e; i++)
+					{
+						vlrbtKey_t *kp = (vlrbtKey_t *)nodes[i - 1]->pKey;
+						vlrbtData_t *dp = (vlrbtData_t *)nodes[i - 1]->pData;
+						vlrbtKey_t *kc = (vlrbtKey_t *)nodes[i]->pKey;
+						vlrbtData_t *dc = (vlrbtData_t *)nodes[i]->pData;
+						double w = (dp->widthScaled > dc->widthScaled) ? dp->widthScaled : dc->widthScaled;
+						if (w <= 0.0)
+							w = 1.0;
+						if (kp->col - kc->col > 1.5 * w)
+						{
+							bScattered = 1;
+							break;
+						}
+					}
+
+					if (bScattered)
+					{
+						size_t m = e - s;
+						for (i = 0; i < m; i++)
+						{
+							run[i].k = (vlrbtKey_t *)nodes[s + i]->pKey;
+							run[i].d = (vlrbtData_t *)nodes[s + i]->pData;
+							run[i].seq = i;
+						}
+						qsort(run, m, sizeof(GlyphRef), CmpGlyphRefCol);
+
+						// The new order must make sense: glyphs of different words written at the same
+						// place (overprinted words) would be interleaved letter by letter, so in that
+						// case the line stays in content-stream order.
+						int bOverprinted = 0;
+						vlrbtKey_t *kPrevSorted = NULL;
+						vlrbtData_t *dPrevSorted = NULL;
+						for (i = 0; i < m; i++)
+						{
+							if (L' ' == run[i].d->c)
+								continue;
+							if (NULL != kPrevSorted)
+							{
+								double w = (dPrevSorted->widthScaled < run[i].d->widthScaled) ? dPrevSorted->widthScaled : run[i].d->widthScaled;
+								if (run[i].k->col - kPrevSorted->col < 0.25 * w)
+								{
+									bOverprinted = 1;
+									break;
+								}
+							}
+							kPrevSorted = run[i].k;
+							dPrevSorted = run[i].d;
+						}
+
+						if (!bOverprinted)
+						{
+							for (i = 0; i < m; i++)
+							{
+								nodes[s + i]->pKey = run[i].k;
+								nodes[s + i]->pData = run[i].d;
+							}
+						}
+					}
+				}
+				s = e;
+			}
+			free(run);
+		}
+	}
+
+	// ---- 1) blank placeholders covered by another glyph
+	{
+		GlyphRef *refs = (GlyphRef *)malloc(n * sizeof(GlyphRef));
+		if (NULL != refs)
+		{
+			size_t nRefs = 0;
+			int bAnyBlank = 0;
+			for (i = 0; i < n; i++)
+			{
+				vlrbtKey_t *k = (vlrbtKey_t *)nodes[i]->pKey;
+				vlrbtData_t *d = (vlrbtData_t *)nodes[i]->pData;
+				if (k->row <= -5000.0)
+					continue; // rotated text
+				refs[nRefs].k = k;
+				refs[nRefs].d = d;
+				refs[nRefs].seq = i;
+				nRefs++;
+				if (L' ' == d->c && !d->bFromActualText)
+					bAnyBlank = 1;
+			}
+
+			if (bAnyBlank)
+			{
+				qsort(refs, nRefs, sizeof(GlyphRef), CmpGlyphRefRow);
+
+				size_t g0 = 0;
+				while (g0 < nRefs)
+				{
+					double tolY = GlyphRowTolerance(refs[g0].d);
+					size_t g1 = g0 + 1;
+					while (g1 < nRefs && refs[g1].k->row - refs[g0].k->row <= tolY)
+						g1++;
+
+					size_t m = g1 - g0;
+					if (m > 1 && m <= 4000)
+					{
+						qsort(refs + g0, m, sizeof(GlyphRef), CmpGlyphRefCol);
+						for (i = g0; i < g1; i++)
+						{
+							vlrbtData_t *sd = refs[i].d;
+							vlrbtKey_t *sk = refs[i].k;
+							if (L' ' != sd->c || sd->bFromActualText || sd->widthScaled <= 0.0)
+								continue;
+							double sw = sd->widthScaled;
+							for (size_t j = g0; j < g1; j++)
+							{
+								vlrbtData_t *gd = refs[j].d;
+								vlrbtKey_t *gk = refs[j].k;
+								if (j == i || L' ' == gd->c || 0 == gd->c || gd->bSkip || gd->widthScaled <= 0.0)
+									continue;
+								if (gk->col <= sk->col + 0.2 * sw && gk->col + gd->widthScaled >= sk->col + 0.8 * sw)
+								{
+									sd->bSkip = 1;
+									break;
+								}
+							}
+						}
+					}
+					g0 = g1;
+				}
+			}
+			free(refs);
+		}
+	}
+
+	free(nodes);
+}
+
 static int VlRbtCollectLayoutGlyph(void *pCurrNode)
 {
 	vlrbtTreeNode *pMyCurrNode = (vlrbtTreeNode *)pCurrNode;
 	vlrbtKey_t *pMyKey = (vlrbtKey_t *)pMyCurrNode->pKey;
 	vlrbtData_t *pMyData = (vlrbtData_t *)pMyCurrNode->pData;
 	Params *pParams = pMyData->pParams;
+
+	if (pMyData->bSkip)
+		return 1;
 
 	// Deduplication of overlapping glyphs (faux bold / shadows)
 	if (pMyData->c != L' ' && !pMyData->bFromActualText)
@@ -4503,6 +4760,9 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	vlrbtKey_t *pMyKeyPredecessor = NULL;
 	vlrbtData_t *pMyDataPredecessor = NULL;
 
+	if (pMyData->bSkip)
+		return 1;
+
 	// --- DEDUPLICATION OF OVERLAPPING GLYPHS (FAUX BOLD / SHADOWS) ---
 	// Check recent accepted glyphs on the page so both interleaved glyphs (C-C-H-H)
 	// and consecutive overlapping text runs (CHIARI + CHIARI) are deduplicated
@@ -4719,7 +4979,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 						xDiff += (TcPrev - TcCurr);
 					}
 				}
-				else if (pMyData->bWordGapViaTc)
+				else if (pMyData->bWordGapViaTc &&
+						 !(2 == pMyData->bWordGapViaTc && pMyData->c >= L'A' && pMyData->c <= L'Z' && prevChar >= L'A' && prevChar <= L'Z'))
 				{
 					/* Two-glyph string whose (large) Tc stands for the space between the last glyph of a
 					 * word and the first of the next one: the gap is the Tc itself. */
@@ -5757,9 +6018,10 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.currFontObjRef = pParams->nCurrentParsingFontObjNum;
 			pParams->myRedBlackTreeData.Tc = pParams->dsTextState.Tc;
 			pParams->myRedBlackTreeData.bWordGapViaTc = 0;
+			pParams->myRedBlackTreeData.bSkip = 0;
 			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
 				pParams->dsTextState.Tc >= 0.10 * pParams->dsTextState.Tfs)
-				pParams->myRedBlackTreeData.bWordGapViaTc = 1;
+				pParams->myRedBlackTreeData.bWordGapViaTc = (2 == lenString) ? 1 : 2; // 2: strings of 3-4 glyphs, not between two capitals (I R A N)
 			pParams->myRedBlackTreeData.Tw = pParams->dsTextState.Tw;
 			pParams->myRedBlackTreeData.Th = pParams->dsTextState.Th;
 			pParams->myRedBlackTreeData.Tl = pParams->dsTextState.Tl;
@@ -7342,6 +7604,12 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 								if (!(pParams->bXObjIsImage))
 								{
 									PushXObjDecodedContent(pParams, nPageNumber, nTemp);
+									{
+										StreamsStack *pFrame = &(pParams->myStreamsStack[pParams->nStreamsStackTop]);
+										pFrame->bXObjNameValid = 1;
+										pFrame->nXObjRef = nTemp;
+										snprintf(pFrame->szXObjName, sizeof(pFrame->szXObjName), "%s", szName);
+									}
 								}
 								else
 								{
@@ -8018,11 +8286,24 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			free(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream);
 		pParams->pMyBlockSrc = NULL;
 		pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = NULL;
+		int bFormToEnable = pParams->myStreamsStack[pParams->nStreamsStackTop].bXObjNameValid;
+		int nFormToEnableRef = pParams->myStreamsStack[pParams->nStreamsStackTop].nXObjRef;
+		char szFormToEnable[128];
+		snprintf(szFormToEnable, sizeof(szFormToEnable), "%s", pParams->myStreamsStack[pParams->nStreamsStackTop].szXObjName);
+		pParams->myStreamsStack[pParams->nStreamsStackTop].bXObjNameValid = 0;
 		pParams->nStreamsStackTop--;
 
 		scopePop(&(pParams->pPagesArray[nPageNumber].myScopeHT_XObjRef));
 		scopePop(&(pParams->pPagesArray[nPageNumber].myScopeHT_FontsRef));
 		scopePop(&(pParams->pPagesArray[nPageNumber].myScopeHT_GsRef));
+
+		// The Form XObject is "already processed" only while it is running (this blocks the cycles):
+		// once finished, a later 'Do' of the same form (another position, another scale) must draw it again.
+		if (bFormToEnable)
+		{
+			scopeUpdateValue(&(pParams->pPagesArray[nPageNumber].myScopeHT_XObjRef), szFormToEnable, strnlen(szFormToEnable, 128) + sizeof(char),
+							 (void *)&nFormToEnableRef, (uint32_t)sizeof(nFormToEnableRef), 0, 1, 0);
+		}
 
 		mystringqueuelist_Free(&(pParams->CurrentContent.queueFilters));
 		mydictionaryqueuelist_Free(&(pParams->CurrentContent.decodeParms));
@@ -8763,6 +9044,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 			goto uscita;
 		}
 
+		NormalizeGlyphOrder(pParams, (SORT_GLYPHS_BY_ROW != pParams->nSortGlyphs && !pParams->bLayout) ? 1 : 0);
 		vlrbtTraverseInOrder(&(pParams->myRedBlackTree));
 		if (pParams->bLayout && NULL != pParams->pLayoutGlyphs)
 		{
