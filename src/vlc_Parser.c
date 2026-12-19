@@ -16374,6 +16374,15 @@ int contentkeyarray(Params *pParams)
 			}
 		}
 		break;
+	case T_INT_LITERAL:
+	case T_REAL_LITERAL:
+		while (pParams->myToken.Type == T_INT_LITERAL || pParams->myToken.Type == T_REAL_LITERAL)
+		{
+			GetNextToken(pParams);
+		}
+		break;
+	case T_QCPAREN:
+		break;
 	default:
 		snprintf(pParams->szError, 8192, "ERROR contentkeyarray: Expected one of these tokens: T_NAME, T_KW_NULL, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
 		myShowErrorMessage(pParams, pParams->szError, 1);
@@ -27483,7 +27492,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 			mynumstacklist_Init(&(pParams->myNumStack));
 			GetNextToken(pParams);
 			pParams->bStreamStateToUnicode = 1;
-			pParams->bSuppressErrors = bIsImageFilter ? 1 : 0;
+			pParams->bSuppressErrors = 1;
 			if (contentobj(pParams))
 			{
 				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
@@ -28353,7 +28362,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 			mynumstacklist_Init(&(pParams->myNumStack));
 			GetNextToken(pParams);
 			pParams->bStreamStateToUnicode = 1;
-			pParams->bSuppressErrors = bIsImageFilter ? 1 : 0;
+			pParams->bSuppressErrors = 1;
 			if (contentobj(pParams))
 			{
 				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
@@ -28388,8 +28397,17 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 				continue;
 			}
 
-			if (bDecodeStreams && !bIsImageFilter)
+			int bIsImageXObj = (strstr((const char *)pDictBuf, "/Image") != NULL && strstr((const char *)pDictBuf, "/ImageB") == NULL && strstr((const char *)pDictBuf, "/ImageC") == NULL && strstr((const char *)pDictBuf, "/ImageI") == NULL);
+			if (bDecodeStreams && !bIsImageFilter && !bIsImageXObj)
 			{
+				if (0 == pParams->CurrentContent.Offset)
+				{
+					pParams->CurrentContent.Offset = uStreamOffset;
+				}
+				if (0 == pParams->CurrentContent.LengthFromPdf)
+				{
+					pParams->CurrentContent.LengthFromPdf = uStreamLength;
+				}
 				size_t decSize = 0;
 				unsigned char *pDec = getDecodedStream(pParams, &decSize, NULL);
 				if (NULL != pDec)
