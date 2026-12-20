@@ -4351,7 +4351,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 						double w = (dp->widthScaled > dc->widthScaled) ? dp->widthScaled : dc->widthScaled;
 						if (w <= 0.0)
 							w = 1.0;
-						if (kp->col - kc->col > 3.0 * w)
+						if (kp->col - kc->col > 2.0 * w)
 						{
 							bScattered = 1;
 							break;
@@ -4468,10 +4468,34 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 							// (backward move): the glyph before it is the end of the previous fragment, whose
 							// width is only overestimated, and it does not replace the blank.
 							int bAfterBackJump = 0;
-							for (size_t j = g0; j < g1 && !bAfterBackJump; j++)
+							double prevOrdCol = -1e18;
+							int bHasPrevOrd = 0;
+							for (size_t j = g0; j < g1; j++)
 							{
-								if (refs[j].k->ord == sk->ord - 1 && refs[j].k->col > sk->col)
-									bAfterBackJump = 1;
+								if (refs[j].k->ord == sk->ord - 1)
+								{
+									prevOrdCol = refs[j].k->col;
+									bHasPrevOrd = 1;
+									if (prevOrdCol > sk->col)
+									{
+										bAfterBackJump = 1;
+									}
+									break;
+								}
+							}
+							if (!bAfterBackJump && bHasPrevOrd)
+							{
+								for (size_t j = g0; j < g1; j++)
+								{
+									if (refs[j].k->ord == sk->ord + 1 && L' ' != refs[j].d->c &&
+										(prevOrdCol - 3.0) <= refs[j].k->col && refs[j].k->col < sk->col &&
+										(sk->col - refs[j].k->col) <= (3.0 * sw))
+									{
+										sk->col = refs[j].k->col - 0.01;
+										bAfterBackJump = 1;
+										break;
+									}
+								}
 							}
 							if (bAfterBackJump)
 								continue;
