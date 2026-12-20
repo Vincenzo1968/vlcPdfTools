@@ -134,6 +134,10 @@ build(d + "/tc_own_word.pdf",
       b"BT /F1 10 Tf 72 700 Td 0 Tc (tor) Tj 14.2 0 Td 2.5 Tc (to) Tj 16.1 0 Td 0 Tc (Israel) Tj ET")
 build(d + "/text_twice.pdf",
       b"BT /F1 10 Tf 72 700 Td 0 Tc (aa bb cc) Tj ET BT /F1 10 Tf 72 700 Td (aa bb cc) Tj ET")
+# The ' operator starts the new line from the LINE matrix and updates it: the Td that follows is relative
+# to the line written by ', so "ccc" and "ddd" stay on two different lines
+build(d + "/quote_operator.pdf",
+      b"BT /F1 10 Tf 12 TL 72 700 Td (aaa bbb) Tj (ccc) ' 0 -12 Td (ddd) Tj ET")
 build(d + "/right_to_left_cols.pdf",
       b"BT /F1 10 Tf 200 700 Td (X) Tj -20 0 Td (Y) Tj -20 0 Td (Z) Tj ET")
 
@@ -287,6 +291,7 @@ check tex_space        "TEXT EXTRACTED FROM PAGE 1:" "hello world hello" "hello 
 check tc_word_gap       "TEXT EXTRACTED FROM PAGE 1:" "destra a sinistra" "Hello world" "TITLE" "IRAN"
 check tc_own_word       "TEXT EXTRACTED FROM PAGE 1:" "tor to Israel"
 check text_twice        "TEXT EXTRACTED FROM PAGE 1:" "aa bb cc"
+check quote_operator     "TEXT EXTRACTED FROM PAGE 1:" "aaa bbb" "ccc" "ddd"
 check scattered_line    "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"
 EXTRA_OPT="--sortglyphsbyrow"
 check scattered_line_row "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"

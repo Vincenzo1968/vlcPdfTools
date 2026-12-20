@@ -4351,7 +4351,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 						double w = (dp->widthScaled > dc->widthScaled) ? dp->widthScaled : dc->widthScaled;
 						if (w <= 0.0)
 							w = 1.0;
-						if (kp->col - kc->col > 1.5 * w)
+						if (kp->col - kc->col > 3.0 * w)
 						{
 							bScattered = 1;
 							break;
@@ -4462,6 +4462,18 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 									bTwin = 1;
 							}
 							if (bTwin)
+								continue;
+
+							// A blank written right after a glyph that lies to its right starts a new fragment
+							// (backward move): the glyph before it is the end of the previous fragment, whose
+							// width is only overestimated, and it does not replace the blank.
+							int bAfterBackJump = 0;
+							for (size_t j = g0; j < g1 && !bAfterBackJump; j++)
+							{
+								if (refs[j].k->ord == sk->ord - 1 && refs[j].k->col > sk->col)
+									bAfterBackJump = 1;
+							}
+							if (bAfterBackJump)
 								continue;
 
 							for (size_t j = g0; j < g1; j++)
@@ -7109,14 +7121,23 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					tmA.e = 0;
 					tmA.f = dY;
 
-					tmB.a = pParams->dsTextMatrix.a;
-					tmB.b = pParams->dsTextMatrix.b;
-					tmB.c = pParams->dsTextMatrix.c;
-					tmB.d = pParams->dsTextMatrix.d;
-					tmB.e = pParams->dsTextMatrix.e;
-					tmB.f = pParams->dsTextMatrix.f;
+					// ' = T* followed by Tj: the new line starts from the LINE matrix (not from the
+					// current text position), and the line matrix itself is updated.
+					tmB.a = pParams->dsLineMatrix.a;
+					tmB.b = pParams->dsLineMatrix.b;
+					tmB.c = pParams->dsLineMatrix.c;
+					tmB.d = pParams->dsLineMatrix.d;
+					tmB.e = pParams->dsLineMatrix.e;
+					tmB.f = pParams->dsLineMatrix.f;
 
-					MultiplyTransMatrix(&tmA, &tmB, &(pParams->dsTextMatrix));
+					MultiplyTransMatrix(&tmA, &tmB, &(pParams->dsLineMatrix));
+
+					pParams->dsTextMatrix.a = pParams->dsLineMatrix.a;
+					pParams->dsTextMatrix.b = pParams->dsLineMatrix.b;
+					pParams->dsTextMatrix.c = pParams->dsLineMatrix.c;
+					pParams->dsTextMatrix.d = pParams->dsLineMatrix.d;
+					pParams->dsTextMatrix.e = pParams->dsLineMatrix.e;
+					pParams->dsTextMatrix.f = pParams->dsLineMatrix.f;
 
 					pParams->cLastChar = L' ';
 					pParams->cLastCharEncoding = 0;
