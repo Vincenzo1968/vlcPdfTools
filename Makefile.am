@@ -30,6 +30,7 @@ EXTRA_DIST = \
     tests/test_ricerca_parziale.sh \
     tests/test_isartor.sh \
     tests/benchmark_pdftotext.sh \
+    tests/bench_commits.sh \
     tests/genera_pdf_cf.sh \
     tests/README.md \
     tests/latex/build_pdfs.sh \

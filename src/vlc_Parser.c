@@ -4500,35 +4500,51 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 							if (bAfterBackJump)
 								continue;
 
-							for (size_t j = g0; j < g1; j++)
+							// refs[g0..g1-1] is sorted by col: restrict the search to the local horizontal window around i.
+							size_t j_start = i;
+							while (j_start > g0 && (sk->col - refs[j_start - 1].k->col) <= 8.0 * sw)
+							{
+								--j_start;
+							}
+
+							for (size_t j = j_start; j < g1; j++)
 							{
 								vlrbtData_t *gd = refs[j].d;
 								vlrbtKey_t *gk = refs[j].k;
+								if (gk->col > sk->col + 0.2 * sw)
+								{
+									break;
+								}
 								if (j == i || L' ' == gd->c || 0 == gd->c || gd->bSkip || gd->widthScaled <= 0.0)
 									continue;
 								if (gd->widthScaled > 8.0 * sw)
 									continue; // a glyph that wide is not the letter drawn over the blank
 								if (labs((long)(gk->ord - sk->ord)) <= 1)
 									continue; // neighbours in the content stream are consecutive letters, not a placeholder
+								if (gk->col + gd->widthScaled < sk->col + 0.8 * sw)
+									continue;
 
 								// Placeholders come in groups: the blanks written one after the other (consecutive in
 								// the content stream) that together lie under the letter drawn later. A single blank
 								// next to letters is an ordinary word space.
 								int bPairedBlank = 0;
-								for (size_t q = g0; q < g1 && !bPairedBlank; q++)
+								double right_lim = gk->col + gd->widthScaled + 0.2 * sw;
+								for (size_t q = j_start; q < g1 && !bPairedBlank; q++)
 								{
+									if (refs[q].k->col > right_lim)
+									{
+										break;
+									}
 									if (q == i || L' ' != refs[q].d->c || labs((long)(refs[q].k->ord - sk->ord)) != 1)
 										continue;
-									if (refs[q].k->col >= gk->col - 0.2 * sw && refs[q].k->col + refs[q].d->widthScaled <= gk->col + gd->widthScaled + 0.2 * sw)
+									if (refs[q].k->col >= gk->col - 0.2 * sw && refs[q].k->col + refs[q].d->widthScaled <= right_lim)
 										bPairedBlank = 1;
 								}
 								if (!bPairedBlank)
 									continue;
-								if (gk->col <= sk->col + 0.2 * sw && gk->col + gd->widthScaled >= sk->col + 0.8 * sw)
-								{
-									sd->bSkip = 1;
-									break;
-								}
+
+								sd->bSkip = 1;
+								break;
 							}
 						}
 					}
