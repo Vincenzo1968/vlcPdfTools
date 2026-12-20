@@ -14,6 +14,9 @@ libvlcpdftools_la_SOURCES = \
     vlc_PdfImages.c vlc_PdfImages.h \
     vlc_Crypt.c vlc_Crypt.h \
     vlc_Crypt_rc4.c vlc_Crypt_rc4.h \
+    vlc_Crypt_md5.c vlc_Crypt_md5.h \
+    vlc_Crypt_sha2.c vlc_Crypt_sha2.h \
+    vlc_Crypt_aes.c vlc_Crypt_aes.h \
     vlc_Decode.c vlc_Decode.h \
     vlc_DictionaryQueueList.c vlc_DictionaryQueueList.h \
     vlc_GenHashTable.c vlc_GenHashTable.h \
@@ -51,7 +54,7 @@ libvlcpdftools_la_SOURCES = \
 # Format: -version-info CURRENT:REVISION:AGE
 libvlcpdftools_la_LDFLAGS = -version-info 2:1:2 -no-undefined \
     -export-symbols-regex '^vlcpdf_'
-libvlcpdftools_la_LIBADD = -lm -lz -lcrypto
+libvlcpdftools_la_LIBADD = -lm -lz $(PLATFORM_CRYPTO_LIBS)
 libvlcpdftools_la_CPPFLAGS = $(AM_CPPFLAGS) -DVLCPDF_BUILDING_DLL=1
 # Only the functions of vlcpdftools.h are visible from outside the library.
 libvlcpdftools_la_CFLAGS = $(AM_CFLAGS) -fvisibility=hidden

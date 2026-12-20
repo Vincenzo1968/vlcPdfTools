@@ -12,7 +12,6 @@ BuildRequires:  automake
 BuildRequires:  gcc
 BuildRequires:  libtool
 BuildRequires:  make
-BuildRequires:  openssl-devel
 BuildRequires:  python3
 BuildRequires:  zlib-devel
 
@@ -33,7 +32,6 @@ extraction, and keyword searching.
 %package -n libvlcpdftools-devel
 Summary:        Development files for libvlcpdftools
 Requires:       libvlcpdftools%{?_isa} = %{version}-%{release}
-Requires:       openssl-devel
 Requires:       zlib-devel
 
 %description -n libvlcpdftools-devel

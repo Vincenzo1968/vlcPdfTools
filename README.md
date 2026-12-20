@@ -78,7 +78,6 @@ The current build uses:
 - GNU Autotools (for global system installation via `./configure && make && sudo make install`).
 - GNU Make.
 - zlib.
-- OpenSSL 3.x.
 
 ### Build on Ubuntu
 
@@ -86,7 +85,7 @@ Install the required development packages:
 
 ```sh
 sudo apt update
-sudo apt install build-essential zlib1g-dev libssl-dev
+sudo apt install build-essential zlib1g-dev
 ```
 
 Build and install the program and library globally from the project directory:

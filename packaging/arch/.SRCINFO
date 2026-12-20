@@ -15,7 +15,6 @@ pkgbase = vlcpdftools
 	makedepends = gcc
 	makedepends = make
 	depends = glibc
-	depends = openssl
 	depends = zlib
 	source = vlcpdftools-1.3.6.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v1.3.6.tar.gz
 
