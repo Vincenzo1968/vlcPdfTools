@@ -4319,7 +4319,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 				vlrbtData_t *d0 = (vlrbtData_t *)nodes[s]->pData;
 				double tolY = GlyphRowTolerance(d0);
 				size_t e = s + 1;
-				int bOk = (k0->row > -5000.0) && !d0->bFromActualText && !IsRtlGlyphChar(d0->c);
+				int bOk = (k0->row > -5000.0) && !d0->bFromActualText && !IsRtlGlyphChar(d0->c) && d0->widthScaled >= 0.5;
 
 				if (bOk)
 				{
@@ -4330,8 +4330,8 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 						double dr = ke->row - k0->row;
 						if (dr < 0.0)
 							dr = -dr;
-						if (dr > tolY || de->bFromActualText || IsRtlGlyphChar(de->c))
-							break;
+						if (dr > tolY || de->bFromActualText || IsRtlGlyphChar(de->c) || de->widthScaled < 0.5)
+							break; // (zero width glyphs, like those of the stacked letters of some tables, cannot be ordered by column)
 						e++;
 					}
 
@@ -4382,7 +4382,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 							if (NULL != kPrevSorted)
 							{
 								double w = (dPrevSorted->widthScaled < run[i].d->widthScaled) ? dPrevSorted->widthScaled : run[i].d->widthScaled;
-								if (run[i].k->col - kPrevSorted->col < 0.25 * w)
+								if (run[i].k->col - kPrevSorted->col < 0.5 * w)
 								{
 									bOverprinted = 1;
 									break;
@@ -4508,6 +4508,22 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 									continue;
 								if (gd->widthScaled > 8.0 * sw)
 									continue; // a glyph that wide is not the letter drawn over the blank
+								if (labs((long)(gk->ord - sk->ord)) <= 1)
+									continue; // neighbours in the content stream are consecutive letters, not a placeholder
+
+								// Placeholders come in groups: the blanks written one after the other (consecutive in
+								// the content stream) that together lie under the letter drawn later. A single blank
+								// next to letters is an ordinary word space.
+								int bPairedBlank = 0;
+								for (size_t q = g0; q < g1 && !bPairedBlank; q++)
+								{
+									if (q == i || L' ' != refs[q].d->c || labs((long)(refs[q].k->ord - sk->ord)) != 1)
+										continue;
+									if (refs[q].k->col >= gk->col - 0.2 * sw && refs[q].k->col + refs[q].d->widthScaled <= gk->col + gd->widthScaled + 0.2 * sw)
+										bPairedBlank = 1;
+								}
+								if (!bPairedBlank)
+									continue;
 								if (gk->col <= sk->col + 0.2 * sw && gk->col + gd->widthScaled >= sk->col + 0.8 * sw)
 								{
 									sd->bSkip = 1;
@@ -6109,6 +6125,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.bWordGapViaTc = 0;
 			pParams->myRedBlackTreeData.bSkip = 0;
 			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
+				NULL == wmemchr(pszString, L' ', lenString) && // a string with its own space is not a word-gap trick
 				pParams->dsTextState.Tc >= 0.10 * pParams->dsTextState.Tfs)
 				pParams->myRedBlackTreeData.bWordGapViaTc = (2 == lenString) ? 1 : 2; // 2: strings of 3-4 glyphs, not between two capitals (I R A N)
 			pParams->myRedBlackTreeData.Tw = pParams->dsTextState.Tw;

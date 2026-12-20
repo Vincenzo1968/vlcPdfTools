@@ -132,6 +132,9 @@ build(d + "/tc_word_gap.pdf",
 # twice on top of itself keeps its spaces; columns written from right to left stay in stream order
 build(d + "/tc_own_word.pdf",
       b"BT /F1 10 Tf 72 700 Td 0 Tc (tor) Tj 14.2 0 Td 2.5 Tc (to) Tj 16.1 0 Td 0 Tc (Israel) Tj ET")
+# A short string that carries its own space and a large Tc (justified line) is an ordinary word
+build(d + "/tc_with_space.pdf",
+      b"BT /F1 10 Tf 72 700 Td 0 Tc (tor ) Tj 20 0 Td 1.2 Tc (to ) Tj 0 Tc 16 0 Td (Israel) Tj ET")
 build(d + "/text_twice.pdf",
       b"BT /F1 10 Tf 72 700 Td 0 Tc (aa bb cc) Tj ET BT /F1 10 Tf 72 700 Td (aa bb cc) Tj ET")
 # The ' operator starts the new line from the LINE matrix and updates it: the Td that follows is relative
@@ -290,6 +293,7 @@ check paren_nested "TEXT EXTRACTED FROM PAGE 1:" "a(b)c" "x(y(z)w)v" "p(q" "m)n"
 check tex_space        "TEXT EXTRACTED FROM PAGE 1:" "hello world hello" "hello world"
 check tc_word_gap       "TEXT EXTRACTED FROM PAGE 1:" "destra a sinistra" "Hello world" "TITLE" "IRAN"
 check tc_own_word       "TEXT EXTRACTED FROM PAGE 1:" "tor to Israel"
+check tc_with_space     "TEXT EXTRACTED FROM PAGE 1:" "tor to Israel"
 check text_twice        "TEXT EXTRACTED FROM PAGE 1:" "aa bb cc"
 check quote_operator     "TEXT EXTRACTED FROM PAGE 1:" "aaa bbb" "ccc" "ddd"
 check scattered_line    "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"
