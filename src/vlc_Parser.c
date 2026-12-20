@@ -4337,6 +4337,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 
 					int bScattered = 0;
 					int bForwardStep = 0;
+					int nBackJumps = 0;
 					for (i = s + 1; i < e; i++)
 					{
 						if (((vlrbtKey_t *)nodes[i]->pKey)->col > ((vlrbtKey_t *)nodes[i - 1]->pKey)->col)
@@ -4352,11 +4353,12 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 						if (w <= 0.0)
 							w = 1.0;
 						if (kp->col - kc->col > 2.0 * w)
-						{
-							bScattered = 1;
-							break;
-						}
+							nBackJumps++;
 					}
+					// A single backward move is the end of a line (hyphen, page number...) written after the
+					// text; a scattered line, written out of order, has more of them.
+					if (nBackJumps >= 2)
+						bScattered = 1;
 
 					if (bScattered)
 					{
