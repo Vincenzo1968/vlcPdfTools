@@ -505,6 +505,7 @@ typedef struct tag_vlrbtData
 	float currFontLmWidthScaled;
 	float currFontUmWidth;
 	float currFontUmWidthScaled;
+	double spaceScaleX; /* device units per text-space unit when Tfs != 1 (1.0 otherwise): scales the word-gap thresholds */
 
 	float Tc;
 	float Tw;

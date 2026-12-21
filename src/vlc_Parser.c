@@ -5068,6 +5068,10 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		// thresholdSpace *= 1.5;
 	}
 
+	/* sogliaSpazio is in text space (Tfs, font space width), xDiff in device space */
+	if (pMyData->spaceScaleX > 0.0)
+		sogliaSpazio *= pMyData->spaceScaleX;
+
 	double rowDiff = pMyKey->row - prevRow;
 	if (rowDiff < 0)
 		rowDiff = -rowDiff;
@@ -6045,8 +6049,16 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			fontLmWidthScaled = (fontLmWidth * pParams->dsTextState.Tfs + pParams->dsTextState.Tc + pParams->dsTextState.Tw) * pParams->dsTextState.Th;
 			fontUmWidthScaled = (fontUmWidth * pParams->dsTextState.Tfs + pParams->dsTextState.Tc + pParams->dsTextState.Tw) * pParams->dsTextState.Th;
 
-			xCoordNext = pParams->dsRenderingMatrix.e + Tx;
-			yCoordNext = pParams->dsRenderingMatrix.f + Ty;
+			{
+				/* Tx and Ty are in text space (Tfs included): bring the advance to the same unit as
+				 * dsRenderingMatrix.e/f, i.e. device space, dividing out the Tfs*Th already present in 'a'. */
+				double thTfsN = fabs(pParams->dsTextState.Tfs * pParams->dsTextState.Th);
+				double scaleN = (thTfsN > 0.0) ? (fabs(pParams->dsRenderingMatrix.a) / thTfsN) : 1.0;
+				if (scaleN <= 0.0 || fabs(scaleN - 1.0) < 0.05)
+					scaleN = 1.0; /* near 1 (small Tm/CTM rounding, e.g. 0.95-1.05): keep the advance as it is */
+				xCoordNext = pParams->dsRenderingMatrix.e + Tx * scaleN;
+				yCoordNext = pParams->dsRenderingMatrix.f + Ty * scaleN;
+			}
 		}
 		else
 		{
@@ -6166,6 +6178,15 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 				double scaleX = (thTfs > 0.0) ? (fabs(pParams->dsRenderingMatrix.a) / thTfs) : 1.0;
 				double pageAdvance = (scaleX > 0.0) ? fabs(Tx * scaleX) : fabs(Tx);
 				pParams->myRedBlackTreeData.widthScaled = pageAdvance;
+			}
+			{
+				double thTfsS = fabs(pParams->dsTextState.Tfs * pParams->dsTextState.Th);
+				double sS = 1.0;
+				if (pParams->dsTextState.Tfs != 1.0 && thTfsS > 0.0)
+					sS = fabs(pParams->dsRenderingMatrix.a) / thTfsS;
+				if (fabs(sS - 1.0) < 0.05)
+					sS = 1.0;
+				pParams->myRedBlackTreeData.spaceScaleX = (sS > 0.0) ? sS : 1.0;
 			}
 			pParams->myRedBlackTreeData.xCoordNext = keyNextCol;
 			pParams->myRedBlackTreeData.yCoordNext = keyNextRow;

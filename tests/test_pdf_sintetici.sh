@@ -141,6 +141,14 @@ build(d + "/text_twice.pdf",
 # to the line written by ', so "ccc" and "ddd" stay on two different lines
 build(d + "/quote_operator.pdf",
       b"BT /F1 10 Tf 12 TL 72 700 Td (aaa bbb) Tj (ccc) ' 0 -12 Td (ddd) Tj ET")
+# Text scaled by the CTM or by Tm with a font size != 1 (the advance used for the word gaps must be in the
+# same units as the positions): every line must keep its real spaces and no spurious ones
+build(d + "/scaled_cm2.pdf",
+      b"q 2 0 0 2 50 300 cm BT /F1 12 Tf 0 0 Td (GO! Hello world) Tj ET Q")
+build(d + "/scaled_cm3.pdf",
+      b"q 3 0 0 3 50 200 cm BT /F1 12 Tf 0 0 Td (GO! Hello world) Tj ET Q")
+build(d + "/scaled_tm2.pdf",
+      b"BT /F1 12 Tf 2 0 0 2 50 700 Tm (GO! Hello world) Tj ET")
 build(d + "/right_to_left_cols.pdf",
       b"BT /F1 10 Tf 200 700 Td (X) Tj -20 0 Td (Y) Tj -20 0 Td (Z) Tj ET")
 
@@ -296,6 +304,9 @@ check tc_own_word       "TEXT EXTRACTED FROM PAGE 1:" "tor to Israel"
 check tc_with_space     "TEXT EXTRACTED FROM PAGE 1:" "tor to Israel"
 check text_twice        "TEXT EXTRACTED FROM PAGE 1:" "aa bb cc"
 check quote_operator     "TEXT EXTRACTED FROM PAGE 1:" "aaa bbb" "ccc" "ddd"
+check scaled_cm2 "TEXT EXTRACTED FROM PAGE 1:" "GO! Hello world"
+check scaled_cm3 "TEXT EXTRACTED FROM PAGE 1:" "GO! Hello world"
+check scaled_tm2 "TEXT EXTRACTED FROM PAGE 1:" "GO! Hello world"
 check scattered_line    "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"
 EXTRA_OPT="--sortglyphsbyrow"
 check scattered_line_row "TEXT EXTRACTED FROM PAGE 1:" "Hello World!"
