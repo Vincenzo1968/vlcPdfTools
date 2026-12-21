@@ -77,7 +77,7 @@ The current build uses:
 - GCC or another compatible C compiler (GCC is the tested compiler).
 - GNU Autotools (for global system installation via `./configure && make && sudo make install`).
 - GNU Make.
-- zlib.
+- None (100% self-contained C11 library; no third-party runtime dependencies).
 
 ### Build on Ubuntu
 
@@ -85,7 +85,7 @@ Install the required development packages:
 
 ```sh
 sudo apt update
-sudo apt install build-essential zlib1g-dev
+sudo apt install build-essential
 ```
 
 Build and install the program and library globally from the project directory:

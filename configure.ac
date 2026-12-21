@@ -33,12 +33,6 @@ AC_PROG_INSTALL
 dnl Shared and static library (Libtool). 'win32-dll' enables Windows DLLs.
 LT_INIT([win32-dll])
 
-AC_CHECK_HEADERS([zlib.h], [],
-    [AC_MSG_ERROR([Required development header not found])])
-
-AC_CHECK_LIB([z], [inflate], [],
-    [AC_MSG_ERROR([zlib library not found])])
-
 PLATFORM_CRYPTO_LIBS=""
 case "$host_os" in
   *mingw*|*cygwin*|*msys*)

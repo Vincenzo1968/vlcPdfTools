@@ -329,7 +329,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 						pszEncodedStream,
 						EncodedStreamSize);
 
-					if (Z_OK != ret)
+					if (MY_FLATE_OK != ret)
 					{
 						zerr(ret, pParams);
 
@@ -379,7 +379,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 						pszDecodedStreamTemp,
 						DecodedStreamSizeTemp);
 
-					if (Z_OK != ret)
+					if (MY_FLATE_OK != ret)
 					{
 						zerr(ret, pParams);
 
@@ -1735,27 +1735,27 @@ wchar_t *FromPdfDocEncodingToUtf8WideCharString_NEW(const BYTE *pszPdf, size_t m
 	return wcs2;
 }
 
-// zlib or i/o error report
+// Flate or i/o error report
 void zerr(int ret, Params *pParams)
 {
 	const char *pszReason = NULL;
 
 	switch (ret)
 	{
-	case Z_ERRNO:
+	case MY_FLATE_ERRNO:
 		pszReason = "i/o error";
 		break;
-	case Z_STREAM_ERROR:
+	case MY_FLATE_STREAM_ERROR:
 		pszReason = "invalid compression level";
 		break;
-	case Z_DATA_ERROR:
+	case MY_FLATE_DATA_ERROR:
 		pszReason = "invalid or incomplete deflate data";
 		break;
-	case Z_MEM_ERROR:
+	case MY_FLATE_MEM_ERROR:
 		pszReason = "out of memory";
 		break;
-	case Z_VERSION_ERROR:
-		pszReason = "zlib version mismatch!";
+	case MY_FLATE_VERSION_ERROR:
+		pszReason = "flate version mismatch!";
 		break;
 	default:
 		return;
@@ -1766,138 +1766,7 @@ void zerr(int ret, Params *pParams)
 
 int myInflate(unsigned char **dest, size_t *destLen, const unsigned char *source, size_t sourceLen)
 {
-	int ret;
-	unsigned have;
-	z_stream strm;
-	unsigned char in[CHUNK];
-	unsigned char out[CHUNK];
-
-	unsigned int OffsetSource;
-	unsigned int bytesToCopy;
-	int bytesRemaining;
-
-	unsigned int OffsetDest;
-
-	size_t destLenNew;
-
-	unsigned char *destNew = NULL;
-
-	destLenNew = *destLen;
-
-	// allocate inflated state
-	strm.zalloc = Z_NULL;
-	strm.zfree = Z_NULL;
-	strm.opaque = Z_NULL;
-	strm.avail_in = 0;
-	strm.next_in = Z_NULL;
-
-	ret = inflateInit(&strm);
-	if (ret != Z_OK)
-	{
-		return ret;
-	}
-
-	OffsetSource = 0;
-	bytesToCopy = 0;
-	bytesRemaining = sourceLen;
-	if (CHUNK <= bytesRemaining)
-	{
-		bytesToCopy = CHUNK;
-	}
-	else
-	{
-		bytesToCopy = bytesRemaining;
-	}
-
-	OffsetDest = 0;
-
-	// decompress until deflate stream ends or end of file
-	do
-	{
-		memcpy((void *)in, (const void *)(source + OffsetSource), (size_t)bytesToCopy);
-		strm.avail_in = bytesToCopy;
-
-		if (strm.avail_in == 0)
-			break;
-		strm.next_in = in;
-
-		OffsetSource += bytesToCopy;
-		bytesRemaining -= bytesToCopy;
-		if (CHUNK <= bytesRemaining)
-		{
-			bytesToCopy = CHUNK;
-		}
-		else
-		{
-			bytesToCopy = bytesRemaining;
-		}
-
-		// run inflate() on input until output buffer not full
-		do
-		{
-			strm.avail_out = CHUNK;
-			strm.next_out = out;
-			ret = inflate(&strm, Z_NO_FLUSH);
-			assert(ret != Z_STREAM_ERROR); // you have not seen
-			switch (ret)
-			{
-			case Z_NEED_DICT:
-				ret = Z_DATA_ERROR; // and fall through
-				(void)inflateEnd(&strm);
-				return ret;
-				break;
-			case Z_DATA_ERROR:
-				ret = Z_DATA_ERROR; // and fall through
-				(void)inflateEnd(&strm);
-				return ret;
-				break;
-			case Z_MEM_ERROR:
-				ret = Z_DATA_ERROR; // and fall through
-				(void)inflateEnd(&strm);
-				return ret;
-				break;
-			}
-
-			have = CHUNK - strm.avail_out;
-
-			if (have >= (destLenNew - OffsetDest))
-			{
-				size_t needed = OffsetDest + have + 1;
-				while (destLenNew < needed)
-				{
-					destLenNew = (destLenNew == 0) ? (CHUNK * 4) : (destLenNew * 2);
-				}
-				destNew = (unsigned char *)realloc(*dest, destLenNew);
-				if (NULL == destNew)
-				{
-					(void)inflateEnd(&strm);
-					return Z_DATA_ERROR;
-				}
-				*dest = destNew;
-			}
-
-			memcpy(*dest + OffsetDest, out, have);
-			OffsetDest += have;
-
-		} while (strm.avail_out == 0);
-
-		// done when inflate() says it's done
-	} while (ret != Z_STREAM_END);
-
-	// clean up and return
-	(void)inflateEnd(&strm);
-
-	if (ret == Z_STREAM_END && *dest != NULL)
-	{
-		unsigned char *destTrim = (unsigned char *)realloc(*dest, (size_t)OffsetDest + 1);
-		if (NULL != destTrim)
-			*dest = destTrim;
-		(*dest)[OffsetDest] = '\0';
-	}
-
-	*destLen = OffsetDest;
-
-	return ret == Z_STREAM_END ? Z_OK : Z_DATA_ERROR;
+	return my_flate_inflate(dest, destLen, source, sourceLen);
 }
 
 wchar_t *DecodePdfTextString(const unsigned char *pBytes, size_t nLen)

@@ -23,14 +23,14 @@ along with vlcpdftools. If not, see <http://gnu.org>. */
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
-#include "zlib.h"
+#include "vlc_Flate.h"
 
 #include "vlc_PdfImages.h"
 #include "vlc_Parser.h"
 #include "vlc_Decode.h"
 
 /* ---------------------------------------------------------------------------
- * 1. Minimalist pure-C PNG & PNM (PPM/PGM/PBM) encoders (using zlib)
+ * 1. Minimalist pure-C PNG & PNM (PPM/PGM/PBM) encoders (standalone)
  * -------------------------------------------------------------------------*/
 
 static uint32_t vlc_png_crc32(const unsigned char *buf, size_t len)
@@ -124,15 +124,15 @@ static unsigned char *vlc_encode_png(const unsigned char *rawPixels,
 		memcpy(dstRow + 1, srcRow, rowBytes);
 	}
 
-	uLongf compBound = compressBound((uLong)filteredSize);
-	unsigned char *compBuf = (unsigned char *)malloc((size_t)compBound);
+	size_t compBound = my_flate_compressBound(filteredSize);
+	unsigned char *compBuf = (unsigned char *)malloc(compBound);
 	if (NULL == compBuf)
 	{
 		free(filtered);
 		return NULL;
 	}
 
-	if (compress2(compBuf, &compBound, filtered, (uLong)filteredSize, Z_DEFAULT_COMPRESSION) != Z_OK)
+	if (my_flate_compress2(compBuf, &compBound, filtered, filteredSize) != MY_FLATE_OK)
 	{
 		free(compBuf);
 		free(filtered);
@@ -723,7 +723,7 @@ static void vlc_load_indexed_palette(Params *pParams, const char *pArr, VlcImage
 					{
 						unsigned char *dec = NULL;
 						size_t decLen = 0;
-						if (myInflate(&dec, &decLen, encBuf, nr) == Z_OK && NULL != dec)
+						if (myInflate(&dec, &decLen, encBuf, nr) == MY_FLATE_OK && NULL != dec)
 						{
 							size_t cp = decLen < rawNeeded ? decLen : rawNeeded;
 							memcpy(rawLookup, dec, cp);
@@ -1034,7 +1034,7 @@ static unsigned char *vlc_build_output_image(Params *pParams, const char *dictBu
 
 	if (strcmp(meta->primaryFilter, "FlateDecode") == 0)
 	{
-		if (myInflate(&decBuf, &decLen, rawStream, nRead) == Z_OK && NULL != decBuf)
+		if (myInflate(&decBuf, &decLen, rawStream, nRead) == MY_FLATE_OK && NULL != decBuf)
 			decodedOk = 1;
 	}
 	else if (meta->primaryFilter[0] == '\0')

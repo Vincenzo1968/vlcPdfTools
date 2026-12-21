@@ -13,7 +13,6 @@ BuildRequires:  gcc
 BuildRequires:  libtool
 BuildRequires:  make
 BuildRequires:  python3
-BuildRequires:  zlib-devel
 
 Requires:       libvlcpdftools%{?_isa} = %{version}-%{release}
 
@@ -32,7 +31,6 @@ extraction, and keyword searching.
 %package -n libvlcpdftools-devel
 Summary:        Development files for libvlcpdftools
 Requires:       libvlcpdftools%{?_isa} = %{version}-%{release}
-Requires:       zlib-devel
 
 %description -n libvlcpdftools-devel
 Header files, pkg-config metadata, and examples for developing applications

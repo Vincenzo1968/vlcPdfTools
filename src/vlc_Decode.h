@@ -29,7 +29,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include <iconv.h>
 #include <locale.h>
 #include <wchar.h>
-#include "zlib.h"
+#include "vlc_Flate.h"
 #include "vlc_Scanner.h"
 
 #define BYTE uint8_t
@@ -73,8 +73,6 @@ struct tagParams; // forward declaration (vlc_Scanner.h includes this header)
 void zerr(int ret, struct tagParams *pParams);
 
 int myInflate(unsigned char **dest, size_t *destLen, const unsigned char *source, size_t sourceLen);
-
-int ZEXPORT myUncompress(Bytef *dest, uLongf *destLen, const Bytef *source, uLong *sourceLen);
 
 uint32_t ConvertHexadecimalToDecimal(char *pszHexVal);
 

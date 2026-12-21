@@ -4,7 +4,6 @@ Priority: optional
 Maintainer: Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>
 Build-Depends:
  debhelper-compat (= 13),
- zlib1g-dev,
 Standards-Version: 4.6.2
 Homepage: https://github.com/Vincenzo1968/vlcPdfTools
 Vcs-Browser: https://github.com/Vincenzo1968/vlcPdfTools
@@ -31,7 +30,6 @@ Architecture: any
 Multi-Arch: same
 Depends:
  libvlcpdftools0 (= ${binary:Version}),
- zlib1g-dev,
  ${misc:Depends},
 Description: development files for libvlcpdftools
  VlcPdfTools is a standalone C11 library (libvlcpdftools) for structural PDF
