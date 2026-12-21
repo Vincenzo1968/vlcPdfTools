@@ -4306,7 +4306,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 				wchar_t c0 = ((vlrbtData_t *)nodes[i - 1]->pData)->c;
 				wchar_t c1 = ((vlrbtData_t *)nodes[i]->pData)->c;
 				if (c0 == L'è' || c0 == L'È' || c0 == L'é' || c0 == L'É' ||
-					((c0 == L'a' || c0 == L'A') && ((c1 >= L'0' && c1 <= L'9') || (c1 >= L'A' && c1 <= L'Z'))))
+					((c0 == L'a' || c0 == L'A' || c0 == L'e' || c0 == L'E' || c0 == L'D') && ((c1 >= L'0' && c1 <= L'9') || (c1 >= L'A' && c1 <= L'Z'))))
 				{
 					bKeep = 1;
 				}
@@ -5034,6 +5034,19 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		// For Western text: we use the 50% d in the width of the scaled space.
 		// The kerning (e.g. 'rt') produces a typically <= 0.25x space,
 		// while a true word-break produces a gap >= 0.75x space.
+		// Guard against fonts declaring an abnormally inflated space glyph width
+		// (e.g. > 50% of uppercase 'M' width, which merges normal word gaps).
+		double refUm = pMyData->currFontUmWidthScaled;
+		if (pMyDataPredecessor != NULL && pMyDataPredecessor->currFontUmWidthScaled > 0.0)
+		{
+			if (refUm <= 0.0 || pMyDataPredecessor->currFontUmWidthScaled < refUm)
+				refUm = pMyDataPredecessor->currFontUmWidthScaled;
+		}
+		if (refUm > 0.0 && dFontSpaceWidth > refUm * 0.50)
+		{
+			dFontSpaceWidth = refUm * 0.50;
+		}
+
 		if (dFontSpaceWidth > 0.0)
 			sogliaSpazio = dFontSpaceWidth * 0.5;
 		else
@@ -5115,7 +5128,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 						 * letter spacing that precedes the current glyph, so it must not be subtracted
 						 * (justified lines that give each word its own Tc, with the words placed by Td).
 						 * Only the Tc already added by the previous glyph is removed from the gap. */
-						if (TcPrev < 0.0)
+						if (TcPrev < 0.0 && !(TcCurr >= 0.070 * pMyData->Tfs))
 							xDiff += TcPrev;
 					}
 					else
@@ -6172,7 +6185,11 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.bSkip = 0;
 			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
 				NULL == wmemchr(pszString, L' ', lenString) && // a string with its own space is not a word-gap trick
-				pParams->dsTextState.Tc >= 0.085 * pParams->dsTextState.Tfs)
+				(pParams->dsTextState.Tc >= 0.085 * pParams->dsTextState.Tfs ||
+				 (2 == lenString && pParams->dsTextState.Tc >= 0.070 * pParams->dsTextState.Tfs &&
+				  (pszString[0] == L'è' || pszString[0] == L'È' || pszString[0] == L'é' || pszString[0] == L'É' ||
+				   ((pszString[0] == L'a' || pszString[0] == L'A' || pszString[0] == L'e' || pszString[0] == L'E' || pszString[0] == L'D') &&
+					((pszString[1] >= L'0' && pszString[1] <= L'9') || (pszString[1] >= L'A' && pszString[1] <= L'Z')))))))
 				pParams->myRedBlackTreeData.bWordGapViaTc = (2 == lenString) ? 1 : 2; // 2: strings of 3-4 glyphs, not between two capitals (I R A N)
 			pParams->myRedBlackTreeData.Tw = pParams->dsTextState.Tw;
 			pParams->myRedBlackTreeData.Th = pParams->dsTextState.Th;
