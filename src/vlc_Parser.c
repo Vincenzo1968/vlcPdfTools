@@ -24241,19 +24241,17 @@ int xrefstream_keyarray(Params *pParams)
 		}
 		break;
 	case T_STRING_HEXADECIMAL:
+	case T_STRING_LITERAL:
+	case T_STRING:
+		while (pParams->myToken.Type == T_STRING_HEXADECIMAL ||
+			   pParams->myToken.Type == T_STRING_LITERAL ||
+			   pParams->myToken.Type == T_STRING)
+		{
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMOBJ) || defined(MYDEBUG_PRINT_ON_PARSE_XREF_STREAMOBJ)
-		PrintToken(&(pParams->myToken), ' ', ' ', 1);
+			PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
-
-		if (!match(pParams, T_STRING_HEXADECIMAL, "xrefstream_keyarray"))
-			return 0;
-
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMOBJ) || defined(MYDEBUG_PRINT_ON_PARSE_XREF_STREAMOBJ)
-		PrintToken(&(pParams->myToken), ' ', ' ', 1);
-#endif
-
-		if (!match(pParams, T_STRING_HEXADECIMAL, "xrefstream_keyarray"))
-			return 0;
+			GetNextToken(pParams);
+		}
 		break;
 	case T_NAME:
 		while (pParams->myToken.Type == T_NAME)

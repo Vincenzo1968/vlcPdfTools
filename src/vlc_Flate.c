@@ -182,7 +182,7 @@ static int huff_build(flate_huff_t *h, const uint8_t *lengths, unsigned int num_
 		{
 			uint16_t sym = h->symbol[s + k];
 			uint16_t rev = reverse_bits((uint16_t)(c + k), bits);
-			uint16_t entry = (uint16_t)((bits << 9U) | (sym & 0x01ffU));
+			uint16_t entry = (uint16_t)((bits << 10U) | (sym & 0x03ffU));
 			unsigned int step = 1U << bits;
 
 			for (unsigned int idx = rev; idx < FLATE_FAST_SIZE; idx += step)
@@ -205,12 +205,12 @@ static int huff_decode(flate_bitreader_t *br, const flate_huff_t *h, uint16_t *s
 	uint16_t entry = h->fast[br->bit_buf & (FLATE_FAST_SIZE - 1U)];
 	if (entry != 0U)
 	{
-		unsigned int len = (unsigned int)(entry >> 9U);
+		unsigned int len = (unsigned int)(entry >> 10U);
 		if (br->bit_cnt < len)
 		{
 			return 0;
 		}
-		*sym_out = (uint16_t)(entry & 0x01ffU);
+		*sym_out = (uint16_t)(entry & 0x03ffU);
 		br->bit_buf >>= len;
 		br->bit_cnt -= len;
 		return 1;
@@ -340,11 +340,28 @@ static int decode_block_data(flate_bitreader_t *br, const flate_huff_t *lit_huff
 				return 0;
 			}
 
-			size_t src_pos = ob->size - distance;
-			for (size_t k = 0U; k < length; ++k)
+			uint8_t *dst_ptr = ob->data + ob->size;
+			const uint8_t *src_ptr = dst_ptr - distance;
+			if (distance >= length)
 			{
-				ob->data[ob->size++] = ob->data[src_pos + k];
+				memcpy(dst_ptr, src_ptr, length);
 			}
+			else
+			{
+				size_t copied = distance;
+				memcpy(dst_ptr, src_ptr, copied);
+				while (copied < length)
+				{
+					size_t step = length - copied;
+					if (step > copied)
+					{
+						step = copied;
+					}
+					memcpy(dst_ptr + copied, dst_ptr, step);
+					copied += step;
+				}
+			}
+			ob->size += length;
 		}
 	}
 }
@@ -610,12 +627,49 @@ uint32_t my_flate_adler32(uint32_t adler, const uint8_t *buf, size_t len)
 	{
 		size_t chunk = (len > 5552U) ? 5552U : len;
 		len -= chunk;
-		for (size_t i = 0U; i < chunk; ++i)
+		while (chunk >= 16U)
 		{
-			s1 += buf[i];
+			s1 += buf[0];
 			s2 += s1;
+			s1 += buf[1];
+			s2 += s1;
+			s1 += buf[2];
+			s2 += s1;
+			s1 += buf[3];
+			s2 += s1;
+			s1 += buf[4];
+			s2 += s1;
+			s1 += buf[5];
+			s2 += s1;
+			s1 += buf[6];
+			s2 += s1;
+			s1 += buf[7];
+			s2 += s1;
+			s1 += buf[8];
+			s2 += s1;
+			s1 += buf[9];
+			s2 += s1;
+			s1 += buf[10];
+			s2 += s1;
+			s1 += buf[11];
+			s2 += s1;
+			s1 += buf[12];
+			s2 += s1;
+			s1 += buf[13];
+			s2 += s1;
+			s1 += buf[14];
+			s2 += s1;
+			s1 += buf[15];
+			s2 += s1;
+			buf += 16U;
+			chunk -= 16U;
 		}
-		buf += chunk;
+		while (chunk > 0U)
+		{
+			s1 += *buf++;
+			s2 += s1;
+			--chunk;
+		}
 		s1 %= MOD_ADLER;
 		s2 %= MOD_ADLER;
 	}
