@@ -4163,24 +4163,32 @@ typedef struct tagLayoutGlyph
 	uint8_t bFromActualText;
 } LayoutGlyph;
 
-static int CompareLayoutGlyph(const void *a, const void *b)
+static int CompareLayoutGlyphRow(const void *a, const void *b)
 {
 	const LayoutGlyph *ga = (const LayoutGlyph *)a;
 	const LayoutGlyph *gb = (const LayoutGlyph *)b;
-	double refTfs = (ga->Tfs > gb->Tfs) ? ga->Tfs : gb->Tfs;
-	if (refTfs <= 0.0)
-		refTfs = 10.0;
-	double tol = refTfs * 0.42;
-	if (tol < 2.0)
-		tol = 2.0;
-	double diffY = ga->row - gb->row;
-	if (diffY > tol)
+	if (ga->row > gb->row)
 		return -1;
-	if (diffY < -tol)
+	if (ga->row < gb->row)
 		return 1;
 	if (ga->col < gb->col)
 		return -1;
 	if (ga->col > gb->col)
+		return 1;
+	return 0;
+}
+
+static int CompareLayoutGlyphCol(const void *a, const void *b)
+{
+	const LayoutGlyph *ga = (const LayoutGlyph *)a;
+	const LayoutGlyph *gb = (const LayoutGlyph *)b;
+	if (ga->col < gb->col)
+		return -1;
+	if (ga->col > gb->col)
+		return 1;
+	if (ga->row > gb->row)
+		return -1;
+	if (ga->row < gb->row)
 		return 1;
 	return 0;
 }
@@ -4677,6 +4685,17 @@ static int AppendLayoutChar(Params *pParams, wchar_t ch, uint8_t fromActual)
 	return 1;
 }
 
+static int CompareDoubleAsc(const void *a, const void *b)
+{
+	double da = *(const double *)a;
+	double db = *(const double *)b;
+	if (da < db)
+		return -1;
+	if (da > db)
+		return 1;
+	return 0;
+}
+
 static void RenderLayoutPage(Params *pParams)
 {
 	LayoutGlyph *arr = (LayoutGlyph *)pParams->pLayoutGlyphs;
@@ -4684,54 +4703,186 @@ static void RenderLayoutPage(Params *pParams)
 	if (NULL == arr || n == 0)
 		return;
 
-	qsort(arr, n, sizeof(LayoutGlyph), CompareLayoutGlyph);
-
-	/* Global left margin and base character pitch */
 	double minX = 1e18;
-	double sumW = 0.0;
-	size_t cntW = 0;
+	double maxX = -1e18;
 	for (size_t i = 0; i < n; i++)
 	{
 		if (arr[i].c == L' ')
 			continue;
 		if (arr[i].col < minX)
 			minX = arr[i].col;
-		if (arr[i].widthScaled > 1.0 && arr[i].widthScaled < 18.0)
-		{
-			sumW += arr[i].widthScaled;
-			cntW++;
-		}
+		if (arr[i].xCoordNext > maxX)
+			maxX = arr[i].xCoordNext;
 	}
 	if (minX > 1e17)
 		minX = 0.0;
-	double pagePitch = (cntW > 0) ? (sumW / (double)cntW) : 5.0;
+	if (maxX <= minX)
+		maxX = minX + 500.0;
+	double pageSpan = maxX - minX;
+
+	qsort(arr, n, sizeof(LayoutGlyph), CompareLayoutGlyphRow);
+
+	/* Group glyphs into visual lines (within lineTol) and sort each line strictly left-to-right by col */
+	{
+		size_t lineStart = 0;
+		while (lineStart < n)
+		{
+			double baseRow = arr[lineStart].row;
+			double maxT = (arr[lineStart].Tfs > 1.5) ? arr[lineStart].Tfs : 10.0;
+			size_t lineEnd = lineStart + 1;
+			while (lineEnd < n)
+			{
+				double t = (arr[lineEnd].Tfs > 1.5) ? arr[lineEnd].Tfs : 10.0;
+				double refT = (maxT > t) ? maxT : t;
+				double tol = refT * 0.30;
+				if (tol < 2.0)
+					tol = 2.0;
+				double dy = baseRow - arr[lineEnd].row;
+				if (dy < 0.0)
+					dy = -dy;
+				if (dy > tol)
+					break;
+				if (t > maxT)
+					maxT = t;
+				lineEnd++;
+			}
+
+			if (lineEnd - lineStart > 1)
+			{
+				qsort(arr + lineStart, lineEnd - lineStart, sizeof(LayoutGlyph), CompareLayoutGlyphCol);
+			}
+			lineStart = lineEnd;
+		}
+	}
+
+	/* Global left margin, span, and empirical character pitch from actual line extents */
+	double *widths = (double *)malloc(n * sizeof(double));
+	size_t cntW = 0;
+
+	for (size_t i = 0; i < n; i++)
+	{
+		if (arr[i].c == L' ')
+			continue;
+		if (arr[i].widthScaled > 1.0 && arr[i].widthScaled < 24.0 && widths != NULL)
+		{
+			widths[cntW++] = arr[i].widthScaled;
+		}
+	}
+
+	double pagePitch = 5.0;
+	if (cntW > 0 && widths != NULL)
+	{
+		qsort(widths, cntW, sizeof(double), CompareDoubleAsc);
+		pagePitch = widths[cntW / 2];
+	}
+	free(widths);
+
+	/* Refine pagePitch using actual span/charCount of contiguous text segments on lines */
+	{
+		double *segPitches = (double *)malloc(n * sizeof(double));
+		size_t cntSeg = 0;
+		size_t i = 0;
+		while (i < n)
+		{
+			if (arr[i].c == L' ')
+			{
+				i++;
+				continue;
+			}
+			size_t segStart = i;
+			size_t chars = 1;
+			double startCol = arr[i].col;
+			double endCol = arr[i].xCoordNext;
+			double baseRow = arr[i].row;
+			size_t j = i + 1;
+			while (j < n)
+			{
+				if (arr[j].c == L' ')
+				{
+					j++;
+					continue;
+				}
+				double dy = baseRow - arr[j].row;
+				if (dy < 0.0)
+					dy = -dy;
+				if (dy > 4.0)
+					break;
+				double gap = arr[j].col - endCol;
+				if (gap > pageSpan * 0.08)
+					break;
+				if (gap > pagePitch * 0.45)
+					chars++; /* count inter-word space */
+				chars++;
+				if (arr[j].xCoordNext > endCol)
+					endCol = arr[j].xCoordNext;
+				j++;
+			}
+			if (chars >= 20 && (endCol - startCol) > 40.0 && segPitches != NULL)
+			{
+				segPitches[cntSeg++] = (endCol - startCol) / (double)chars;
+			}
+			i = (j > segStart) ? j : (segStart + 1);
+		}
+		if (cntSeg > 0 && segPitches != NULL)
+		{
+			qsort(segPitches, cntSeg, sizeof(double), CompareDoubleAsc);
+			pagePitch = segPitches[cntSeg / 2];
+		}
+		free(segPitches);
+	}
+
 	if (pagePitch < 3.0)
 		pagePitch = 3.0;
-	if (pagePitch > 8.0)
-		pagePitch = 8.0;
-	/* The mean glyph width is a little wider than the real advance of a column of text (narrow letters are
-	 * more frequent than wide ones, and the spaces are narrower than the letters): with the plain mean the
-	 * grid column of a word falls behind the text already written and the gap is made up with a double space. */
-	pagePitch *= 1.06;
+	if (pagePitch > 10.0)
+		pagePitch = 10.0;
 
-	/* Dominant (body text) font size of the page: the mean of the font sizes weighted by the glyph count */
-	double pageTfs = 0.0;
+	/* Compute median vertical line step across consecutive visual lines on the page.
+	 * Using the empirical line step avoids spurious blank lines when Tf=1.0 (scaled via Tm). */
+	double medianLineStep = 0.0;
 	{
-		double sumT = 0.0;
-		size_t cntT = 0;
+		double *steps = (double *)malloc(n * sizeof(double));
+		size_t cntSteps = 0;
+		double scanRow = arr[0].row;
+		double scanTfs = (arr[0].Tfs > 1.5) ? arr[0].Tfs : (pagePitch * 2.0);
+		int hasPrev = 0;
+
 		for (size_t i = 0; i < n; i++)
 		{
-			if (arr[i].c != L' ' && arr[i].Tfs > 0.0)
+			if (arr[i].c == L' ')
+				continue;
+			double effTfs = (arr[i].Tfs > 1.5) ? arr[i].Tfs : (pagePitch * 2.0);
+			if (!hasPrev)
 			{
-				sumT += arr[i].Tfs;
-				cntT++;
+				scanRow = arr[i].row;
+				scanTfs = effTfs;
+				hasPrev = 1;
+				continue;
+			}
+			double refT = (scanTfs > effTfs) ? scanTfs : effTfs;
+			double tol = refT * 0.30;
+			if (tol < 2.0)
+				tol = 2.0;
+			double rd = scanRow - arr[i].row;
+			if (rd < 0.0)
+				rd = -rd;
+			if (rd > tol)
+			{
+				if (steps != NULL && rd >= refT * 0.85 && rd <= refT * 2.5)
+					steps[cntSteps++] = rd;
+				scanRow = arr[i].row;
+				scanTfs = effTfs;
 			}
 		}
-		pageTfs = (cntT > 0) ? (sumT / (double)cntT) : 10.0;
+		if (cntSteps > 0 && steps != NULL)
+		{
+			qsort(steps, cntSteps, sizeof(double), CompareDoubleAsc);
+			medianLineStep = steps[cntSteps / 2];
+		}
+		free(steps);
 	}
 
 	double lineRow = arr[0].row;
-	double lineMaxTfs = (arr[0].Tfs > 0.0) ? arr[0].Tfs : 10.0;
+	double lineMaxEffTfs = (arr[0].Tfs > 1.5) ? arr[0].Tfs : (pagePitch * 2.0);
 	int curGridCol = 0;
 	const LayoutGlyph *prevVisible = NULL;
 
@@ -4741,10 +4892,9 @@ static void RenderLayoutPage(Params *pParams)
 		if (g->c == L' ')
 			continue;
 
-		double refTfs = (lineMaxTfs > g->Tfs) ? lineMaxTfs : g->Tfs;
-		if (refTfs <= 0.0)
-			refTfs = 10.0;
-		double lineTol = refTfs * 0.42;
+		double effTfs = (g->Tfs > 1.5) ? g->Tfs : (pagePitch * 2.0);
+		double refTfs = (lineMaxEffTfs > effTfs) ? lineMaxEffTfs : effTfs;
+		double lineTol = refTfs * 0.30;
 		if (lineTol < 2.0)
 			lineTol = 2.0;
 
@@ -4759,35 +4909,51 @@ static void RenderLayoutPage(Params *pParams)
 				pParams->TextLength--;
 			AppendLayoutChar(pParams, L'\n', 0);
 
-			int blankLines = (int)(rowDiff / (refTfs * 1.45)) - 1;
-			if (blankLines > 2)
-				blankLines = 2;
+			double baseStep = (medianLineStep > 0.0) ? medianLineStep : (refTfs * 1.25);
+			int blankLines = 0;
+			if (rowDiff >= baseStep * 1.65)
+			{
+				blankLines = (int)(rowDiff / baseStep + 0.35) - 1;
+				if (blankLines < 1)
+					blankLines = 1;
+				if (blankLines > 2)
+					blankLines = 2;
+			}
 			for (int bl = 0; bl < blankLines; bl++)
 				AppendLayoutChar(pParams, L'\n', 0);
 
 			lineRow = g->row;
-			lineMaxTfs = (g->Tfs > 0.0) ? g->Tfs : 10.0;
+			lineMaxEffTfs = effTfs;
 			curGridCol = 0;
 		}
-		else if (g->Tfs > lineMaxTfs)
+		else if (effTfs > lineMaxEffTfs)
 		{
-			lineMaxTfs = g->Tfs;
+			lineMaxEffTfs = effTfs;
 		}
 		else if (prevVisible == NULL)
 		{
 			lineRow = g->row;
-			lineMaxTfs = g->Tfs;
+			lineMaxEffTfs = effTfs;
 		}
 
 		/* Word boundary detection aligned with VlRbtOnTraverseFunc */
 		int isWordStart = (prevVisible == NULL || isNewLine);
+		double xGap = 0.0;
+		double dFontSpaceWidth = g->spaceW;
 		if (!isWordStart)
 		{
-			double xGap = g->col - prevVisible->xCoordNext;
-			double dFontSpaceWidth = g->spaceW;
+			xGap = g->col - prevVisible->xCoordNext;
 			if (prevVisible->spaceW > 0.0 && dFontSpaceWidth > 0.0 && prevVisible->spaceW != dFontSpaceWidth)
 				dFontSpaceWidth = (dFontSpaceWidth + prevVisible->spaceW) * 0.5;
-			double sogliaSpazio = (dFontSpaceWidth > 0.0) ? (dFontSpaceWidth * 0.5) : (g->Tfs * 0.15);
+			if (dFontSpaceWidth <= 0.0)
+				dFontSpaceWidth = effTfs * 0.25;
+			if (dFontSpaceWidth > pagePitch * 1.15)
+				dFontSpaceWidth = pagePitch * 1.15;
+
+			double sogliaSpazio = dFontSpaceWidth * 0.45;
+			if (sogliaSpazio < effTfs * 0.055)
+				sogliaSpazio = effTfs * 0.055;
+
 			if (xGap > sogliaSpazio)
 				isWordStart = 1;
 		}
@@ -4797,20 +4963,26 @@ static void RenderLayoutPage(Params *pParams)
 			int targetCol = (int)((g->col - minX) / pagePitch + 0.5);
 			if (targetCol < 0)
 				targetCol = 0;
+
 			if (!isNewLine && curGridCol > 0)
 			{
-				if (lineMaxTfs > pageTfs * 1.15)
+				/* Normal inter-word space within the same column/block: always emit a single space
+				 * rather than inflating proportional font drift into multi-space gaps.
+				 * Only jump to absolute grid column when xGap indicates a real column/table gap. */
+				double colJumpThresh = pageSpan * 0.14;
+				if (colJumpThresh < pagePitch * 14.0)
+					colJumpThresh = pagePitch * 14.0;
+				double pageMidX = minX + pageSpan * 0.505;
+				int bCrossedMidColumn = (prevVisible->col < pageMidX && g->col >= pageMidX &&
+										 xGap >= pagePitch * 1.5 && (targetCol - curGridCol) >= 4);
+
+				if (xGap <= colJumpThresh && !bCrossedMidColumn)
 				{
-					/* Larger type (titles): a glyph is wider than one grid cell, so the absolute column drifts
-					 * ahead of the text already written. Space the word from the previous one instead, in cells
-					 * as wide as the glyphs of this line. */
-					double localPitch = pagePitch * (lineMaxTfs / pageTfs);
-					int cells = (int)((g->col - prevVisible->xCoordNext) / localPitch + 0.5);
-					targetCol = curGridCol + ((cells < 1) ? 1 : cells);
+					targetCol = curGridCol + 1;
 				}
 				else if (targetCol <= curGridCol)
 				{
-					targetCol = curGridCol + 1;
+					targetCol = curGridCol + 2;
 				}
 			}
 
