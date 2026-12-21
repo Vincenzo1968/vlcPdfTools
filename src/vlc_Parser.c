@@ -4298,6 +4298,19 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 			double tc = (dl->Tc < 0.0) ? -dl->Tc : dl->Tc;
 			if (kn->col - (kl->col + dl->widthScaled) < -0.5 * tc)
 				bKeep = 1;
+			else if (last == i && i > 0)
+			{
+				// Two-glyph string where the first glyph is an accented standalone verb/conjunction
+				// (e.g. "è" + "s" in "è stato", "è" + "m" in "è morta") or "a"/"A" before digit/uppercase
+				// (e.g. "a 14", "A SECONDO"), separated by Tc >= 0.085 * Tfs.
+				wchar_t c0 = ((vlrbtData_t *)nodes[i - 1]->pData)->c;
+				wchar_t c1 = ((vlrbtData_t *)nodes[i]->pData)->c;
+				if (c0 == L'è' || c0 == L'È' || c0 == L'é' || c0 == L'É' ||
+					((c0 == L'a' || c0 == L'A') && ((c1 >= L'0' && c1 <= L'9') || (c1 >= L'A' && c1 <= L'Z'))))
+				{
+					bKeep = 1;
+				}
+			}
 		}
 		if (!bKeep)
 		{
@@ -5026,6 +5039,13 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		else
 			sogliaSpazio = pMyData->Tfs * 0.15;
 
+		// Guard against subset fonts declaring an abnormally tiny space glyph width
+		// (e.g. 60/1000 em), which otherwise causes narrow-column justification tracking
+		// to split words into fragments.
+		double minWesternSpace = pMyData->Tfs * 0.055;
+		if (sogliaSpazio < minWesternSpace)
+			sogliaSpazio = minWesternSpace;
+
 		// Security Margin: a typographical kerning can produce a gap
 		// up to ~1.5x the width of space without being a real word-break.
 		// "real" spaces are L '' characters in the text and are managed
@@ -5171,7 +5191,14 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
 			pMyData->pParams->TextLength++;
 		}
-		else if (xDiff > sogliaSpazio && (!(bPrevCJK && bCurrCJK) || bBothHangul))
+		else if ((xDiff > sogliaSpazio ||
+				  ((prevChar == 0x25CF || prevChar == 0x2022 || prevChar == 0x25A0 || prevChar == 0x25AA ||
+					prevChar == 0x25B6 || prevChar == 0x25B8 || prevChar == 0x25C6) &&
+				   xDiff >= pMyData->Tfs * 0.07) ||
+				  (iswlower(prevChar) && iswupper(pMyData->c) &&
+				   ((xDiff > 0.01 && TcCurr > 0.0) ||
+					(pMyDataPredecessor != NULL && FontObjRefCurr != FontObjRefPrev && pMyData->Tfs > pMyDataPredecessor->Tfs + 1.0)))) &&
+				 (!(bPrevCJK && bCurrCJK) || bBothHangul))
 		{
 			// Same class: insert space if xDiff exceeds threshold (allowed for Hangul, suppressed for Han/Kana)
 			pMyData->pParams->pText[pMyData->pParams->TextLength] = L' ';
@@ -6145,7 +6172,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.bSkip = 0;
 			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
 				NULL == wmemchr(pszString, L' ', lenString) && // a string with its own space is not a word-gap trick
-				pParams->dsTextState.Tc >= 0.10 * pParams->dsTextState.Tfs)
+				pParams->dsTextState.Tc >= 0.085 * pParams->dsTextState.Tfs)
 				pParams->myRedBlackTreeData.bWordGapViaTc = (2 == lenString) ? 1 : 2; // 2: strings of 3-4 glyphs, not between two capitals (I R A N)
 			pParams->myRedBlackTreeData.Tw = pParams->dsTextState.Tw;
 			pParams->myRedBlackTreeData.Th = pParams->dsTextState.Th;
