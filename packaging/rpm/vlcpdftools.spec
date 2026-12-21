@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.3.6
+Version:        1.3.7
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -71,6 +71,14 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Mon Dec 21 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.7-1
+- Fix missing spaces in newspaper PDFs with per-fragment Tc justification
+- Fix lines written out of order (blank placeholders under later letters)
+- Fix the ' text operator (new line from the line matrix)
+- Fix Form XObjects drawn more than once or reusing the same name
+- Preserve backward-kerned word spaces in Ghostscript font subsets
+- Remove the OpenSSL dependency (standalone MD5, SHA-2 and AES)
+
 * Fri Dec 18 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.6-1
 - Fix missing spaces between words with TeX/LaTeX Type1 subsets
 - Keep text rotated by 90/270 degrees on one line (side credits, barcodes)

@@ -5,7 +5,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://gnu.org)
 [![Language: C](https://img.shields.io/badge/Language-C11-00599C.svg?logo=c&logoColor=white)](https://wikipedia.org)
 [![Platform: Linux | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-lightgrey.svg)](#requirements)
-[![Dependencies: zlib | OpenSSL 3](https://img.shields.io/badge/Dependencies-zlib%20%7C%20OpenSSL%203-orange.svg)](#requirements)
+[![Dependencies: zlib](https://img.shields.io/badge/Dependencies-zlib-orange.svg)](#requirements)
 [![Release](https://img.shields.io/github/v/release/Vincenzo1968/vlcPdfTools?color=brightgreen)](https://github.com)
 [![PDF/A-1b Isartor](https://img.shields.io/badge/PDF%2FA--1b%20Isartor-205%2F205%20passed-success.svg)](#validation-and-robustness)
 [![Outperforms Poppler](https://img.shields.io/badge/Text_Extraction-1.4x_Faster_than_Poppler-success.svg)](#performance-benchmark)
@@ -17,7 +17,7 @@ VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). I
 
 ## Project status
 
-**Stable release — version 1.3.6**
+**Stable release — version 1.3.7**
 
 VlcPdfTools is actively maintained. While the core parsing engine, memory safety, and CMap/ToUnicode extraction have been validated against the Isartor PDF/A-1b test suite and multilingual documents, support for complex layouts and non-standard font encodings continues to evolve.
 
