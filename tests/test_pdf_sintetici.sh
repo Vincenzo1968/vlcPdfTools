@@ -190,6 +190,30 @@ body = b"".join(b"0 -14 Td (The quick brown fox jumps over the lazy dog, again a
 build(d + "/layout_title.pdf",
       b"BT /F1 24 Tf 72 740 Td (Big Title Here) Tj /F1 10 Tf 0 -30 Td (Body text starts here.) Tj " + body + b"ET")
 
+# Stray glyphs far outside the page (hidden or clipped text) must not push the whole layout to the right
+build(d + "/layout_stray.pdf",
+      b"BT /F1 12 Tf 72 700 Td (Hello layout text here and there) Tj ET "
+      b"BT /F1 12 Tf -1200 100 Td (x) Tj ET BT /F1 12 Tf 1500 100 Td (y) Tj ET")
+# Two columns of justified-looking text separated by a gutter: --layout must keep them apart
+cols = b"BT /F1 10 Tf "
+for i in range(8):
+    y = 700 - 14 * i
+    cols += b"1 0 0 1 72 %d Tm (left word%d here) Tj 1 0 0 1 172 %d Tm (right word%d here) Tj " % (y, i, y, i)
+cols += b"ET"
+build(d + "/layout_columns.pdf", cols)
+# One justified column: the wide word gaps must stay single spaces (not mistaken for column gutters)
+import random as _rnd
+_rnd.seed(3)
+_words = b"the algorithm searches string pattern characters inspected average linear worst case jumps".split()
+jc = b"BT /F1 10 Tf "
+for i in range(40):
+    x = 72.0
+    y = 700 - 12 * i
+    for w in _rnd.sample(_words * 2, _rnd.randint(6, 9)):
+        jc += b"1 0 0 1 %.2f %d Tm (%s) Tj " % (x, y, w)
+        x += len(w) * 5.0 + _rnd.choice([3, 4, 5, 9, 11, 13])
+jc += b"ET"
+build(d + "/layout_justified.pdf", jc)
 # Text rotated by 90 and 270 degrees (side credits, barcodes): each run on one line, not one glyph per line
 build(d + "/rotated_text.pdf",
       b"BT /F1 12 Tf 72 700 Td (Horizontal line) Tj ET "
@@ -333,6 +357,39 @@ if printf '%s\n' "$lt_out" | grep -Eq '^ *Big Title Here$' && [ ! -s "$WORK/layo
 else
 	echo "FAIL: layout_title"
 	printf '%s\n' "$lt_out" | sed -n '/TEXT EXTRACTED/,$p' | sed 's/^/      /' | head -6
+	FAIL=$((FAIL + 1))
+fi
+
+# --layout: stray glyphs outside the page do not shift the text
+ls_out=$("$EXE" -e="$WORK/layout_stray.pdf" --layout 2>/dev/null | sed 's/[[:space:]]*$//')
+if printf '%s\n' "$ls_out" | grep -Eq '^ {0,12}Hello layout text here and there$'; then
+	echo "PASS: layout_stray"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: layout_stray"
+	printf '%s\n' "$ls_out" | sed -n '/TEXT EXTRACTED/,$p' | cut -c1-120 | sed 's/^/      /' | head -6
+	FAIL=$((FAIL + 1))
+fi
+
+# --layout: two columns with a gutter are not merged with single spaces
+lc_out=$("$EXE" -e="$WORK/layout_columns.pdf" --layout 2>/dev/null | sed 's/[[:space:]]*$//')
+if printf '%s\n' "$lc_out" | grep -Eq 'left word3 here {3,}right word3 here$'; then
+	echo "PASS: layout_columns"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: layout_columns"
+	printf '%s\n' "$lc_out" | sed -n '/TEXT EXTRACTED/,$p' | cut -c1-120 | sed 's/^/      /' | head -6
+	FAIL=$((FAIL + 1))
+fi
+
+# --layout: a justified column keeps single spaces between the words
+lj_out=$("$EXE" -e="$WORK/layout_justified.pdf" --layout 2>/dev/null | sed 's/[[:space:]]*$//')
+if [ -n "$lj_out" ] && ! printf '%s\n' "$lj_out" | sed -n '/TEXT EXTRACTED/,$p' | grep -Eq '[a-z]  +[a-z]'; then
+	echo "PASS: layout_justified"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: layout_justified"
+	printf '%s\n' "$lj_out" | sed -n '/TEXT EXTRACTED/,$p' | cut -c1-120 | sed 's/^/      /' | head -6
 	FAIL=$((FAIL + 1))
 fi
 

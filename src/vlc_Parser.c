@@ -4705,14 +4705,54 @@ static void RenderLayoutPage(Params *pParams)
 
 	double minX = 1e18;
 	double maxX = -1e18;
-	for (size_t i = 0; i < n; i++)
 	{
-		if (arr[i].c == L' ')
-			continue;
-		if (arr[i].col < minX)
-			minX = arr[i].col;
-		if (arr[i].xCoordNext > maxX)
-			maxX = arr[i].xCoordNext;
+		/* Page margins: a few stray glyphs far outside the text (text clipped away, hidden or drawn off the page)
+		 * must not stretch the grid. The left and right limits are the extreme columns that belong to a dense
+		 * group (at least 5 glyphs within 150 points), the isolated ones are ignored here. */
+		double loCol = 1e18;
+		double hiCol = -1e18;
+		double *cols = (double *)malloc(n * sizeof(double));
+		size_t m = 0;
+		if (NULL != cols)
+		{
+			for (size_t i = 0; i < n; i++)
+				if (arr[i].c != L' ')
+					cols[m++] = arr[i].col;
+			qsort(cols, m, sizeof(double), CompareDoubleAsc);
+			if (m >= 5)
+			{
+				for (size_t i = 0; i + 4 < m; i++)
+					if (cols[i + 4] - cols[i] <= 150.0)
+					{
+						loCol = cols[i];
+						break;
+					}
+				for (size_t i = m; i >= 5; i--)
+					if (cols[i - 1] - cols[i - 5] <= 150.0)
+					{
+						hiCol = cols[i - 1];
+						break;
+					}
+			}
+			free(cols);
+		}
+		for (size_t i = 0; i < n; i++)
+		{
+			if (arr[i].c == L' ')
+				continue;
+			if (loCol < 1e17 && (arr[i].col < loCol || arr[i].col > hiCol))
+				continue; /* stray glyph outside the dense area */
+			if (arr[i].col < minX)
+				minX = arr[i].col;
+			if (arr[i].xCoordNext > maxX)
+				maxX = arr[i].xCoordNext;
+		}
+	}
+	if (minX > 1e17)
+	{
+		for (size_t i = 0; i < n; i++)
+			if (arr[i].c != L' ' && arr[i].col < minX)
+				minX = arr[i].col;
 	}
 	if (minX > 1e17)
 		minX = 0.0;
@@ -4881,6 +4921,112 @@ static void RenderLayoutPage(Params *pParams)
 		free(steps);
 	}
 
+	/* Column gutters: x ranges that are empty on many lines of the page (the white corridor between two columns
+	 * of text). The number of lines whose gap covers each point (1 point wide cells) is counted; a word gap
+	 * wider than a normal word space that falls in a corridor crossed by many lines is a column change, not a
+	 * word space, and the next word must be put at its own grid column. */
+	int nGutterCells = (int)(pageSpan) + 2;
+	int *gutterCount = NULL;
+	if (nGutterCells > 1 && nGutterCells < 20000)
+		gutterCount = (int *)calloc((size_t)nGutterCells, sizeof(int));
+	int *glyphCover = NULL;
+	if (NULL != gutterCount)
+		glyphCover = (int *)calloc((size_t)nGutterCells, sizeof(int));
+	if (NULL != gutterCount)
+	{
+		/* The gutter test needs trustworthy glyph extents: when the advance widths of the glyphs are far
+		 * smaller than the character pitch of the page (text scaled or positioned in an unusual way) the gaps
+		 * measured between the glyphs are meaningless, so the columns are not looked for. */
+		double *wds = (double *)malloc(n * sizeof(double));
+		size_t nw = 0;
+		if (NULL != wds)
+		{
+			for (size_t i = 0; i < n; i++)
+				if (arr[i].c != L' ' && arr[i].widthScaled > 0.0)
+					wds[nw++] = arr[i].widthScaled;
+			if (nw > 0)
+			{
+				qsort(wds, nw, sizeof(double), CompareDoubleAsc);
+				if (wds[nw / 2] < pagePitch * 0.5)
+				{
+					free(gutterCount);
+					gutterCount = NULL;
+					free(glyphCover);
+					glyphCover = NULL;
+				}
+			}
+			free(wds);
+		}
+	}
+	/* How many glyphs cover each cell: in a real gutter almost none does, in the word gaps of a justified
+	 * column most of the lines have a letter at the same x */
+	if (NULL != glyphCover)
+	{
+		for (size_t i = 0; i < n; i++)
+		{
+			if (arr[i].c == L' ')
+				continue;
+			int c0 = (int)(arr[i].col - minX);
+			int c1 = (int)(arr[i].xCoordNext - minX);
+			if (c0 < 0)
+				c0 = 0;
+			if (c1 >= nGutterCells)
+				c1 = nGutterCells - 1;
+			for (int c = c0; c <= c1; c++)
+				glyphCover[c]++;
+		}
+	}
+	if (NULL != gutterCount)
+	{
+		double pLineRow = arr[0].row;
+		double pLineMax = (arr[0].Tfs > 1.5) ? arr[0].Tfs : (pagePitch * 2.0);
+		const LayoutGlyph *pPrev = NULL;
+		for (size_t i = 0; i < n; i++)
+		{
+			const LayoutGlyph *g = &arr[i];
+			if (g->c == L' ')
+				continue;
+			double eT = (g->Tfs > 1.5) ? g->Tfs : (pagePitch * 2.0);
+			double rT = (pLineMax > eT) ? pLineMax : eT;
+			double lT = rT * 0.30;
+			if (lT < 2.0)
+				lT = 2.0;
+			double rd = pLineRow - g->row;
+			if (rd < 0.0)
+				rd = -rd;
+			if (pPrev != NULL && rd <= lT)
+			{
+				double x0 = pPrev->xCoordNext;
+				double x1 = g->col;
+				double emP = (g->Tfs > 1.5) ? g->Tfs : 0.0;
+				{
+					double wP = (pPrev->widthScaled > g->widthScaled) ? pPrev->widthScaled : g->widthScaled;
+					if (wP * 2.0 > emP)
+						emP = wP * 2.0;
+				}
+				if (x1 - x0 >= pagePitch * 1.8 && x1 - x0 >= emP * 0.8)
+				{
+					int c0 = (int)(x0 - minX);
+					int c1 = (int)(x1 - minX);
+					if (c0 < 0)
+						c0 = 0;
+					if (c1 >= nGutterCells)
+						c1 = nGutterCells - 1;
+					for (int c = c0; c <= c1; c++)
+						gutterCount[c]++;
+				}
+				if (eT > pLineMax)
+					pLineMax = eT;
+			}
+			else
+			{
+				pLineRow = g->row;
+				pLineMax = eT;
+			}
+			pPrev = g;
+		}
+	}
+
 	double lineRow = arr[0].row;
 	double lineMaxEffTfs = (arr[0].Tfs > 1.5) ? arr[0].Tfs : (pagePitch * 2.0);
 	int curGridCol = 0;
@@ -4976,7 +5122,21 @@ static void RenderLayoutPage(Params *pParams)
 				int bCrossedMidColumn = (prevVisible->col < pageMidX && g->col >= pageMidX &&
 										 xGap >= pagePitch * 1.5 && (targetCol - curGridCol) >= 4);
 
-				if (xGap <= colJumpThresh && !bCrossedMidColumn)
+				int bInGutter = 0;
+				double emG = (g->Tfs > 1.5) ? g->Tfs : 0.0;
+				{
+					double wG = (prevVisible->widthScaled > g->widthScaled) ? prevVisible->widthScaled : g->widthScaled;
+					if (wG * 2.0 > emG)
+						emG = wG * 2.0;
+				}
+				if (NULL != gutterCount && xGap >= pagePitch * 1.8 && xGap >= emG * 0.8)
+				{
+					int cMid = (int)(((prevVisible->xCoordNext + g->col) * 0.5) - minX);
+					if (cMid >= 0 && cMid < nGutterCells && gutterCount[cMid] >= 8 && (NULL == glyphCover || glyphCover[cMid] <= gutterCount[cMid] * 2))
+						bInGutter = 1;
+				}
+
+				if (xGap <= colJumpThresh && !bCrossedMidColumn && !bInGutter)
 				{
 					targetCol = curGridCol + 1;
 				}
@@ -5033,6 +5193,9 @@ static void RenderLayoutPage(Params *pParams)
 		curGridCol++;
 		prevVisible = g;
 	}
+
+	free(gutterCount);
+	free(glyphCover);
 }
 
 int VlRbtOnTraverseFunc(void *pCurrNode)
