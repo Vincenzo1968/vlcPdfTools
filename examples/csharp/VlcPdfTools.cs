@@ -20,6 +20,13 @@ namespace VlcPdfTools
         Contains = 3    // ... contains it
     }
 
+    public enum DehyphenateMode
+    {
+        None = 0,
+        Soft = 1,
+        All = 2
+    }
+
     public enum Status
     {
         Ok = 0, InvalidArgument = 1, OutOfMemory = 2, FileOpen = 3, NotAPdf = 4, Corrupted = 5,
@@ -157,6 +164,7 @@ namespace VlcPdfTools
         public void SetPageRange(int first, int last) => Check(Native.vlcpdf_SetPageRange(_ctx, first, last));
         public void SetSortGlyphsByRow(bool on) => Check(Native.vlcpdf_SetOptionInt(_ctx, 1, on ? 1 : 0));
         public void SetLayout(bool on) => Check(Native.vlcpdf_SetOptionInt(_ctx, 5, on ? 1 : 0));
+        public void SetDehyphenateMode(DehyphenateMode mode) => Check(Native.vlcpdf_SetOptionInt(_ctx, 6, (long)mode));
         // With the partial modes OnWordFound receives the word of the text that matches, not the word searched.
         public void SetMatchMode(MatchMode mode) => Check(Native.vlcpdf_SetOptionInt(_ctx, 4, (long)mode));
 

@@ -84,6 +84,8 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'--layout' (optional)                Maintain (as best as possible) the original physical layout of the text (like pdftotext -layout)\n");
 	wprintf(L"\n");
+	wprintf(L"'--dehyphenate=MODE' (optional)      With '-e' (and without '--layout'), handle end-of-line hyphens: 'none' (default), 'soft', or 'all'\n");
+	wprintf(L"\n");
 	wprintf(L"'-w, --words' (optional)             Specifies words to search\n");
 	wprintf(L"   Arguments for option '-w, --words': exactly 1(string) containing one on more words to search, separated by space character\n");
 	wprintf(L"\n");
@@ -322,6 +324,31 @@ readlongname:
 		else if (wcsncmp(szName, L"layout", CLI_MAX_STR) == 0)
 		{
 			pParams->bLayout = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"dehyphenate", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"dehyphenate");
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--dehyphenate' requires '=none|soft|all'\n\n");
+				goto uscita;
+			}
+			const wchar_t *v = &pwszOption[idxEq + 1];
+			pParams->bDehyphenate = 1;
+			if (wcscmp(v, L"none") == 0)
+				pParams->nDehyphenateMode = VLCPDF_DEHYPHENATE_NONE;
+			else if (wcscmp(v, L"soft") == 0)
+				pParams->nDehyphenateMode = VLCPDF_DEHYPHENATE_SOFT;
+			else if (wcscmp(v, L"all") == 0)
+				pParams->nDehyphenateMode = VLCPDF_DEHYPHENATE_ALL;
+			else
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid '--dehyphenate' value (expected none, soft, or all)\n\n");
+				goto uscita;
+			}
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"prefix", CLI_MAX_STR) == 0)
@@ -707,6 +734,25 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	if (!(pParams->bOptVersionOrHelp) && (pParams->szPath[0] == '\0' && pParams->szWords[0] != '\0'))
 	{
 		wprintf(L"\n\nError: the folder containing the pdf files must be specified with the option '-p (--path)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bDehyphenate && pParams->szFilePdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--dehyphenate' can only be used with '-e (--extracttextfrom)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bDehyphenate && pParams->bLayout)
+	{
+		wprintf(L"\n\nError: '--dehyphenate' cannot be combined with '--layout'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bDehyphenate &&
+		(pParams->bPdfInfo || pParams->bQdf || pParams->showObject > 0 || pParams->bListImages || pParams->bExtractImages))
+	{
+		wprintf(L"\n\nError: '--dehyphenate' can only be used for text extraction with '-e (--extracttextfrom)'\n\n");
 		return 0;
 	}
 

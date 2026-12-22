@@ -172,8 +172,17 @@ typedef enum vlcpdf_Option
 	VLCPDF_OPT_SHOW_WARNINGS = 3,   
 	VLCPDF_OPT_MATCH_MODE    = 4,   // How search terms are matched: a vlcpdf_MatchMode value (CLI: --prefix, --suffix, --contains)
 	VLCPDF_OPT_LAYOUT        = 5,   // Maintain original physical layout (like pdftotext -layout): 0 or 1
+	VLCPDF_OPT_DEHYPHENATE   = 6,   // End-of-line hyphen handling: a vlcpdf_DehyphenateMode value (CLI: --dehyphenate=none|soft|all)
 	VLCPDF_OPT_FORCE_INT32 = 0x7fffffff
 } vlcpdf_Option;
+
+typedef enum vlcpdf_DehyphenateMode
+{
+	VLCPDF_DEHYPHENATE_NONE = 0,
+	VLCPDF_DEHYPHENATE_SOFT = 1,
+	VLCPDF_DEHYPHENATE_ALL  = 2,
+	VLCPDF_DEHYPHENATE_FORCE_INT32 = 0x7fffffff
+} vlcpdf_DehyphenateMode;
 
 typedef enum vlcpdf_MatchMode
 {

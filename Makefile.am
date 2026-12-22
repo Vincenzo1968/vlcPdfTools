@@ -27,6 +27,7 @@ EXTRA_DIST = \
     tests/test_cmap_unicode.sh \
     tests/test_regressioni_cjk.sh \
     tests/test_inspect_qdf.sh tests/test_extract_images.sh \
+    tests/test_dehyphenate.sh \
     tests/test_ricerca_parziale.sh \
     tests/test_isartor.sh \
     tests/benchmark_pdftotext.sh \

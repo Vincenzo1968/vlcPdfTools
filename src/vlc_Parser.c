@@ -9706,6 +9706,46 @@ static void InsertSingleCharToTst(Params *pParams, wchar_t c)
 	pParams->idxCurrentWordChar = nSavedIdx;
 }
 
+static int IsDehyphenateChar(wchar_t c, int mode)
+{
+	if (mode == VLCPDF_DEHYPHENATE_NONE)
+	{
+		return 0;
+	}
+	if (c == 0x00AD)
+	{
+		return 1;
+	}
+	if (mode == VLCPDF_DEHYPHENATE_ALL && (c == L'-' || c == 0x2010 || c == 0x2011))
+	{
+		return 1;
+	}
+	return 0;
+}
+
+static size_t FindLineBreakAfterHyphen(const wchar_t *pText, size_t len, size_t idxHyphen)
+{
+	size_t j = idxHyphen + 1;
+	while (j < len && (pText[j] == L' ' || pText[j] == L'\t'))
+	{
+		j++;
+	}
+	if (j < len && pText[j] == L'\r')
+	{
+		j++;
+		if (j < len && pText[j] == L'\n')
+		{
+			j++;
+		}
+		return j;
+	}
+	if (j < len && pText[j] == L'\n')
+	{
+		return j + 1;
+	}
+	return 0;
+}
+
 int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 {
 	int retValue = 1;
@@ -9881,9 +9921,56 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 		if (NULL != pOut)
 		{
+			int dehyphenMode = (!pParams->bLayout) ? pParams->nDehyphenateMode : VLCPDF_DEHYPHENATE_NONE;
+			size_t deferredNewlines = 0;
+
 			for (k = 0; k < pParams->TextLength; k++)
 			{
 				c = pParams->pText[k];
+
+				// End-of-line dehyphenation (active only when --dehyphenate is set and --layout is off)
+				if (dehyphenMode != VLCPDF_DEHYPHENATE_NONE && pParams->nOctalFilterState == 0)
+				{
+					if (deferredNewlines > 0 && (c == L' ' || c == L'\t' || c == L'\n' || c == L'\r'))
+					{
+						while (deferredNewlines > 0)
+						{
+							pOut[nOut++] = L'\n';
+							deferredNewlines--;
+						}
+						if (c == L' ' || c == L'\t')
+						{
+							continue;
+						}
+					}
+
+					if (IsDehyphenateChar(c, dehyphenMode))
+					{
+						size_t nextLineIdx = FindLineBreakAfterHyphen(pParams->pText, (size_t)pParams->TextLength, k);
+
+						if (nextLineIdx > 0 && nOut > 0 && iswalpha(pOut[nOut - 1]))
+						{
+							size_t nextWordIdx = nextLineIdx;
+							while (nextWordIdx < (size_t)pParams->TextLength &&
+								   (pParams->pText[nextWordIdx] == L' ' || pParams->pText[nextWordIdx] == L'\t'))
+							{
+								nextWordIdx++;
+							}
+
+							if (nextWordIdx < (size_t)pParams->TextLength && iswlower(pParams->pText[nextWordIdx]))
+							{
+								deferredNewlines++;
+								k = nextWordIdx - 1;
+								continue;
+							}
+						}
+
+						if (c == 0x00AD)
+						{
+							continue;
+						}
+					}
+				}
 
 				// PULISHING CONTROL CHARACTERISTICS:
 				// excludes all characters from 0x00 to 0x1F, MA preserves
@@ -9950,6 +10037,12 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 					if (!bSkipWrite)
 						pOut[nOut++] = c;
 				}
+			}
+
+			while (deferredNewlines > 0)
+			{
+				pOut[nOut++] = L'\n';
+				deferredNewlines--;
 			}
 
 			if (NULL != pParams->pfnPageText)

@@ -346,6 +346,7 @@ int main(int argc, char **argv)
 		VLCPDF_OK != vlcpdf_SetPageRange(ctx, cliOptions.fromPage, cliOptions.toPage) ||
 		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_SORT_GLYPHS, cliOptions.bSortGlyphs) ||
 		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_LAYOUT, cliOptions.bLayout) ||
+		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_DEHYPHENATE, cliOptions.nDehyphenateMode) ||
 		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_SHOW_ERRORS, cliOptions.bShowErrors) ||
 		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_SHOW_WARNINGS, cliOptions.bShowWarnings) ||
 		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_MATCH_MODE,

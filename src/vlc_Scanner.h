@@ -725,6 +725,7 @@ typedef struct tagParams
 	int bNoSubDirs;
 	int nSortGlyphs;
 	int bLayout;
+	int nDehyphenateMode;
 	size_t nLayoutTextCap;
 	void *pLayoutGlyphs;
 	size_t nLayoutGlyphCount;

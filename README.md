@@ -139,6 +139,14 @@ Write the extracted text to a file:
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --outputfile="extracted.txt"
 ```
 
+Rejoin words split across lines by end-of-line hyphens (`--dehyphenate=MODE` with `none` [default], `soft` for soft hyphens `U+00AD` only, or `all` for both soft and standard hyphens; valid only with `--extracttextfrom` and mutually exclusive with `--layout`):
+
+```sh
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --dehyphenate=all
+```
+
+In the library, the same behavior is controlled via `VLCPDF_OPT_DEHYPHENATE` (`VLCPDF_DEHYPHENATE_NONE`, `VLCPDF_DEHYPHENATE_SOFT`, `VLCPDF_DEHYPHENATE_ALL`) with `vlcpdf_SetOptionInt()`.
+
 ### Search a PDF file
 
 ```sh

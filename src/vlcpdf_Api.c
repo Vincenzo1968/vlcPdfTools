@@ -164,6 +164,7 @@ vlcpdf_Context *VLCPDF_CALL vlcpdf_CreateContext(void)
 	ctx->params.bNoSubDirs = 0;
 	ctx->params.nSortGlyphs = SORT_GLYPHS_BY_APPEARANCE;
 	ctx->params.bLayout = 0;
+	ctx->params.nDehyphenateMode = VLCPDF_DEHYPHENATE_NONE;
 	ctx->params.szOutputFile[0] = '\0';
 	ctx->params.fpOutput = NULL;
 	ctx->params.fpErrors = NULL; // The log file, if needed, belongs to the caller (message callback)
@@ -379,7 +380,25 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetOptionInt(vlcpdf_Context *ctx, vlcpdf_Option
 		ctx->params.nSortGlyphs = value ? SORT_GLYPHS_BY_ROW : SORT_GLYPHS_BY_APPEARANCE;
 		return VLCPDF_OK;
 	case VLCPDF_OPT_LAYOUT:
+		if (value && ctx->params.nDehyphenateMode != VLCPDF_DEHYPHENATE_NONE)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "layout and dehyphenate options cannot be combined");
+			return VLCPDF_ERR_INVALID_ARGUMENT;
+		}
 		ctx->params.bLayout = value ? 1 : 0;
+		return VLCPDF_OK;
+	case VLCPDF_OPT_DEHYPHENATE:
+		if (value < VLCPDF_DEHYPHENATE_NONE || value > VLCPDF_DEHYPHENATE_ALL)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "invalid dehyphenate mode %lld", (long long)value);
+			return VLCPDF_ERR_INVALID_ARGUMENT;
+		}
+		if (value != VLCPDF_DEHYPHENATE_NONE && ctx->params.bLayout)
+		{
+			snprintf(ctx->szLastError, sizeof(ctx->szLastError), "dehyphenate and layout options cannot be combined");
+			return VLCPDF_ERR_INVALID_ARGUMENT;
+		}
+		ctx->params.nDehyphenateMode = (int)value;
 		return VLCPDF_OK;
 	case VLCPDF_OPT_SHOW_ERRORS:
 		ctx->params.bShowErrors = value ? 1 : 0;
