@@ -214,6 +214,9 @@ for i in range(40):
         x += len(w) * 5.0 + _rnd.choice([3, 4, 5, 9, 11, 13])
 jc += b"ET"
 build(d + "/layout_justified.pdf", jc)
+# Drop cap: a lone uppercase letter line followed by a lowercase line is joined ("L" + "a flat" -> "La flat")
+build(d + "/dropcap.pdf",
+	b"BT /F1 12 Tf 50 250 Td (Titolo) Tj 0 -20 Td (L) Tj 0 -14 Td (a flat tax) Tj 0 -14 Td (seguita) Tj 0 -20 Td (C) Tj 0 -14 Td (on il via) Tj 0 -20 Td <C8> Tj 0 -14 Td (passato poco) Tj 0 -20 Td (I) Tj 0 -14 Td (presidenti di) Tj 0 -20 Td (A) Tj 0 -14 Td (Maiuscola) Tj ET")
 # Text rotated by 90 and 270 degrees (side credits, barcodes): each run on one line, not one glyph per line
 build(d + "/rotated_text.pdf",
       b"BT /F1 12 Tf 72 700 Td (Horizontal line) Tj ET "
@@ -379,6 +382,17 @@ if printf '%s\n' "$lc_out" | grep -Eq 'left word3 here {3,}right word3 here$'; t
 else
 	echo "FAIL: layout_columns"
 	printf '%s\n' "$lc_out" | sed -n '/TEXT EXTRACTED/,$p' | cut -c1-120 | sed 's/^/      /' | head -6
+	FAIL=$((FAIL + 1))
+fi
+
+# Drop cap joined by default; a lone letter before an uppercase line stays alone
+dc_out=$("$EXE" -e="$WORK/dropcap.pdf" 2>/dev/null)
+if printf '%s\n' "$dc_out" | grep -qx 'La flat tax' && printf '%s\n' "$dc_out" | grep -qx 'Con il via' && printf '%s\n' "$dc_out" | grep -qx 'passato poco' && printf '%s\n' "$dc_out" | grep -qx 'presidenti di' && printf '%s\n' "$dc_out" | grep -qx 'A'; then
+	echo "PASS: dropcap"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: dropcap"
+	printf '%s\n' "$dc_out" | sed -n '/TEXT EXTRACTED/,$p' | head -8 | sed 's/^/      /'
 	FAIL=$((FAIL + 1))
 fi
 

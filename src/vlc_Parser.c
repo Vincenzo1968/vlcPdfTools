@@ -10045,6 +10045,41 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 				deferredNewlines--;
 			}
 
+			// Drop caps: a line made of a single uppercase letter followed by a line starting with a
+			// lowercase letter ("L" / "a flat tax...") is joined into one word ("La flat tax...").
+			if (!pParams->bLayout)
+			{
+				size_t r, w = 0;
+
+				for (r = 0; r < nOut; r++)
+				{
+					int bLineStart = (0 == w || L'\n' == pOut[w - 1]);
+
+					pOut[w++] = pOut[r];
+
+					// A, E, I, O, È are also whole words in Italian ("I presidenti"): never join them, it would be ambiguous.
+					if (bLineStart && iswupper(pOut[w - 1]) && L'A' != pOut[w - 1] && L'E' != pOut[w - 1] && L'I' != pOut[w - 1] &&
+						L'O' != pOut[w - 1] && 0x00C8 != pOut[w - 1])
+					{
+						size_t q = r + 1;
+
+						while (q < nOut && (L' ' == pOut[q] || L'\t' == pOut[q]))
+							q++;
+						if (q < nOut && L'\r' == pOut[q])
+							q++;
+						if (q < nOut && L'\n' == pOut[q])
+						{
+							q++;
+							while (q < nOut && (L' ' == pOut[q] || L'\t' == pOut[q]))
+								q++;
+							if (q < nOut && iswlower(pOut[q]))
+								r = q - 1;
+						}
+					}
+				}
+				nOut = w;
+			}
+
 			if (NULL != pParams->pfnPageText)
 			{
 				size_t nUtf8Len = 0;
