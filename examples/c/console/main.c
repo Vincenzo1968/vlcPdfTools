@@ -326,7 +326,8 @@ int main(int argc, char **argv)
 #endif
 
 	CliOptions cliOptions;
-	CliOutput cliOutput = {NULL, NULL};
+	CliOutput cliOutput;
+	memset(&cliOutput, 0, sizeof(cliOutput));
 
 	vlcpdf_Context *ctx = NULL;
 	vlcpdf_Status status;

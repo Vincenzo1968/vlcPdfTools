@@ -272,6 +272,10 @@ build(d + "/rotated_text.pdf",
       b"BT /F1 9 Tf 0 1 -1 0 40 100 Tm (Vertical credit text) Tj ET "
       b"BT /F1 12 Tf 1 0 0 1 72 650 Tm (Another horizontal line) Tj ET "
       b"BT /F1 9 Tf 0 -1 1 0 560 600 Tm (Top to bottom text) Tj ET")
+# Oblique rotated text (arbitrary angle via cm): lines keep words and newlines intact
+build(d + "/oblique_rotated.pdf",
+      b"0.96 0.25 -0.25 0.96 0 0 cm "
+      b"BT /F1 48 Tf 48 TL 1 0 0 1 270 240 Tm (Text and graphics) Tj T* (transforms combined) Tj T* (with newlines) Tj ET")
 
 # ExtGState with /Font [object size]: 'gs' changes the current font
 def build_gs(path, gsdict, content):
@@ -395,6 +399,7 @@ else
 	echo "FAIL: form_twice"; echo "    output obtained:"; printf '%s\n' "$out" | sed -n '/TEXT EXTRACTED/,$p' | sed 's/^/      /' | head -8; FAIL=$((FAIL + 1))
 fi
 check rotated_text      "TEXT EXTRACTED FROM PAGE 1:" "Horizontal line" "Vertical credit text" "Another horizontal line" "Top to bottom text"
+check oblique_rotated   "TEXT EXTRACTED FROM PAGE 1:" "Text and graphics" "transforms combined" "with newlines"
 check gs_font          "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_real     "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"
 check gs_font_key_first "TEXT EXTRACTED FROM PAGE 1:" "one" "two" "three"

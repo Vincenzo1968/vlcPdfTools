@@ -6505,6 +6505,18 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 					keyNextRow = keyRow;
 					pParams->myRedBlackTreeData.widthScaled = devAdvance;
 				}
+				else if (rb != 0.0 && fabs(rb) > 0.02 * fabs(ra) && thTfs != 0.0)
+				{
+					// Oblique rotated text: project coordinates onto the rotated text frame
+					// so glyphs along the same angled line share the same row coordinate.
+					double lenR = sqrt(ra * ra + rb * rb);
+					double devAdvance = fabs(Tx * lenR / thTfs);
+					keyCol = (ra * xCoordCurrent + rb * yCoordCurrent) / lenR;
+					keyRow = -10000.0 + (-rb * xCoordCurrent + ra * yCoordCurrent) / lenR;
+					keyNextCol = keyCol + devAdvance;
+					keyNextRow = keyRow;
+					pParams->myRedBlackTreeData.widthScaled = devAdvance;
+				}
 			}
 
 			pParams->myRedBlackTreeKey.row = keyRow;
