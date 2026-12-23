@@ -4,10 +4,11 @@ Priority: optional
 Maintainer: Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>
 Build-Depends:
  debhelper-compat (= 13),
+ python3 <!nocheck>,
 Standards-Version: 4.6.2
 Homepage: https://github.com/Vincenzo1968/vlcPdfTools
 Vcs-Browser: https://github.com/Vincenzo1968/vlcPdfTools
-Vcs-Git: https://github.com
+Vcs-Git: https://https://github.com
 Rules-Requires-Root: no
 
 Package: libvlcpdftools0
