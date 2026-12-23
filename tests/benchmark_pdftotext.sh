@@ -52,7 +52,25 @@ else
     exit 1
 fi
 
-if ! command -v pdftotext >/dev/null 2>&1; then
+# Individuazione automatica della versione più recente di pdftotext nel PATH
+PDFTOTEXT_BIN=""
+PDFTOTEXT_VER=""
+while IFS= read -r dir; do
+    [ -d "$dir" ] || continue
+    for cand in "$dir"/pdftotext*; do
+        [ -f "$cand" ] && [ -x "$cand" ] || continue
+        ver=$("$cand" -v 2>&1 | awk '/pdftotext version/ {print $3; exit}')
+        [ -z "$ver" ] && continue
+        if [ -z "$PDFTOTEXT_VER" ] || [ "$(printf '%s\n%s\n' "$PDFTOTEXT_VER" "$ver" | sort -V | tail -n1)" = "$ver" ]; then
+            if [ "$ver" != "$PDFTOTEXT_VER" ] || [ "$(basename "$cand")" = "pdftotext" ]; then
+                PDFTOTEXT_VER="$ver"
+                PDFTOTEXT_BIN="$cand"
+            fi
+        fi
+    done
+done < <(printf '%s\n' "$PATH" | tr ':' '\n')
+
+if [ -z "$PDFTOTEXT_BIN" ]; then
     echo "Errore: 'pdftotext' non trovato. Installa poppler-utils."
     exit 1
 fi
@@ -76,9 +94,9 @@ fi
 
 CPU_COUNT=$(nproc 2>/dev/null || echo 1)
 if [ -n "$MAX_PAGES" ]; then
-    echo "File PDF trovati: $TOTAL_FILES | CPU: $CPU_COUNT | Limite pagine: prime $MAX_PAGES"
+    echo "File PDF trovati: $TOTAL_FILES | CPU: $CPU_COUNT | Limite pagine: prime $MAX_PAGES | pdftotext: v$PDFTOTEXT_VER ($PDFTOTEXT_BIN)"
 else
-    echo "File PDF trovati: $TOTAL_FILES | CPU: $CPU_COUNT | Limite pagine: tutte"
+    echo "File PDF trovati: $TOTAL_FILES | CPU: $CPU_COUNT | Limite pagine: tutte | pdftotext: v$PDFTOTEXT_VER ($PDFTOTEXT_BIN)"
 fi
 
 # Directory temporanea per log e output
@@ -177,7 +195,7 @@ for file in "${PDF_FILES[@]}"; do
 
     TIME_OUT="$TMP_DIR/time_pdf.txt"
     START_NS=$(date +%s%N)
-    /usr/bin/time -v -o "$TIME_OUT" pdftotext "${PDF_PAGE_ARGS[@]}" "$file" - >/dev/null 2>&1
+    /usr/bin/time -v -o "$TIME_OUT" "$PDFTOTEXT_BIN" "${PDF_PAGE_ARGS[@]}" "$file" - >/dev/null 2>&1
     EXIT_CODE=$?
     END_NS=$(date +%s%N)
 
