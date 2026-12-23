@@ -189,6 +189,52 @@ static int VLCPDF_CALL MyConsolePasswordCallback(void *pUser,
 // make
 // sudo make install
 
+// Ricerca di una stringa in un buffer non terminato da NUL.
+static int CliBufContains(const unsigned char *data, size_t len, const char *needle)
+{
+	size_t n = strlen(needle);
+	size_t i;
+
+	if (n == 0 || len < n)
+		return 0;
+	for (i = 0; i + n <= len; i++)
+	{
+		if (data[i] == (unsigned char)needle[0] && memcmp(data + i, needle, n) == 0)
+			return 1;
+	}
+	return 0;
+}
+
+// Dump esadecimale (16 byte per riga, offset a sinistra, colonna ASCII a destra).
+static int CliHexDump(CliOutput *pOut, FILE *fp, const unsigned char *data, size_t len)
+{
+	size_t pos = 0;
+
+	while (pos < len)
+	{
+		size_t n = len - pos < 16 ? len - pos : 16;
+		size_t i;
+
+		fprintf(fp, "%08lx ", (unsigned long)(pOut->hexOffset + pos));
+		for (i = 0; i < 16; i++)
+		{
+			if (i == 8)
+				fputc(' ', fp);
+			if (i < n)
+				fprintf(fp, " %02x", data[pos + i]);
+			else
+				fputs("   ", fp);
+		}
+		fputs("  |", fp);
+		for (i = 0; i < n; i++)
+			fputc((data[pos + i] >= 32 && data[pos + i] < 127) ? data[pos + i] : '.', fp);
+		fputs("|\n", fp);
+		pos += n;
+	}
+	pOut->hexOffset += len;
+	return 1;
+}
+
 static int VLCPDF_CALL CliOnObjectData(void *user_data,
 									   const char *file_path,
 									   int32_t obj_num,
@@ -201,13 +247,51 @@ static int VLCPDF_CALL CliOnObjectData(void *user_data,
 
 	CLI_UNUSED(file_path);
 	CLI_UNUSED(obj_num);
-	CLI_UNUSED(is_stream);
 
-	if (NULL != data && byte_len > 0)
+	if (NULL == data || 0 == byte_len)
+		return 1;
+
+	if (!is_stream)
 	{
-		if (fwrite(data, 1, byte_len, fp) != byte_len)
-			return 0;
+		// Testo del dizionario/oggetto: i vecchi PDF usano il solo '\r' come fine riga, che nel terminale
+		// sovrascrive la riga. Il '\r' isolato diventa '\n' (solo qui, mai negli stream).
+		size_t i;
+
+		if (NULL != pOut)
+		{
+			static const char *const imgFilters[] = {"/DCTDecode", "/JPXDecode", "/CCITTFaxDecode", "/JBIG2Decode"};
+			size_t f;
+
+			for (f = 0; f < sizeof(imgFilters) / sizeof(imgFilters[0]); f++)
+			{
+				if (CliBufContains(data, byte_len, imgFilters[f]))
+					pOut->pszImgFilter = imgFilters[f] + 1;
+			}
+		}
+
+		for (i = 0; i < byte_len; i++)
+		{
+			unsigned char c = data[i];
+
+			if ('\r' == c && !(i + 1 < byte_len && '\n' == data[i + 1]))
+				c = '\n';
+			if (fputc(c, fp) == EOF)
+				return 0;
+		}
+		return 1;
 	}
+
+	if (NULL != pOut && NULL != pOut->pszImgFilter && !pOut->bRawStream)
+	{
+		fprintf(stderr, "Note: filter %s is not decoded by this program, showing the raw bytes%s\n",
+				pOut->pszImgFilter, pOut->bHexStream ? "." : "; use --hex-stream for a hex dump.");
+	}
+
+	if (NULL != pOut && pOut->bHexStream)
+		return CliHexDump(pOut, fp, data, byte_len);
+
+	if (fwrite(data, 1, byte_len, fp) != byte_len)
+		return 0;
 	return 1;
 }
 
@@ -395,6 +479,8 @@ int main(int argc, char **argv)
 	else if (cliOptions.showObject > 0)
 	{
 		fflush(stdout);
+		cliOutput.bHexStream = cliOptions.bHexStream;
+		cliOutput.bRawStream = cliOptions.bRawStream;
 		status = vlcpdf_GetObject(ctx, cliOptions.szFilePdf, cliOptions.showObject, cliOptions.bRawStream ? 0 : 1, CliOnObjectData, &cliOutput);
 		fflush(stdout);
 	}

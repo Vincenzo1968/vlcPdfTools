@@ -41,7 +41,7 @@ VlcPdfTools is a structural text parser, not a PDF page renderer or an OCR appli
 - Native, clean handling of bidirectional (Bidi) text for RTL languages without invisible control-character pollution.
 - Accurate reconstruction of complex scripts (e.g., Indic ligatures, Arabic lam-alef connections).
 - Inspect PDF header version, `xref` type, `trailer` entries, encryption algorithm/permissions (even on encrypted PDFs without a password), and `/Info` metadata (`--info`).
-- Extract and inspect individual indirect objects (including objects compressed inside `/ObjStm`), automatically decoding streams or keeping them raw (`--show-object=N`, `--raw-stream`).
+- Extract and inspect individual indirect objects (including objects compressed inside `/ObjStm`), automatically decoding streams or keeping them raw (`--show-object=N`, `--raw-stream`, `--hex-stream`).
 - Export an entire PDF document in human-readable QDF mode with decoded streams, updated `/Length` entries, and a recalculated byte-exact `xref` table (`--qdf`).
 - List embedded raster images with resolution, color space, encoding, object ID, and effective PPI (`--list-images`), or extract them in native/lossless formats (`--extract-images`, `--img-format=all|png|j|ppm`).
 
@@ -218,14 +218,18 @@ XRef Type      : Cross-Reference Stream (obj 22, offset 9933)
 Encrypted      : no
 ```
 
-**2. Single indirect object inspection (`--show-object=N` and `--raw-stream`)**
+**2. Single indirect object inspection (`--show-object=N`, `--raw-stream`, `--hex-stream`)**
 
 Extract and display any indirect object by 1-based object number (including objects compressed inside `/ObjStm` containers). Streams are decrypted and decompressed automatically unless `--raw-stream` is passed:
 
 ```bash
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3 --raw-stream
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3 --hex-stream
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3 --raw-stream --hex-stream
 ```
+
+`--hex-stream` (valid only with `--show-object`) prints the stream as a hex dump (offset, 16 bytes per line, ASCII column). It dumps the decoded stream; combined with `--raw-stream` it dumps the bytes exactly as stored in the file. Supported stream filters are `FlateDecode`, `LZWDecode`, `ASCII85Decode`, `ASCIIHexDecode` and `RunLengthDecode`. Image streams (`DCTDecode`, `JPXDecode`, `CCITTFaxDecode`, `JBIG2Decode`) are always shown as stored: the program prints a note on stderr, and `--hex-stream` is the way to inspect them. Old line endings (a lone `\r`) in the object text are printed as new lines.
 
 **3. Full QDF export (`--qdf`)**
 

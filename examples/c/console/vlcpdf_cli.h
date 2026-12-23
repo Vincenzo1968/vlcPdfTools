@@ -56,6 +56,7 @@ typedef struct tagCliOptions
 	int toPage;
 	int showObject;		// --show-object=N (0 = disattivato, >= 1 = numero oggetto)
 	int bRawStream;		// --raw-stream: non decodificare/decomprimere lo stream
+	int bHexStream;		// --hex-stream: con --show-object, stampa lo stream come dump esadecimale
 	int bQdf;			// --qdf: esporta l'intero PDF in formato QDF
 	int bPdfInfo;		// --info: mostra informazioni su trailer, cifratura e metadati
 	int bListImages;	// --list-images: elenca le immagini incorporati (come pdfimages -list)
@@ -89,6 +90,11 @@ typedef struct tagCliOutput
 {
 	FILE *fpOutput; // file di -o (NULL = solo video)
 	FILE *fpErrors; // log degli errori, aperto al primo messaggio
+	// Solo per --show-object (azzerati dall'inizializzazione di main):
+	int bHexStream;			  // --hex-stream
+	int bRawStream;			  // --raw-stream
+	const char *pszImgFilter; // filtro immagine trovato nel dizionario (lo stream non viene decodificato)
+	size_t hexOffset;		  // offset corrente del dump esadecimale
 } CliOutput;
 
 void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char *pszFile, const char *pszMessage);

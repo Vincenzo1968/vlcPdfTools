@@ -111,6 +111,8 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'--raw-stream' (optional)            With '--show-object=N' or '--qdf', keep streams raw instead of decoding/decompressing them\n");
 	wprintf(L"\n");
+	wprintf(L"'--hex-stream' (optional)            With '--show-object=N', print the stream as a hex dump (decoded, or raw with '--raw-stream')\n");
+	wprintf(L"\n");
 	wprintf(L"'--list-images' (optional)           With '-e', list embedded images and their metadata (like Poppler pdfimages -list)\n");
 	wprintf(L"\n");
 	wprintf(L"'--extract-images' (optional)        With '-e' and '-o=PREFIX', extract embedded images (like Poppler pdfimages)\n");
@@ -379,6 +381,11 @@ readlongname:
 		else if (wcsncmp(szName, L"raw-stream", CLI_MAX_STR) == 0)
 		{
 			pParams->bRawStream = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"hex-stream", CLI_MAX_STR) == 0)
+		{
+			pParams->bHexStream = 1;
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"qdf", CLI_MAX_STR) == 0)
@@ -807,6 +814,12 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	if (!(pParams->bOptVersionOrHelp) && pParams->bRawStream && pParams->showObject <= 0 && !(pParams->bQdf))
 	{
 		wprintf(L"\n\nError: '--raw-stream' requires '--show-object=N' or '--qdf'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bHexStream && pParams->showObject <= 0)
+	{
+		wprintf(L"\n\nError: '--hex-stream' requires '--show-object=N'\n\n");
 		return 0;
 	}
 

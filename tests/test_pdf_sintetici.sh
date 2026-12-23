@@ -201,6 +201,13 @@ for i in range(8):
     cols += b"1 0 0 1 72 %d Tm (left word%d here) Tj 1 0 0 1 172 %d Tm (right word%d here) Tj " % (y, i, y, i)
 cols += b"ET"
 build(d + "/layout_columns.pdf", cols)
+# Same two columns with a narrow gutter (12 pt font): at least 3 spaces between the columns
+cols2 = b"BT /F1 12 Tf "
+for i in range(10):
+    y = 700 - 14 * i
+    cols2 += b"1 0 0 1 72 %d Tm (left word%d here) Tj 1 0 0 1 172 %d Tm (right word%d here) Tj " % (y, i, y, i)
+cols2 += b"ET"
+build(d + "/layout_columns_narrow.pdf", cols2)
 # One justified column: the wide word gaps must stay single spaces (not mistaken for column gutters)
 import random as _rnd
 _rnd.seed(3)
@@ -214,6 +221,48 @@ for i in range(40):
         x += len(w) * 5.0 + _rnd.choice([3, 4, 5, 9, 11, 13])
 jc += b"ET"
 build(d + "/layout_justified.pdf", jc)
+# --show-object: RunLengthDecode / ASCIIHexDecode streams, old "\\r" line endings, image stream next to them
+def build_objs(path, objs, nl=b"\n"):
+    out = b"%PDF-1.4" + nl
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj" % i + nl + o + nl + b"endobj" + nl
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for o in offs:
+        out += b"%010d 00000 n \n" % o
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+    open(path, "wb").write(out)
+def rl_encode(b):
+    out = b""
+    i = 0
+    while i < len(b):
+        j = i
+        while j < len(b) and b[j] == b[i] and j - i < 128:
+            j += 1
+        if j - i >= 3:
+            out += bytes([257 - (j - i)]) + bytes([b[i]])
+            i = j
+        else:
+            k = min(i + 3, len(b))
+            out += bytes([k - i - 1]) + b[i:k]
+            i = k
+    return out + b"\x80"
+import binascii
+_c = b"BT /F1 12 Tf 50 250 Td (Hello RunLength aaaaaaaaaaaaaaaaaaaa world) Tj ET"
+_base = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+         None, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+         b"<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /Filter /CCITTFaxDecode /Length 4 >>\nstream\nABCD\nendstream"]
+_e = rl_encode(_c)
+_o = list(_base); _o[3] = b"<< /Length %d /Filter /RunLengthDecode >>\nstream\n" % len(_e) + _e + b"\nendstream"
+build_objs(d + "/runlength.pdf", _o)
+_h = binascii.hexlify(_c) + b">"
+_o = list(_base); _o[3] = b"<< /Length %d /Filter /ASCIIHexDecode >>\nstream\n" % len(_h) + _h + b"\nendstream"
+build_objs(d + "/asciihex.pdf", _o)
+_o = list(_base); _o[3] = b"<< /Length %d /Filter /ASCIIHexDecode >>\nstream\n" % len(_h) + _h + b"\nendstream"
+build_objs(d + "/cr_only.pdf", _o[:5], nl=b"\r")
 # Drop cap: a lone uppercase letter line followed by a lowercase line is joined ("L" + "a flat" -> "La flat")
 build(d + "/dropcap.pdf",
 	b"BT /F1 12 Tf 50 250 Td (Titolo) Tj 0 -20 Td (L) Tj 0 -14 Td (a flat tax) Tj 0 -14 Td (seguita) Tj 0 -20 Td (C) Tj 0 -14 Td (on il via) Tj 0 -20 Td <C8> Tj 0 -14 Td (passato poco) Tj 0 -20 Td (I) Tj 0 -14 Td (presidenti di) Tj 0 -20 Td (A) Tj 0 -14 Td (Maiuscola) Tj ET")
@@ -382,6 +431,67 @@ if printf '%s\n' "$lc_out" | grep -Eq 'left word3 here {3,}right word3 here$'; t
 else
 	echo "FAIL: layout_columns"
 	printf '%s\n' "$lc_out" | sed -n '/TEXT EXTRACTED/,$p' | cut -c1-120 | sed 's/^/      /' | head -6
+	FAIL=$((FAIL + 1))
+fi
+
+# --show-object: RunLengthDecode and ASCIIHexDecode (single filter name) are decoded; text extraction too
+for f in runlength asciihex; do
+	so=$("$EXE" -e="$WORK/$f.pdf" --show-object=4 2>/dev/null)
+	if printf '%s\n' "$so" | grep -q '^BT /F1 12 Tf 50 250 Td (Hello RunLength aaaaaaaaaaaaaaaaaaaa world) Tj ET$' &&
+		"$EXE" -e="$WORK/$f.pdf" 2>/dev/null | grep -qx 'Hello RunLength aaaaaaaaaaaaaaaaaaaa world'; then
+		echo "PASS: show_object_$f"
+		PASS=$((PASS + 1))
+	else
+		echo "FAIL: show_object_$f"
+		printf '%s\n' "$so" | head -6 | sed 's/^/      /'
+		FAIL=$((FAIL + 1))
+	fi
+done
+
+# --hex-stream: decoded dump by default, raw bytes with --raw-stream; requires --show-object
+hx=$("$EXE" -e="$WORK/runlength.pdf" --show-object=4 --hex-stream 2>/dev/null)
+hr=$("$EXE" -e="$WORK/runlength.pdf" --show-object=4 --raw-stream --hex-stream 2>/dev/null)
+he=$("$EXE" -e="$WORK/runlength.pdf" --hex-stream 2>&1)
+if printf '%s\n' "$hx" | grep -q '^00000000  42 54 20 2f 46 31 .*|BT /F1 12 Tf 50 |$' &&
+	printf '%s\n' "$hr" | grep -q '^00000000  .* |' && ! printf '%s\n' "$hr" | grep -q '|BT /F1' &&
+	printf '%s\n' "$he" | grep -q "requires '--show-object=N'"; then
+	echo "PASS: hex_stream"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: hex_stream"
+	printf '%s\n' "$hx" | head -4 | sed 's/^/      /'
+	printf '%s\n' "$he" | head -3 | sed 's/^/      /'
+	FAIL=$((FAIL + 1))
+fi
+
+# --show-object: an image filter in a following object does not make this stream "raw", and the note appears on stderr
+note=$("$EXE" -e="$WORK/runlength.pdf" --show-object=6 2>&1 >/dev/null)
+nonote=$("$EXE" -e="$WORK/runlength.pdf" --show-object=4 2>&1 >/dev/null)
+if printf '%s\n' "$note" | grep -q 'Note: filter CCITTFaxDecode' && [ -z "$nonote" ]; then
+	echo "PASS: show_object_image_note"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: show_object_image_note"
+	printf '%s\n%s\n' "$note" "$nonote" | head -4 | sed 's/^/      /'
+	FAIL=$((FAIL + 1))
+fi
+
+# --show-object: a lone \r in the object text is printed as a new line
+if [ "$("$EXE" -e="$WORK/cr_only.pdf" --show-object=4 2>/dev/null | tr -cd '\r' | wc -c)" = 0 ]; then
+	echo "PASS: show_object_cr"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: show_object_cr"
+	FAIL=$((FAIL + 1))
+fi
+
+lcn_out=$("$EXE" -e="$WORK/layout_columns_narrow.pdf" --layout 2>/dev/null | sed 's/[[:space:]]*$//')
+if printf '%s\n' "$lcn_out" | grep -Eq 'left word3 here {3,}right word3 here$'; then
+	echo "PASS: layout_columns_narrow"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: layout_columns_narrow"
+	printf '%s\n' "$lcn_out" | sed -n '/TEXT EXTRACTED/,$p' | cut -c1-120 | sed 's/^/      /' | head -6
 	FAIL=$((FAIL + 1))
 fi
 

@@ -168,188 +168,69 @@ unsigned char *asciiHexEncode(unsigned char *pInputStream, size_t len, size_t *p
 	return pOutputStream;
 }
 
+static int asciiHexValue(unsigned char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	return -1;
+}
+
+// ASCIIHexDecode (PDF 32000-1, 7.4.2): white space between digits is ignored, '>' ends the data,
+// an odd number of digits is padded with a final 0. The returned buffer has a trailing zero byte
+// that is not counted in *pLenOut.
 unsigned char *asciiHexDecode(unsigned char *pInputStream, size_t len, size_t *pLenOut, uint32_t *pErrorCode)
 {
-	unsigned char cHexadecimal;
-
-	size_t lenNew;
-
 	size_t k;
-	size_t y;
-	size_t x;
-	size_t z;
-
-	unsigned char *pOutputStream = NULL;
+	size_t n = 0;
+	int hi = -1;
+	unsigned char *pOutputStream;
 
 	*pErrorCode = ASCIIHEX_ERROR_NONE;
-
 	*pLenOut = 0;
 
-	if (pInputStream[len - 1] != '>')
-	{
-		*pErrorCode = ASCIIHEX_ERROR_EOD_NOT_FOUND;
-		*pLenOut = 0;
-		return NULL;
-	}
-
-	lenNew = len - 1;
-	if (0 != lenNew % 2)
-	{
-		lenNew++;
-		pInputStream[lenNew - 1] = '0';
-	}
-
-	*pLenOut = lenNew / 2;
-
-	pOutputStream = (unsigned char *)malloc(*pLenOut * sizeof(unsigned char));
+	pOutputStream = (unsigned char *)malloc(len / 2 + 2);
 	if (NULL == pOutputStream)
 	{
 		*pErrorCode = ASCIIHEX_ERROR_MEMALLOC_FAILED;
-		*pLenOut = 0;
 		return NULL;
 	}
-	for (k = 0; k < lenNew * 4 * sizeof(unsigned char); k++)
-		pOutputStream[k] = '\0';
 
-	y = 0;
-	z = 0;
-	for (x = 0; x < lenNew / 2; x++)
+	for (k = 0; k < len; k++)
 	{
-		switch (pInputStream[y])
+		unsigned char c = pInputStream[k];
+		int v;
+
+		if ('>' == c)
+			break;
+		if (' ' == c || '\t' == c || '\n' == c || '\r' == c || '\f' == c || 0 == c)
+			continue;
+
+		v = asciiHexValue(c);
+		if (v < 0)
 		{
-		case '0':
-			cHexadecimal = 0;
-			break;
-		case '1':
-			cHexadecimal = 16; // 1 * 16;
-			break;
-		case '2':
-			cHexadecimal = 32; // 2 * 16;
-			break;
-		case '3':
-			cHexadecimal = 48; // 3 * 16;
-			break;
-		case '4':
-			cHexadecimal = 64; // 4 * 16;
-			break;
-		case '5':
-			cHexadecimal = 80; // 5 * 16;
-			break;
-		case '6':
-			cHexadecimal = 96; // 6 * 16;
-			break;
-		case '7':
-			cHexadecimal = 112; // 7 * 16;
-			break;
-		case '8':
-			cHexadecimal = 128; // 8 * 16;
-			break;
-		case '9':
-			cHexadecimal = 144; // 9 * 16;
-			break;
-		case 'A':
-		case 'a':
-			cHexadecimal = 160; // 10 * 16;
-			break;
-		case 'B':
-		case 'b':
-			cHexadecimal = 176; // 11 * 16;
-			break;
-		case 'C':
-		case 'c':
-			cHexadecimal = 192; // 12 * 16;
-			break;
-		case 'D':
-		case 'd':
-			cHexadecimal = 208; // 13 * 16;
-			break;
-		case 'E':
-		case 'e':
-			cHexadecimal = 224; // 14 * 16;
-			break;
-		case 'F':
-		case 'f':
-			cHexadecimal = 240; // 15 * 16;
-			break;
-		default:
 			*pErrorCode = ASCIIHEX_ERROR_UNEXPECTED_CHAR;
 			free(pOutputStream);
-			pOutputStream = NULL;
-			*pLenOut = 0;
 			return NULL;
-			break;
 		}
 
-		switch (pInputStream[y + 1])
+		if (hi < 0)
+			hi = v;
+		else
 		{
-		case '0':
-			break;
-		case '1':
-			cHexadecimal += 1; // 1 * 16;
-			break;
-		case '2':
-			cHexadecimal += 2;
-			break;
-		case '3':
-			cHexadecimal += 3;
-			break;
-		case '4':
-			cHexadecimal += 4;
-			break;
-		case '5':
-			cHexadecimal += 5;
-			break;
-		case '6':
-			cHexadecimal += 6;
-			break;
-		case '7':
-			cHexadecimal += 7;
-			break;
-		case '8':
-			cHexadecimal += 8;
-			break;
-		case '9':
-			cHexadecimal += 9;
-			break;
-		case 'A':
-		case 'a':
-			cHexadecimal += 10;
-			break;
-		case 'B':
-		case 'b':
-			cHexadecimal += 11;
-			break;
-		case 'C':
-		case 'c':
-			cHexadecimal += 12;
-			break;
-		case 'D':
-		case 'd':
-			cHexadecimal += 13;
-			break;
-		case 'E':
-		case 'e':
-			cHexadecimal += 14;
-			break;
-		case 'F':
-		case 'f':
-			cHexadecimal += 15;
-			break;
-		default:
-			*pErrorCode = ASCIIHEX_ERROR_UNEXPECTED_CHAR;
-			free(pOutputStream);
-			pOutputStream = NULL;
-			*pLenOut = 0;
-			return NULL;
-			break;
+			pOutputStream[n++] = (unsigned char)(hi * 16 + v);
+			hi = -1;
 		}
-
-		pOutputStream[z] = cHexadecimal;
-		z++;
-
-		y += 2;
 	}
 
+	if (hi >= 0)
+		pOutputStream[n++] = (unsigned char)(hi * 16);
+
+	pOutputStream[n] = 0;
+	*pLenOut = n;
 	return pOutputStream;
 }
 

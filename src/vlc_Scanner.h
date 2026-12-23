@@ -794,6 +794,7 @@ typedef struct tagParams
 
 	int nToUnicodeStreamObjRef;
 	int bStreamStateToUnicode;
+	int bSingleObjectParse; // 1 while ParseSingleObject/ExportPdfToQdf read an object dictionary: any filter name is accepted
 
 	int bReadingStringsFromDecodedStream;
 	uint16_t myCID;

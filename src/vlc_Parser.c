@@ -5110,6 +5110,8 @@ static void RenderLayoutPage(Params *pParams)
 			if (targetCol < 0)
 				targetCol = 0;
 
+			int bGutterJump = 0;
+
 			if (!isNewLine && curGridCol > 0)
 			{
 				/* Normal inter-word space within the same column/block: always emit a single space
@@ -5133,7 +5135,10 @@ static void RenderLayoutPage(Params *pParams)
 				{
 					int cMid = (int)(((prevVisible->xCoordNext + g->col) * 0.5) - minX);
 					if (cMid >= 0 && cMid < nGutterCells && gutterCount[cMid] >= 8 && (NULL == glyphCover || glyphCover[cMid] <= gutterCount[cMid] * 2))
+					{
 						bInGutter = 1;
+						bGutterJump = 1;
+					}
 				}
 
 				if (xGap <= colJumpThresh && !bCrossedMidColumn && !bInGutter)
@@ -5147,6 +5152,9 @@ static void RenderLayoutPage(Params *pParams)
 			}
 
 			int spaces = targetCol - curGridCol;
+			// Between two columns separated by a gutter keep at least 3 spaces, so the columns stay distinguishable.
+			if (bGutterJump && spaces < 3)
+				spaces = 3;
 			if (spaces > 240)
 				spaces = 240;
 			for (int s = 0; s < spaces; s++)
@@ -17207,7 +17215,7 @@ int contentkeyvalue(Params *pParams)
 	case T_NAME:
 		if ((strncmp(pParams->szCurrKeyName, "Filter", 1024) == 0) || (strncmp(pParams->szCurrKeyName, "FFilter", 1024) == 0))
 		{
-			if ((strncmp(pParams->myToken.vString, "FlateDecode", 1024) != 0) && pParams->bStreamStateToUnicode)
+			if ((strncmp(pParams->myToken.vString, "FlateDecode", 1024) != 0) && pParams->bStreamStateToUnicode && !pParams->bSingleObjectParse)
 			{
 				snprintf(pParams->szError, 8192, "ERROR contentkeyvalue(bStreamStateToUnicode): Filters other than FlateDecode are not supported in this version of the program.\n");
 				myShowErrorMessage(pParams, pParams->szError, 1);
@@ -28106,6 +28114,8 @@ static int ObjHasStreamAndCheckImageFilter(FILE *fp, uint32_t offset, int *pbIsI
 		return 0;
 	if (pbIsImageFilter)
 	{
+		// Only the dictionary of this object counts: the probe also contains the following objects.
+		*pStream = '\0';
 		if (strstr((char *)probe, "/DCTDecode") != NULL ||
 			strstr((char *)probe, "/JPXDecode") != NULL ||
 			strstr((char *)probe, "/CCITTFaxDecode") != NULL ||
@@ -28458,12 +28468,14 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 			mynumstacklist_Init(&(pParams->myNumStack));
 			GetNextToken(pParams);
 			pParams->bStreamStateToUnicode = 1;
+			pParams->bSingleObjectParse = 1;
 			pParams->bSuppressErrors = 1;
 			if (contentobj(pParams))
 			{
 				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
 				uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
 			}
+			pParams->bSingleObjectParse = 0;
 			pParams->bSuppressErrors = 0;
 			mynumstacklist_Free(&(pParams->myNumStack));
 		}
@@ -29328,12 +29340,14 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 			mynumstacklist_Init(&(pParams->myNumStack));
 			GetNextToken(pParams);
 			pParams->bStreamStateToUnicode = 1;
+			pParams->bSingleObjectParse = 1;
 			pParams->bSuppressErrors = 1;
 			if (contentobj(pParams))
 			{
 				uStreamOffset = pParams->myObjsTable[objNum]->Obj.StreamOffset;
 				uStreamLength = pParams->myObjsTable[objNum]->Obj.StreamLength;
 			}
+			pParams->bSingleObjectParse = 0;
 			pParams->bSuppressErrors = 0;
 			mynumstacklist_Free(&(pParams->myNumStack));
 		}

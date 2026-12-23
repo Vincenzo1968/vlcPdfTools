@@ -41,6 +41,68 @@ int PaethPredictor(int a, int b, int c)
 		return c;
 }
 
+// RunLengthDecode (PDF 32000-1, 7.4.5): length byte L: 0..127 -> copy the next L+1 bytes;
+// 129..255 -> repeat the next byte 257-L times; 128 -> end of data.
+// Returns a malloc'd buffer (with a trailing zero byte not counted in *pOutLen) or NULL on error.
+static unsigned char *runLengthDecode(const unsigned char *pIn, size_t inLen, size_t *pOutLen)
+{
+	size_t i = 0;
+	size_t outLen = 0;
+	size_t cap = inLen * 2 + 16;
+	unsigned char *pOut = (unsigned char *)malloc(cap + 1);
+
+	if (NULL == pOut)
+		return NULL;
+
+	while (i < inLen)
+	{
+		unsigned int L = pIn[i++];
+		size_t n;
+
+		if (128 == L)
+			break;
+
+		n = (L < 128) ? (size_t)L + 1 : (size_t)257 - L;
+
+		if (L < 128 && i + n > inLen)
+			n = inLen - i; // truncated data: keep what is there
+
+		if (L >= 128 && i >= inLen)
+			break;
+
+		if (outLen + n > cap)
+		{
+			unsigned char *pNew;
+
+			while (outLen + n > cap)
+				cap *= 2;
+			pNew = (unsigned char *)realloc(pOut, cap + 1);
+			if (NULL == pNew)
+			{
+				free(pOut);
+				return NULL;
+			}
+			pOut = pNew;
+		}
+
+		if (L < 128)
+		{
+			memcpy(pOut + outLen, pIn + i, n);
+			i += n;
+		}
+		else
+		{
+			memset(pOut + outLen, pIn[i], n);
+			i++;
+		}
+		outLen += n;
+	}
+
+	pOut[outLen] = 0;
+	*pOutLen = outLen;
+	return pOut;
+}
+
 unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize,
 								  unsigned char *outBuf, size_t *pOutBufSize,
 								  int predictor, int columns, int colors, int bits)
@@ -614,6 +676,38 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 						goto uscita;
 					}
 				}
+			}
+			else if (strncmp((char *)szTemp, "RunLengthDecode", 4096) == 0)
+			{
+				const unsigned char *pRlIn;
+				size_t rlInLen;
+				unsigned char *pRlOut;
+				size_t rlOutLen = 0;
+
+				if (0 == *pDecodedStreamSize)
+				{
+					pRlIn = pszEncodedStream;
+					rlInLen = EncodedStreamSize;
+				}
+				else
+				{
+					pRlIn = pszDecodedStream;
+					rlInLen = *pDecodedStreamSize;
+				}
+
+				pRlOut = runLengthDecode(pRlIn, rlInLen, &rlOutLen);
+				if (NULL == pRlOut)
+				{
+					myReportError(pParams, "ERROR DecodeStream: unable to allocate memory for RunLengthDecode.\n");
+					retValue = NULL;
+					goto uscita;
+				}
+
+				if (NULL != pszDecodedStream)
+					free(pszDecodedStream);
+
+				pszDecodedStream = pRlOut;
+				*pDecodedStreamSize = rlOutLen;
 			}
 			else
 			{
