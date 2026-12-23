@@ -22,6 +22,33 @@
 #define APP_FLAGS G_APPLICATION_FLAGS_NONE
 #endif
 
+/* CSS provider: ask Pango to fall back to fonts that cover complex scripts
+ * (Indic, Thai, Ethiopic, Arabic, ...). Without this, some combining marks
+ * are rendered as dotted circles inside the monospace text view. */
+static void ApplyTextViewFont(GtkWidget *textView)
+{
+	const char *css =
+		"textview {\n"
+		"	font-family: \"Monospace\", \"Noto Sans Mono\", \"DejaVu Sans Mono\", "
+		"\"Noto Sans\", \"Noto Sans Devanagari\", \"Noto Sans Bengali\", "
+		"\"Noto Sans Tamil\", \"Noto Sans Telugu\", \"Noto Sans Kannada\", "
+		"\"Noto Sans Thai\", \"Noto Sans Ethiopic\", \"Noto Sans Arabic\", "
+		"\"Noto Sans Hebrew\", \"Noto Sans Armenian\", \"Noto Sans Georgian\", "
+		"\"Noto Sans Korean\", sans-serif;\n"
+		"}\n";
+	GtkCssProvider *provider = gtk_css_provider_new();
+
+#if GTK_CHECK_VERSION(4, 12, 0)
+	gtk_css_provider_load_from_string(provider, css);
+#else
+	gtk_css_provider_load_from_data(provider, css, -1);
+#endif
+	gtk_style_context_add_provider_for_display(gtk_widget_get_display(textView),
+											   GTK_STYLE_PROVIDER(provider),
+											   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	g_object_unref(provider);
+}
+
 typedef struct
 {
 	GtkWidget *window;
@@ -228,6 +255,7 @@ static void OnActivate(GtkApplication *gtkApp, gpointer data)
 	gtk_text_view_set_monospace(GTK_TEXT_VIEW(textView), TRUE);
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(textView), GTK_WRAP_WORD_CHAR);
 	app->buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(textView));
+	ApplyTextViewFont(textView);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), textView);
 	gtk_box_append(GTK_BOX(box), scrolled);
 
