@@ -205,6 +205,10 @@ build(d + "/layout_columns.pdf", cols)
 build(d + "/dehy_block.pdf",
 	b"BT /F1 10 Tf 1 0 0 1 72 700 Tm (le persone da per-) Tj 1 0 0 1 72 688 Tm (sone capaci di tutto) Tj "
 	b"1 0 0 1 72 640 Tm (Chia-) Tj 1 0 0 1 300 628 Tm (gastronomia e vini) Tj ET")
+# Same, with the font size set to 1 and the real size coming from the text matrix
+build(d + "/dehy_scaled.pdf",
+	b"BT /F1 1 Tf 10 0 0 10 72 700 Tm (le persone da per-) Tj 10 0 0 10 72 688 Tm (sone capaci di tutto) Tj "
+	b"10 0 0 10 72 640 Tm (Chia-) Tj 10 0 0 10 300 628 Tm (gastronomia e vini) Tj ET")
 # Same two columns with a narrow gutter (12 pt font): at least 3 spaces between the columns
 cols2 = b"BT /F1 12 Tf "
 for i in range(10):
@@ -511,6 +515,17 @@ if printf '%s\n' "$dh_out" | grep -qx 'le persone da persone' && printf '%s\n' "
 	PASS=$((PASS + 1))
 else
 	echo "FAIL: dehyphenate_block"
+	printf '%s\n' "$dh_out" | sed -n '/TEXT EXTRACTED/,$p' | head -8 | sed 's/^/      /'
+	FAIL=$((FAIL + 1))
+fi
+
+dh_out=$("$EXE" -e="$WORK/dehy_scaled.pdf" --dehyphenate=all 2>/dev/null)
+if printf '%s\n' "$dh_out" | grep -qx 'le persone da persone' && printf '%s\n' "$dh_out" | grep -qx 'Chia-' &&
+	printf '%s\n' "$dh_out" | grep -qx 'gastronomia e vini'; then
+	echo "PASS: dehyphenate_scaled"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: dehyphenate_scaled"
 	printf '%s\n' "$dh_out" | sed -n '/TEXT EXTRACTED/,$p' | head -8 | sed 's/^/      /'
 	FAIL=$((FAIL + 1))
 fi

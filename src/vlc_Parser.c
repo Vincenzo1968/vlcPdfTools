@@ -5546,7 +5546,15 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			BidiEndLine(&(pMyData->pParams->myBidi));
 		}
 
-		AddLineInfo(pMyData->pParams, pMyKey->col, pMyKey->row, pMyData->Tfs);
+		{
+			// Effective font size in device space: Tfs is often 1 (the size comes from the matrix), so
+			// fall back to the scaled width of 'M' (about 0.8 em).
+			double em = pMyData->Tfs;
+
+			if (em <= 1.5)
+				em = (pMyData->currFontUmWidthScaled > 0.0) ? pMyData->currFontUmWidthScaled * 1.25 : pMyData->avgWidthScaled * 4.0;
+			AddLineInfo(pMyData->pParams, pMyKey->col, pMyKey->row, em);
+		}
 
 		xDiff = 0.0;
 	}
