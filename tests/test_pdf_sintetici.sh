@@ -201,6 +201,10 @@ for i in range(8):
     cols += b"1 0 0 1 72 %d Tm (left word%d here) Tj 1 0 0 1 172 %d Tm (right word%d here) Tj " % (y, i, y, i)
 cols += b"ET"
 build(d + "/layout_columns.pdf", cols)
+# --dehyphenate: the hyphen is joined only when the next line is in the same block (same left edge)
+build(d + "/dehy_block.pdf",
+	b"BT /F1 10 Tf 1 0 0 1 72 700 Tm (le persone da per-) Tj 1 0 0 1 72 688 Tm (sone capaci di tutto) Tj "
+	b"1 0 0 1 72 640 Tm (Chia-) Tj 1 0 0 1 300 628 Tm (gastronomia e vini) Tj ET")
 # Same two columns with a narrow gutter (12 pt font): at least 3 spaces between the columns
 cols2 = b"BT /F1 12 Tf "
 for i in range(10):
@@ -497,6 +501,17 @@ if printf '%s\n' "$lcn_out" | grep -Eq 'left word3 here {3,}right word3 here$'; 
 else
 	echo "FAIL: layout_columns_narrow"
 	printf '%s\n' "$lcn_out" | sed -n '/TEXT EXTRACTED/,$p' | cut -c1-120 | sed 's/^/      /' | head -6
+	FAIL=$((FAIL + 1))
+fi
+
+dh_out=$("$EXE" -e="$WORK/dehy_block.pdf" --dehyphenate=all 2>/dev/null)
+if printf '%s\n' "$dh_out" | grep -qx 'le persone da persone' && printf '%s\n' "$dh_out" | grep -qx 'Chia-' &&
+	printf '%s\n' "$dh_out" | grep -qx 'gastronomia e vini'; then
+	echo "PASS: dehyphenate_block"
+	PASS=$((PASS + 1))
+else
+	echo "FAIL: dehyphenate_block"
+	printf '%s\n' "$dh_out" | sed -n '/TEXT EXTRACTED/,$p' | head -8 | sed 's/^/      /'
 	FAIL=$((FAIL + 1))
 fi
 

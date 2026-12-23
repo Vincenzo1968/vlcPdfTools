@@ -639,6 +639,9 @@ typedef struct tagParams
 
 	wchar_t *pText;
 	unsigned char *pTextFromActualText;
+	double *pLineInfo; // per line of pText (plain extraction): start x, row, font size (3 doubles); used by --dehyphenate
+	size_t nLineInfo;
+	size_t nLineInfoCap;
 	uint32_t TextLength;
 
 	int bCurrFontSpaceWidthIsZero;

@@ -3017,6 +3017,13 @@ int Parse(Params *pParams, FilesList *myFilesList)
 			free(pParams->pText);
 			pParams->pText = NULL;
 		}
+		if (NULL != pParams->pLineInfo)
+		{
+			free(pParams->pLineInfo);
+			pParams->pLineInfo = NULL;
+			pParams->nLineInfo = 0;
+			pParams->nLineInfoCap = 0;
+		}
 
 		if (NULL != pParams->pwszCurrentWord)
 		{
@@ -3187,6 +3194,14 @@ uscita:
 	{
 		free(pParams->pText);
 		pParams->pText = NULL;
+	}
+
+	if (NULL != pParams->pLineInfo)
+	{
+		free(pParams->pLineInfo);
+		pParams->pLineInfo = NULL;
+		pParams->nLineInfo = 0;
+		pParams->nLineInfoCap = 0;
 	}
 
 	if (NULL != pParams->pCodeSpaceRangeArray)
@@ -5206,6 +5221,26 @@ static void RenderLayoutPage(Params *pParams)
 	free(glyphCover);
 }
 
+// Position of the first glyph of each line of pText (start x, row, font size): ManageExtractedText uses it
+// to join an end-of-line hyphen only when the next line belongs to the same block of text.
+static void AddLineInfo(Params *pParams, double x, double row, double tfs)
+{
+	if (pParams->nLineInfo + 1 > pParams->nLineInfoCap)
+	{
+		size_t newCap = (pParams->nLineInfoCap > 0) ? pParams->nLineInfoCap * 2 : 256;
+		double *p = (double *)realloc(pParams->pLineInfo, newCap * 3 * sizeof(double));
+
+		if (NULL == p)
+			return;
+		pParams->pLineInfo = p;
+		pParams->nLineInfoCap = newCap;
+	}
+	pParams->pLineInfo[pParams->nLineInfo * 3] = x;
+	pParams->pLineInfo[pParams->nLineInfo * 3 + 1] = row;
+	pParams->pLineInfo[pParams->nLineInfo * 3 + 2] = tfs;
+	pParams->nLineInfo++;
+}
+
 int VlRbtOnTraverseFunc(void *pCurrNode)
 {
 	double xDiff;
@@ -5510,6 +5545,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 
 			BidiEndLine(&(pMyData->pParams->myBidi));
 		}
+
+		AddLineInfo(pMyData->pParams, pMyKey->col, pMyKey->row, pMyData->Tfs);
 
 		xDiff = 0.0;
 	}
@@ -9545,6 +9582,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 		vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), VlRbtOnTraverseFunc);
 
 	pParams->TextLength = 0;
+	pParams->nLineInfo = 0;
 	pParams->recentGlyphCount = 0;
 	pParams->recentGlyphHead = 0;
 	pParams->pLastAcceptedNode = NULL;
@@ -9766,6 +9804,35 @@ static size_t FindLineBreakAfterHyphen(const wchar_t *pText, size_t len, size_t 
 	return 0;
 }
 
+// True if line lineIdx and the next one belong to the same block of text: same left edge (within a couple of
+// ems) and a line spacing of at most a couple of ems. Without usable line information the answer is yes.
+static int DehyphenateSameBlock(const Params *pParams, size_t lineIdx, size_t nNewLines)
+{
+	const double *a;
+	const double *b;
+	double em;
+	double dx;
+	double dy;
+
+	if (NULL == pParams->pLineInfo || pParams->nLineInfo != nNewLines + 1 || lineIdx + 1 >= pParams->nLineInfo)
+		return 1;
+
+	a = pParams->pLineInfo + lineIdx * 3;
+	b = a + 3;
+	em = (a[2] > b[2]) ? a[2] : b[2];
+	if (em < 1.0)
+		em = 10.0;
+
+	dx = b[0] - a[0];
+	if (dx < 0)
+		dx = -dx;
+	dy = b[1] - a[1];
+	if (dy < 0)
+		dy = -dy;
+
+	return (dx <= em * 2.5 && dy <= em * 2.5);
+}
+
 int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 {
 	int retValue = 1;
@@ -9943,6 +10010,17 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 		{
 			int dehyphenMode = (!pParams->bLayout) ? pParams->nDehyphenateMode : VLCPDF_DEHYPHENATE_NONE;
 			size_t deferredNewlines = 0;
+			size_t nNewLinesTotal = 0;
+			size_t nNewLinesBefore = 0; // '\n' of pText before position nScanPos
+			size_t nScanPos = 0;
+
+			if (dehyphenMode != VLCPDF_DEHYPHENATE_NONE)
+			{
+				size_t q;
+				for (q = 0; q < (size_t)pParams->TextLength; q++)
+					if (L'\n' == pParams->pText[q])
+						nNewLinesTotal++;
+			}
 
 			for (k = 0; k < pParams->TextLength; k++)
 			{
@@ -9977,7 +10055,15 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 								nextWordIdx++;
 							}
 
-							if (nextWordIdx < (size_t)pParams->TextLength && iswlower(pParams->pText[nextWordIdx]))
+							while (nScanPos < k)
+							{
+								if (L'\n' == pParams->pText[nScanPos])
+									nNewLinesBefore++;
+								nScanPos++;
+							}
+
+							if (nextWordIdx < (size_t)pParams->TextLength && iswlower(pParams->pText[nextWordIdx]) &&
+								DehyphenateSameBlock(pParams, nNewLinesBefore, nNewLinesTotal))
 							{
 								deferredNewlines++;
 								k = nextWordIdx - 1;
