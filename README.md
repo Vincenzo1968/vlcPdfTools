@@ -5,10 +5,9 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://gnu.org)
 [![Language: C](https://img.shields.io/badge/Language-C11-00599C.svg?logo=c&logoColor=white)](https://wikipedia.org)
 [![Platform: Linux | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-lightgrey.svg)](#requirements)
-[![Dependencies: zlib](https://img.shields.io/badge/Dependencies-zlib-orange.svg)](#requirements)
+[![Dependencies: none](https://img.shields.io/badge/Dependencies-none-brightgreen.svg)](#requirements)
 [![Release](https://img.shields.io/github/v/release/Vincenzo1968/vlcPdfTools?color=brightgreen)](https://github.com)
 [![PDF/A-1b Isartor](https://img.shields.io/badge/PDF%2FA--1b%20Isartor-205%2F205%20passed-success.svg)](#validation-and-robustness)
-[![Outperforms Poppler](https://img.shields.io/badge/Text_Extraction-1.4x_Faster_than_Poppler-success.svg)](#performance-benchmark)
 
 
 A standalone C library and command-line utility for PDF parsing, Unicode text extraction, and direct keyword searching.
@@ -17,7 +16,7 @@ VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). I
 
 ## Project status
 
-**Stable release — version 1.3.7**
+**Stable release — version 1.3.8**
 
 VlcPdfTools is actively maintained. While the core parsing engine, memory safety, and CMap/ToUnicode extraction have been validated against the Isartor PDF/A-1b test suite and multilingual documents, support for complex layouts and non-standard font encodings continues to evolve.
 
@@ -340,70 +339,6 @@ When built with `--enable-examples` (with `libgtk-4-dev` installed), the C/GTK4 
    
    *Figure 3: Extracting the complete text of a document by leaving the keyword field empty. The output showcases the parser's capability to handle Unicode character mappings across 16 different writing systems.*
 
-## Handling Complex Real-World Layouts
-
-Many PDF parsers treat a page as a simple stream of characters. In real-world documents (like magazines or newspapers), this results in merged articles, scrambled columns, and broken rotated text. VlcPdfTools uses a structural block approach to reconstruct the actual reading order.
-
-Here is a direct comparison using a complex, commercially printed newspaper (multi-column layout, mixed with advertisements and rotated text).
-
-### The "Newspaper" Test (`chiari_set_22.pdf`)
-
-**1. Multi-column reading order:**
-*   **Poppler (`pdftotext`):** Merges the titles of three completely different articles into a single, unreadable string: *"Danneggiamenti Alla Morcelli Repossi premiato per l'anno una testimonianza al reticolo irriguo..."*
-*   **VlcPdfTools:** Correctly identifies the three distinct column blocks, preserving the individual titles, authors, and body text of each article.
-
-**2. Rotated and vertical text (Logos & Ads):**
-*   **Poppler:** Fails completely on rotated text, outputting scrambled characters like `ri gra hap c ar i c he...`
-*   **VlcPdfTools:** Correctly detects the rotation and extracts the text in the exact logical order: `happy hour grattaevinci ricariche`.
-
-**Text extraction output comparison (excerpt):**
-
-*Poppler (`pdftotext`) — rotated text and merged columns:*
-```text
-ri
-gra
-hap
-c ar i c
-he
-...
-Shotokan Karate Chiari Danneggiamenti Alla Morcelli Repossi premiato per l'anno una testimonianza al reticolo irriguo agonistico 2021-2022 della roggia Baiona delle Quadre
-```
-
-*VlcPdfTools — correct rotation and separated blocks:*
-```text
-h a p p y h o u r g r a t t a e v i n c i r i c a r i c h e
-...
-Shotokan Karate Chiari premiato per l'anno agonistico 2021-2022
-Danneggiamenti al reticolo irriguo della roggia Baiona
-Alla Morcelli Repossi una testimonianza delle Quadre
-```
-**Visual Proof:**
-
-<img src="docs/images/chiari_01.png" alt="Original newspaper page layout" width="800">
-<br>
-<img src="docs/images/chiari_02.png" alt="Text extraction comparison" width="800">
-<br>
-*Figure: VlcPdfTools successfully isolates columns and rotated text, whereas Poppler mixes advertisements with article bodies and loses the reading order.*
-
-## Performance Benchmark
-
-VlcPdfTools was benchmarked against Poppler `pdftotext` on a real-world corpus of **241 PDF files** (up to 51.5 MiB per file, including multi-column newspapers and complex layouts). To ensure a fair disk I/O comparison, the Linux page cache (`drop_caches`) was cleared before each tool run, and tests were executed in both orders (`vlcpdftools` first and `pdftotext` first).
-
-**Test Hardware:** Intel Core i5-3350P @ 3.10 GHz (4 cores), 5.7 GiB RAM, Seagate `ST1000VX013` 7200 RPM HDD.
-
-| Run Order | Tool | Files (OK/Err) | Total Time | Avg / File | Peak RAM (Avg) | Speedup |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **1st `vlcpdftools`** | `vlcpdftools` | 241 / 0 | **156.12 s** | **647.81 ms** | **16.09 MiB** | **1.41x** |
-| | `pdftotext` | 241 / 0 | 219.90 s | 912.44 ms | 20.06 MiB | — |
-| **1st `pdftotext`** | `vlcpdftools` | 241 / 0 | **155.93 s** | **647.02 ms** | **16.10 MiB** | **1.39x** |
-| | `pdftotext` | 241 / 0 | 217.05 s | 900.63 ms | 20.10 MiB | — |
-
-On cold-cache mechanical storage, `vlcpdftools` completes the full extraction **~1.40x faster** than `pdftotext` while using **~20% less average memory**. You can reproduce this benchmark on your own PDF collection with:
-
-```bash
-./tests/benchmark_pdftotext.sh /path/to/pdf-directory
-```
-
 ## Validation and Robustness
 
 VlcPdfTools undergoes rigorous regression testing to ensure cross-platform consistency and syntactic reliability. 
@@ -466,8 +401,6 @@ In this test, VlcPdfTools produces the expected placement of the Bengali combini
 ನಮಸ್ಕಾರ ವಿಶ್ವ! ಇದು ಕನ್ನಡ ಭಾಷೆ ಪರೀಕ್ಷೆ.
 ```
 
-The two outputs differ in the representation of the word for “test”. The VlcPdfTools output matches the spelling used in the test document.
-
 #### Tamil
 
 `test_tamil.pdf`
@@ -475,8 +408,6 @@ The two outputs differ in the representation of the word for “test”. The Vlc
 ```text
 வணக்கம் உலகம்! இது தமிழ் மொழி சோதனை.
 ```
-
-In this example, VlcPdfTools reconstructs the Tamil words in the expected form, whereas the Poppler output contains combining characters in positions that do not produce the expected words.
 
 #### Telugu
 
@@ -535,9 +466,7 @@ Some areas still require attention:
 - **CJK and vertical writing:** East Asian text, vertical writing modes, and less common font encodings remain important areas for additional testing.
 - **OCR-generated PDFs:** VlcPdfTools does not perform OCR. It can extract text only when a usable text layer is present in the PDF; image-only pages are outside its scope.
 
-While Poppler is the undisputed industry standard for rendering and broad PDF compatibility, our testing demonstrates that VlcPdfTools' specialized structural parser significantly outperforms it in specific text extraction scenarios: namely **Right-to-Left languages (Arabic/Hebrew)**, **complex Indic ligatures**, and **multi-column/rotated layouts**.
-
-The goal of VlcPdfTools is not to replace PDF renderers, but to provide developers with a highly accurate, independent C library focused on *getting the text right* — preserving reading order, Unicode integrity, and structural context, even in heavily formatted real-world documents.
+VlcPdfTools is designed as a standalone C library focused on preserving reading order, Unicode integrity, and structural context across multi-column, rotated, right-to-left, and complex-script documents.
 
 ## Feedback and bug reports
 

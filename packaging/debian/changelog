@@ -1,3 +1,21 @@
+vlcpdftools (1.3.8-1) unstable; urgency=medium
+
+  * Remove zlib dependency with standalone RFC 1950/1951 Flate
+    decompression implementation.
+  * Add --dehyphenate=none|soft|all option (and VLCPDF_OPT_DEHYPHENATE)
+    to rejoin words split across lines within the same text block.
+  * Improve --layout column spacing, line grouping, vertical spacing,
+    justified text handling, and stray glyph filtering.
+  * Join drop caps with the following line in plain text extraction.
+  * Support oblique rotated text transforms and fix CliOutput
+    initialization.
+  * Fix word spacing for text scaled by cm/Tm with Tf != 1 and refine
+    narrow-column Tc word separation.
+  * Support literal strings in XRef stream /ID arrays and improve
+    --show-object output.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Wed, 23 Dec 2026 19:45:00 +0100
+
 vlcpdftools (1.3.7-1) unstable; urgency=medium
 
   * Fix missing spaces in newspaper PDFs whose justified lines give every

@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.3.7
+Version:        1.3.8
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,12 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Wed Dec 23 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.8-1
+- Remove zlib dependency with standalone RFC 1950/1951 Flate implementation
+- Add --dehyphenate=none|soft|all option for block-aware line dehyphenation
+- Improve --layout column separation, line grouping, and justified text handling
+- Join drop caps with following line and support oblique rotated text transforms
+- Fix word spacing for cm/Tm scaled text and literal strings in XRef /ID arrays
 * Mon Dec 21 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.7-1
 - Fix missing spaces in newspaper PDFs with per-fragment Tc justification
 - Fix lines written out of order (blank placeholders under later letters)
