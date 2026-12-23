@@ -1,3 +1,10 @@
+vlcpdftools (1.3.9-1) unstable; urgency=medium
+
+  * Fix --dehyphenate: end-of-line hyphens were not joined when the font
+    size is set by the text matrix (Tf 1, size given by Tm).
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Thu, 24 Dec 2026 00:30:00 +0100
+
 vlcpdftools (1.3.8-1) unstable; urgency=medium
 
   * Remove zlib dependency with standalone RFC 1950/1951 Flate
