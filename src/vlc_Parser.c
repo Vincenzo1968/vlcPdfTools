@@ -14458,7 +14458,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 				{
 					codeSpaceRange2 = myValue;
 
-					if (codeSpaceRange2 <= 0xFF)
+					if (len <= 2 && codeSpaceRange2 <= 0xFF)
 					{
 						pParams->bHasCodeSpaceOneByte = 1;
 						pParams->pCodeSpaceRangeArray[idxCodeSpace].nNumBytes = 1;
@@ -15116,7 +15116,7 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 				{
 					codeSpaceRange2 = myValue;
 
-					if (codeSpaceRange2 <= 0xFF)
+					if (len <= 2 && codeSpaceRange2 <= 0xFF)
 					{
 						pParams->bHasCodeSpaceOneByte = 1;
 						pParams->pCodeSpaceRangeArray[idxCodeSpace].nNumBytes = 1;
@@ -15171,6 +15171,8 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 							if (seq != NULL && seqLen > 0)
 							{
 								// Noncharacter filter on the PRIMO code point
+								if (seqLen == 1 && seq[0] == 0xF020)
+									seq[0] = L' ';
 								if (seqLen == 1 && (seq[0] == 0xFFFF || seq[0] == 0xFFFE))
 									seq[0] = L' ';
 
@@ -15358,6 +15360,8 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 
 						if (seq != NULL && seqLen > 0)
 						{
+							if (seqLen == 1 && seq[0] == 0xF020)
+								seq[0] = L' ';
 							if (seqLen == 1 && (seq[0] == 0xFFFF || seq[0] == 0xFFFE))
 								seq[0] = L' ';
 
@@ -22271,7 +22275,8 @@ int contentfontobj(Params *pParams)
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_FONTOBJ)
 				wprintf(L"\t***** USECMAP USECMAP DEFAULT -> '%s'. OK! *****\n\n", pParams->szTemp);
 #endif
-				goto uscita;
+				if (pParams->nToUnicodeStreamObjRef <= 0)
+					goto uscita;
 				// return 1;
 			}
 			else if (strncmp(pParams->szTemp, "Identity-V", strnlen(pParams->szTemp, 4096) + 1) == 0)
@@ -22286,7 +22291,8 @@ int contentfontobj(Params *pParams)
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_FONTOBJ)
 				wprintf(L"\t***** USECMAP USECMAP DEFAULT -> '%s'. OK! *****\n\n", pParams->szTemp);
 #endif
-				goto uscita;
+				if (pParams->nToUnicodeStreamObjRef <= 0)
+					goto uscita;
 				// return 1;
 			}
 			else
@@ -22345,7 +22351,8 @@ int contentfontobj(Params *pParams)
 			}
 		}
 
-		goto uscita;
+		if (pParams->nToUnicodeStreamObjRef <= 0)
+			goto uscita;
 		// return 1;
 	}
 
@@ -22393,7 +22400,8 @@ int contentfontobj(Params *pParams)
 				wprintf(L"\t***** USECMAP TOUNICODE DEFAULT -> '%s'. OK! *****\n\n", pParams->szUseCMap);
 #endif
 
-				goto uscita;
+				if (pParams->nToUnicodeStreamObjRef <= 0)
+					goto uscita;
 				// return 1;
 			}
 			else if (strncmp(pParams->szUseCMap, "Identity-V", strnlen(pParams->szUseCMap, 4096) + 1) == 0)
@@ -22409,7 +22417,8 @@ int contentfontobj(Params *pParams)
 				wprintf(L"\t***** USECMAP TOUNICODE DEFAULT -> '%s'. OK! *****\n\n", pParams->szUseCMap);
 #endif
 
-				goto uscita;
+				if (pParams->nToUnicodeStreamObjRef <= 0)
+					goto uscita;
 				// return 1;
 			}
 			else

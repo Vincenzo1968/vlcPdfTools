@@ -777,6 +777,36 @@ mkdir -p "$WORK/att_out"
 att_txt=$(cat "$WORK/att_out/note.txt" 2>/dev/null || true)
 result "--extract-attachments: file extracted" $([ "$att_txt" = "Hello attached XML/text content!" ] && echo 1 || echo 0) "content: '$att_txt'"
 
+
+# 2-byte codespace range with upper bound <= 0xFF (<0003> <00DA>)
+python3 - "$WORK/codespace_2b_ff.pdf" << 'PY'
+import sys
+LB, RB = bytes([60, 60]), bytes([62, 62])
+cmap = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <0003> <00DA> endcodespacerange 1 beginbfrange <0024> <003E> <0041> endbfrange endcmap CMapName currentdict /CMap defineresource pop end end"
+stm = b"BT /F1 12 Tf 1 0 0 1 72 700 Tm <002B002C> Tj ET"
+objs = [
+    b"1 0 obj " + LB + b" /Type /Catalog /Pages 2 0 R " + RB + b" endobj\n",
+    b"2 0 obj " + LB + b" /Type /Pages /Kids [3 0 R] /Count 1 " + RB + b" endobj\n",
+    b"3 0 obj " + LB + b" /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources " + LB + b" /Font " + LB + b" /F1 4 0 R " + RB + b" " + RB + b" /Contents 7 0 R " + RB + b" endobj\n",
+    b"4 0 obj " + LB + b" /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H /DescendantFonts [5 0 R] /ToUnicode 6 0 R " + RB + b" endobj\n",
+    b"5 0 obj " + LB + b" /Type /Font /Subtype /CIDFontType2 /BaseFont /Test /CIDSystemInfo " + LB + b" /Registry (Adobe) /Ordering (Identity) /Supplement 0 " + RB + b" " + RB + b" endobj\n",
+    b"6 0 obj " + LB + b" /Length %d " % len(cmap) + RB + b" stream\n" + cmap + b"\nendstream endobj\n",
+    b"7 0 obj " + LB + b" /Length %d " % len(stm) + RB + b" stream\n" + stm + b"\nendstream endobj\n",
+]
+pdf = bytearray(b"%PDF-1.4\n")
+offs = [0]
+for o in objs:
+    offs.append(len(pdf)); pdf.extend(o)
+xref = len(pdf)
+pdf.extend(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+for off in offs[1:]:
+    pdf.extend(b"%010d 00000 n \n" % off)
+pdf.extend(b"trailer " + LB + b" /Size %d /Root 1 0 R " % (len(objs) + 1) + RB + b"\nstartxref\n%d\n%%%%EOF\n" % xref)
+open(sys.argv[1], "wb").write(pdf)
+PY
+cs2b=$("$EXE" -e="$WORK/codespace_2b_ff.pdf" 2>/dev/null)
+result "Type0 2-byte codespace <= 0xFF (<0003> <00DA>)" $(echo "$cs2b" | grep -q "HI" && echo 1 || echo 0) "out: ${cs2b:0:120}"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
