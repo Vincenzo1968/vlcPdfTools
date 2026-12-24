@@ -9,7 +9,7 @@ dist_doc_DATA = README.md LICENSE
 
 man_MANS = docs/vlcpdftools.1
 
-# Test harness: run_tests.sh aggregates 7 suites
+# Test harness: run_tests.sh aggregates all the suites
 TESTS = tests/run_tests.sh
 
 EXTRA_DIST = \
@@ -29,6 +29,7 @@ EXTRA_DIST = \
     tests/test_inspect_qdf.sh \
     tests/test_extract_images.sh \
     tests/test_dehyphenate.sh \
+    tests/test_outline_allegati.sh \
     tests/test_ricerca_parziale.sh \
     tests/test_isartor.sh \
     tests/benchmark_pdftotext.sh \

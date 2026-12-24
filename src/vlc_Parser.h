@@ -331,6 +331,9 @@ int cot(Params *pParams);
 int cot_dictbody(Params *pParams);
 int cot_dictbodyitems(Params *pParams);
 
+// Decoded (decrypted and unfiltered) data of the stream of object objNum, or NULL. Free with free().
+unsigned char *vlc_LoadStreamData(Params *pParams, int objNum, int bEmbeddedFile, size_t *pLen);
+
 int vlc_RunWithOpenedPdfDoc(Params *pParams, const char *pszFileName, void (*fn)(Params *, void *), void *user);
 
 #endif // MYPARSER_INCLUDED

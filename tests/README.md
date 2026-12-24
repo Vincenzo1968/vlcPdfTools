@@ -24,6 +24,7 @@ Exit status of every script: `0` passed, `77` skipped (missing prerequisite or f
 | `test_pdf_sintetici.sh` | synthetic PDFs written on the fly: parser robustness, exit codes, warnings | python3 |
 | `test_deduplicazione.sh` | synthetic PDFs for overlapping glyph deduplication (faux bold, `T*` with `TL=0`, doubled letters) | python3 |
 | `test_dehyphenate.sh` | synthetic PDF for `--dehyphenate=none|soft|all` and CLI option validation | python3 |
+| `test_outline_allegati.sh` | outline, annotations and attachments on plain, object-stream and encrypted PDFs | python3 (qpdf for the variants) |
 | `test_crypt_pdf_new.sh` | RC4/AES encrypted PDFs, right/wrong passwords, text identical to the reference (also through a pseudo terminal) | qpdf, pdftotext, python3 |
 | `test_actualtext_multilingua.sh` | text extraction from the multilingual PDFs | `latex/build_pdfs.sh` |
 | `test_cmap_unicode.sh` | CMap/Unicode regressions on Japanese PDFs | optional fixtures |

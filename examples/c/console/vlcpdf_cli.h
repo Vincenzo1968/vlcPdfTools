@@ -107,6 +107,7 @@ typedef struct tagCliOutput
 	int bRawStream;			  // --raw-stream
 	const char *pszImgFilter; // filtro immagine trovato nel dizionario (lo stream non viene decodificato)
 	size_t hexOffset;		  // offset corrente del dump esadecimale
+	int bWriteError;		  // set when an output file cannot be written
 } CliOutput;
 
 void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char *pszFile, const char *pszMessage);

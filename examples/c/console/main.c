@@ -383,12 +383,21 @@ static int VLCPDF_CALL CliOnAttachment(void *user_data, const char *file_path, c
 		base = (NULL != base) ? base + 1 : info->filename;
 		snprintf(fullPath, sizeof(fullPath), "%s/%s", outDir, base);
 		FILE *f = fopen(fullPath, "wb");
+		int bWritten = (NULL != f);
 		if (NULL != f)
 		{
-			if (byte_len > 0 && NULL != data)
-				fwrite(data, 1, byte_len, f);
-			fclose(f);
+			if (byte_len > 0 && NULL != data && fwrite(data, 1, byte_len, f) != byte_len)
+				bWritten = 0;
+			if (0 != fclose(f))
+				bWritten = 0;
+		}
+		if (bWritten)
 			wprintf(L"Extracted: %s (%zu bytes)\n", fullPath, byte_len);
+		else
+		{
+			fprintf(stderr, "ERROR: cannot write '%s'\n", fullPath);
+			if (NULL != pOut)
+				pOut->bWriteError = 1;
 		}
 	}
 	return 0;
@@ -633,12 +642,16 @@ int main(int argc, char **argv)
 			status = vlcpdf_ProcessDirectory(ctx, cliOptions.szPath, !(cliOptions.bNoSubDirs));
 	}
 
+	if (cliOutput.bWriteError)
+		retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
+
 	switch (status)
 	{
 	case VLCPDF_OK:
 		break;
 	case VLCPDF_ERR_ENCRYPTED:
-		if (cliOptions.bQdf || cliOptions.showObject > 0 || cliOptions.bPdfInfo)
+		if (cliOptions.bQdf || cliOptions.showObject > 0 || cliOptions.bPdfInfo || cliOptions.bShowOutline ||
+			cliOptions.bShowAnnotations || cliOptions.bListAttachments || cliOptions.bExtractAttachments)
 		{
 			retValue = VLCPDFTOOLS_EXIT_FILE_ERRORS;
 			const char *szLast = vlcpdf_GetLastError(ctx);

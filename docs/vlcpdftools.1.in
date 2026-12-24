@@ -75,6 +75,45 @@ With \fB\-\-extract\-images\fR, select output format: \fBall\fR (default, native
 .TP
 .B \-\-raw\-stream
 With \fB\-\-show\-object=\fR\fIN\fR or \fB\-\-qdf\fR, keep streams raw instead of decoding/decompressing them.
+.TP
+.B \-\-layout
+Keep the original physical layout of the extracted text.
+.TP
+.BI \-\-dehyphenate= MODE
+With \fB\-e\fR (without \fB\-\-layout\fR), join words hyphenated at end of line: \fBnone\fR (default), \fBsoft\fR or \fBall\fR.
+.TP
+.BI \-\-sentence= TEXT
+Search for a whole sentence (case insensitive) in the documents selected by \fB\-p\fR.
+.TP
+.B \-\-exact\-spaces
+With \fB\-\-sentence\fR, do not normalize runs of whitespace.
+.TP
+.B \-\-bbox
+With \fB\-w\fR or \fB\-\-sentence\fR, print the bounding box of the match.
+.TP
+.BI \-\-extractwordsfrom= FILE
+List the unique words of \fIFILE\fR with their number of occurrences.
+.TP
+.BI \-\-word\-order= ORDER
+With \fB\-\-extractwordsfrom\fR: \fBfreq\fR (default) or \fBalpha\fR.
+.TP
+.B \-\-by\-page
+With \fB\-\-extractwordsfrom\fR, report words and token positions page by page.
+.TP
+.B \-\-outline
+With \fB\-e\fR, print the document bookmarks.
+.TP
+.B \-\-annotations
+With \fB\-e\fR, print links and text annotations.
+.TP
+.B \-\-list\-attachments
+With \fB\-e\fR, list the embedded files.
+.TP
+.B \-\-extract\-attachments
+With \fB\-e\fR, save the embedded files in the directory given to \fB\-o\fR (default: current directory).
+.TP
+.B \-\-hex\-stream
+With \fB\-\-show\-object\fR, print the stream as a hex dump.
 .SH EXIT STATUS
 .TP
 .B 0

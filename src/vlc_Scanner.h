@@ -957,8 +957,6 @@ typedef struct tagParams
 	int nCurrentNumPageObjContent;
 	int bCurrentContentIsPresent;
 
-	MyIntQueueList_t myPageLeafQueue;
-
 	int nCurrentPageParent; // 0 if root node; otherwise whole > 0 indicates the parent node of the current page
 
 	int nCurrentPageResources; // 0 if the page has no references to Resources;

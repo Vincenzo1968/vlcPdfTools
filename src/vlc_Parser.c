@@ -11102,6 +11102,7 @@ void myTreeTraversePostOrderLeafOnly(Tree *head, Params *pParams)
 		wprintf(L"pParams->nCurrentPageNum = %d <> numObjNumber = %d <> numObjParent = %d; ", pParams->nCurrentPageNum, head->numObjNumber, head->numObjParent);
 #endif
 
+		pParams->pPagesArray[pParams->nCurrentPageNum].numObjNumber = head->numObjNumber;
 		pParams->pPagesArray[pParams->nCurrentPageNum].numObjContent = head->nCurrentNumPageObjContent;
 		pParams->pPagesArray[pParams->nCurrentPageNum].bContentIsPresent = head->bCurrentContentIsPresent;
 
@@ -11617,6 +11618,7 @@ static void SearchSentenceInNormalizedText(Params *pParams, const wchar_t *pText
 			char *pUtf8Sentence = myWideToUtf8(pPat, patLen, NULL);
 			if (NULL != pUtf8Sentence)
 			{
+				ComputeMatchBBoxByNeedle(pParams, pPat, patLen);
 				pParams->nLastMatchCount = count;
 				if (pParams->pfnWordFound(pParams->pWordFoundUser, pParams->szFileName, pParams->nCurrentPage, pUtf8Sentence))
 					pParams->bCancelRequested = 1;
@@ -11814,7 +11816,6 @@ int ParseObject(Params *pParams, int objNum)
 	pParams->ObjPageTreeRoot.Generation = 0;
 
 	myintqueuelist_Init(&(pParams->myPagesQueue));
-	myintqueuelist_Init(&(pParams->myPageLeafQueue));
 
 	GetNextToken(pParams);
 
@@ -12201,6 +12202,14 @@ int ParseObject(Params *pParams, int objNum)
 	if (nToPage > pParams->nCountPageFound)
 		nToPage = pParams->nCountPageFound;
 
+	// Outline, annotations and attachments need the object number of every page:
+	// the requested range is applied later, by the walker itself.
+	if (NULL != pParams->pfnOnOpenedDoc)
+	{
+		nFromPage = 1;
+		nToPage = pParams->nCountPageFound;
+	}
+
 	nCountPagesToParse = nToPage - nFromPage;
 
 	// Half of the requested range (absolute page numbers). Previously, this was only calculated if nToPage
@@ -12222,13 +12231,9 @@ int ParseObject(Params *pParams, int objNum)
 			break;
 
 		pParams->nCurrentPageNum = nInt;
+		// The page tree has been read: the walker does not need the page contents.
 		if (NULL != pParams->pfnOnOpenedDoc)
-		{
-			int pgObj = 0;
-			if (myintqueuelist_Dequeue(&(pParams->myPageLeafQueue), &pgObj))
-				pParams->pPagesArray[nInt].numObjNumber = pgObj;
 			continue;
-		}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailer_FN) || defined(MYDEBUG_PRINT_COUNT_CONTENT_TYPE)
 		wprintf(L"ParseObject: pParams->nCurrentPageNum = %d; nMiddlePage = %d\n", pParams->nCurrentPageNum, nMiddlePage);
@@ -12347,7 +12352,13 @@ int ParseObject(Params *pParams, int objNum)
 	}
 
 	if (NULL != pParams->pfnOnOpenedDoc && !pParams->bCancelRequested)
-		pParams->pfnOnOpenedDoc(pParams, pParams->pOnOpenedDocUser);
+	{
+		// Page contents are skipped, so the password has not been asked for yet.
+		if (pParams->isEncrypted && !AuthenticateCurrentPdf(pParams))
+			retValue = 0;
+		else
+			pParams->pfnOnOpenedDoc(pParams, pParams->pOnOpenedDocUser);
+	}
 
 	if (pParams->bExtractWordsMode && !pParams->bCancelRequested)
 		EmitExtractedWordsFromTst(pParams);
@@ -12366,8 +12377,6 @@ uscita:
 	}
 
 	myintqueuelist_Free(&(pParams->myPagesQueue));
-
-	myintqueuelist_Free(&(pParams->myPageLeafQueue));
 
 	myobjreflist_Free(&(pParams->myXObjRefList));
 	myobjreflist_Free(&(pParams->myFontsRefList));
@@ -31277,6 +31286,78 @@ uscita_info:
 		pParams->myObjsTable = NULL;
 	}
 	return retValue;
+}
+
+unsigned char *vlc_LoadStreamData(Params *pParams, int objNum, int bEmbeddedFile, size_t *pLen)
+{
+	unsigned char *pData = NULL;
+	size_t size = 0;
+	PdfCryptMethod savedMethod = PDF_CRYPT_AUTO;
+	int bUnfiltered;
+	int bParsed;
+
+	if (NULL == pLen)
+		return NULL;
+	*pLen = 0;
+
+	// A stream can only be stored directly in the file, never inside an object stream.
+	if (NULL == pParams || NULL == pParams->fp || objNum < 1 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile ||
+		NULL == pParams->myObjsTable[objNum] || NULL != pParams->myObjsTable[objNum]->Obj.pszDecodedStream ||
+		pParams->myObjsTable[objNum]->Obj.Offset <= 0)
+		return NULL;
+
+	pParams->pReadNextChar = ReadNextChar;
+	pParams->bStreamState = 0;
+	mystringqueuelist_Free(&(pParams->CurrentContent.queueFilters));
+	mydictionaryqueuelist_Free(&(pParams->CurrentContent.decodeParms));
+	memset(&(pParams->CurrentContent), 0, sizeof(pParams->CurrentContent));
+	mystringqueuelist_Init(&(pParams->CurrentContent.queueFilters));
+	mydictionaryqueuelist_Init(&(pParams->CurrentContent.decodeParms), 1, 1);
+
+	if (0 != fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET))
+		return NULL;
+	pParams->blockLen = (pParams->pMyBlockSrc = NULL, fread(pParams->myBlock, 1, BLOCK_SIZE, pParams->fp));
+	pParams->blockCurPos = 0;
+	pParams->nNumBytesReadFromCurrentStream = pParams->myObjsTable[objNum]->Obj.Offset;
+	pParams->nCurrentParsingLengthObj = 0;
+	pParams->nCurrentParsingObj = (uint32_t)objNum;
+	pParams->nCurrentObjNum = objNum;
+	pParams->nObjToParse = objNum;
+
+	mynumstacklist_Init(&(pParams->myNumStack));
+	GetNextToken(pParams);
+	pParams->bStreamStateToUnicode = 1;
+	pParams->bSingleObjectParse = 1;
+	bParsed = contentobj(pParams);
+	pParams->bSingleObjectParse = 0;
+	mynumstacklist_Free(&(pParams->myNumStack));
+
+	if (bParsed && pParams->CurrentContent.Offset > 0)
+	{
+		bUnfiltered = (pParams->CurrentContent.queueFilters.count <= 0);
+
+		// Embedded files can use a crypt filter of their own (/EFF).
+		if (NULL != pParams->pCryptoParams)
+		{
+			savedMethod = pParams->pCryptoParams->streamMethod;
+			if (bEmbeddedFile && PDF_CRYPT_AUTO != pParams->pCryptoParams->embeddedFileMethod &&
+				PDF_CRYPT_NONE != pParams->pCryptoParams->embeddedFileMethod)
+				pParams->pCryptoParams->streamMethod = pParams->pCryptoParams->embeddedFileMethod;
+		}
+
+		pData = getDecodedStream(pParams, &size, NULL);
+
+		if (NULL != pParams->pCryptoParams)
+			pParams->pCryptoParams->streamMethod = savedMethod;
+
+		// Without filters DecodeStream() counts one extra terminating byte.
+		if (NULL != pData && bUnfiltered && size > 0)
+			size--;
+	}
+
+	if (NULL != pData)
+		*pLen = size;
+	return pData;
 }
 
 int vlc_RunWithOpenedPdfDoc(Params *pParams, const char *pszFileName, void (*fn)(Params *, void *), void *user)

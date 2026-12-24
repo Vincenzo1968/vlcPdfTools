@@ -1,3 +1,13 @@
+vlcpdftools (1.5.1-1) unstable; urgency=medium
+
+  * Fix outline, annotations and attachments with object streams and encrypted
+    PDFs, extraction of compressed embedded files, cyclic outlines, named
+    destinations and PDF text strings.
+  * Fix --bbox with --sentence and reduce peak memory when no search is active.
+  * Fix Libs.private in vlcpdftools.pc and complete the manual page.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Thu, 24 Dec 2026 23:00:00 +0100
+
 vlcpdftools (1.5.0-1) unstable; urgency=medium
 
   * Add per-page word extraction with 0-based token positions

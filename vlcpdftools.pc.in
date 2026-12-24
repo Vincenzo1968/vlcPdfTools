@@ -7,5 +7,5 @@ Name: vlcpdftools
 Description: PDF text extraction and word search library (own PDF parser)
 Version: @VERSION@
 Libs: -L${libdir} -lvlcpdftools
-Libs.private: -lm -lz -lcrypto
+Libs.private: -lm @PLATFORM_CRYPTO_LIBS@ @LIBS@
 Cflags: -I${includedir}

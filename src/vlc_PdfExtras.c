@@ -8,6 +8,8 @@
 #include <ctype.h>
 
 #include "vlc_PdfExtras.h"
+#include "vlc_Crypt.h"
+#include "vlc_Decode.h"
 #include "vlc_Parser.h"
 #include "vlcpdf_Utils.h"
 
@@ -19,61 +21,20 @@ typedef struct tagExtrasExecCtx
 	vlcpdf_AnnotationCallback cbAnnot;
 	vlcpdf_AttachmentCallback cbAttach;
 	void *userData;
+	int bFailed;			// set when some requested data could not be read
+	unsigned char *visited; // one flag per object, to stop on cyclic references
+	int catalogObj;
 } ExtrasExecCtx;
 
-static int vlc_ReadRawObjText(Params *pParams, int objNum, char **ppBuf, size_t *pLen)
+#define VLC_EXTRAS_MAX_DEPTH 128
+
+// Returns 1 the first time an object is visited.
+static int vlc_Visit(const Params *pParams, ExtrasExecCtx *ex, int objNum)
 {
-	size_t cap = 4096, len = 0;
-	char *buf;
-	int ch;
-	long savedPos;
-
-	*ppBuf = NULL;
-	*pLen = 0;
-	if (NULL == pParams || NULL == pParams->fp || objNum < 1 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile)
+	if (objNum <= 0 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile || ex->visited[objNum])
 		return 0;
-	if (NULL == pParams->myObjsTable || NULL == pParams->myObjsTable[objNum])
-		return 0;
-
-	savedPos = ftell(pParams->fp);
-	if (0 != fseek(pParams->fp, (long)pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET))
-		return 0;
-
-	buf = (char *)malloc(cap);
-	if (NULL == buf)
-	{
-		if (savedPos >= 0)
-			(void)fseek(pParams->fp, savedPos, SEEK_SET);
-		return 0;
-	}
-
-	while ((ch = fgetc(pParams->fp)) != EOF)
-	{
-		if (len + 2 >= cap)
-		{
-			char *nb = (char *)realloc(buf, cap * 2);
-			if (NULL == nb)
-			{
-				free(buf);
-				if (savedPos >= 0)
-					(void)fseek(pParams->fp, savedPos, SEEK_SET);
-				return 0;
-			}
-			buf = nb;
-			cap *= 2;
-		}
-		buf[len++] = (char)ch;
-		if (len >= 6 && 0 == memcmp(buf + len - 6, "endobj", 6))
-			break;
-		if (len >= 6 && 0 == memcmp(buf + len - 6, "stream", 6) && (len == 6 || isspace((unsigned char)buf[len - 7])))
-			break;
-	}
-	if (savedPos >= 0)
-		(void)fseek(pParams->fp, savedPos, SEEK_SET);
-	buf[len] = '\0';
-	*ppBuf = buf;
-	*pLen = len;
-	return (len > 0) ? 1 : 0;
+	ex->visited[objNum] = 1;
+	return 1;
 }
 
 static const char *vlc_SkipWs(const char *p, const char *end)
@@ -97,19 +58,111 @@ static const char *vlc_SkipWs(const char *p, const char *end)
 	return p;
 }
 
-// Decodes a PDF string literal (...) or hex string <...> into UTF-8.
-static char *vlc_DecodePdfStringToUtf8(const char *p, const char *end, const char **ppNext)
+typedef struct tagExtrasBuffer
 {
-	unsigned char *raw = NULL;
-	size_t rlen = 0, rcap = 256;
-	p = vlc_SkipWs(p, end);
-	if (p >= end)
+	char *data;
+	size_t len;
+	size_t cap;
+	int bError;
+} ExtrasBuffer;
+
+static void vlc_BufferPut(ExtrasBuffer *b, const char *p, size_t n)
+{
+	if (b->bError)
+		return;
+	if (b->len + n + 1 > b->cap)
 	{
-		if (NULL != ppNext)
-			*ppNext = p;
-		return NULL;
+		size_t nc = (b->cap > 0) ? b->cap : 4096;
+		char *nd;
+		while (b->len + n + 1 > nc)
+			nc *= 2;
+		nd = (char *)realloc(b->data, nc);
+		if (NULL == nd)
+		{
+			b->bError = 1;
+			return;
+		}
+		b->data = nd;
+		b->cap = nc;
 	}
-	raw = (unsigned char *)malloc(rcap);
+	memcpy(b->data + b->len, p, n);
+	b->len += n;
+	b->data[b->len] = '\0';
+}
+
+// Reads the text of an object stored in the file, up to "endobj" or "stream".
+// Those keywords are ignored inside strings and comments.
+static int vlc_ReadFileObjText(Params *pParams, long offset, ExtrasBuffer *out)
+{
+	int ch, depth = 0, bEscape = 0, bComment = 0;
+	long savedPos = ftell(pParams->fp);
+
+	if (0 != fseek(pParams->fp, offset, SEEK_SET))
+		return 0;
+
+	while ((ch = fgetc(pParams->fp)) != EOF)
+	{
+		char c = (char)ch;
+		vlc_BufferPut(out, &c, 1);
+		if (out->bError)
+			break;
+		if (depth > 0)
+		{
+			if (bEscape)
+				bEscape = 0;
+			else if ('\\' == ch)
+				bEscape = 1;
+			else if ('(' == ch)
+				depth++;
+			else if (')' == ch)
+				depth--;
+		}
+		else if (bComment)
+		{
+			if ('\n' == ch || '\r' == ch)
+				bComment = 0;
+		}
+		else if ('(' == ch)
+			depth = 1;
+		else if ('%' == ch)
+			bComment = 1;
+		else if (out->len >= 6 && 0 == memcmp(out->data + out->len - 6, "endobj", 6))
+			break;
+		else if (out->len >= 6 && 0 == memcmp(out->data + out->len - 6, "stream", 6) &&
+				 (6 == out->len || isspace((unsigned char)out->data[out->len - 7]) || '>' == out->data[out->len - 7]))
+			break;
+	}
+	if (savedPos >= 0)
+		(void)fseek(pParams->fp, savedPos, SEEK_SET);
+	return !out->bError && out->len > 0;
+}
+
+static int vlc_HexValue(int c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
+}
+
+// Parses a literal (...) or hexadecimal <...> string into raw bytes (NUL terminated).
+static unsigned char *vlc_ParsePdfString(const char *p, const char *end, size_t *pLen, const char **ppNext)
+{
+	unsigned char *raw;
+	size_t n = 0;
+
+	*pLen = 0;
+	p = vlc_SkipWs(p, end);
+	if (NULL != ppNext)
+		*ppNext = p;
+	if (p >= end || !('(' == *p || ('<' == *p && p + 1 < end && '<' != p[1])))
+		return NULL;
+
+	// The decoded string is never longer than its source.
+	raw = (unsigned char *)malloc((size_t)(end - p) + 1);
 	if (NULL == raw)
 		return NULL;
 
@@ -117,15 +170,14 @@ static char *vlc_DecodePdfStringToUtf8(const char *p, const char *end, const cha
 	{
 		int depth = 1;
 		p++;
-		while (p < end && depth > 0)
+		while (p < end)
 		{
 			unsigned char c = (unsigned char)*p++;
 			if ('(' == c)
 				depth++;
 			else if (')' == c)
 			{
-				depth--;
-				if (0 == depth)
+				if (0 == --depth)
 					break;
 			}
 			else if ('\\' == c && p < end)
@@ -141,6 +193,14 @@ static char *vlc_DecodePdfStringToUtf8(const char *p, const char *end, const cha
 					c = '\b';
 				else if ('f' == e)
 					c = '\f';
+				else if ('\n' == e)
+					continue;
+				else if ('\r' == e)
+				{
+					if (p < end && '\n' == *p)
+						p++;
+					continue;
+				}
 				else if (e >= '0' && e <= '7')
 				{
 					unsigned int oct = (unsigned int)(e - '0');
@@ -153,94 +213,174 @@ static char *vlc_DecodePdfStringToUtf8(const char *p, const char *end, const cha
 					c = (unsigned char)(oct & 0xFFu);
 				}
 				else
-				{
 					c = e;
-				}
 			}
-			if (rlen + 2 >= rcap)
-			{
-				unsigned char *nr = (unsigned char *)realloc(raw, rcap * 2);
-				if (NULL == nr)
-				{
-					free(raw);
-					return NULL;
-				}
-				raw = nr;
-				rcap *= 2;
-			}
-			raw[rlen++] = c;
+			raw[n++] = c;
 		}
 	}
-	else if ('<' == *p && (p + 1 < end && '<' != p[1]))
+	else
 	{
 		int hi = -1;
 		p++;
 		while (p < end && '>' != *p)
 		{
-			unsigned char c = (unsigned char)*p++;
-			int v = -1;
-			if (c >= '0' && c <= '9')
-				v = c - '0';
-			else if (c >= 'a' && c <= 'f')
-				v = c - 'a' + 10;
-			else if (c >= 'A' && c <= 'F')
-				v = c - 'A' + 10;
-			else
+			int v = vlc_HexValue((unsigned char)*p++);
+			if (v < 0)
 				continue;
 			if (hi < 0)
 				hi = v;
 			else
 			{
-				if (rlen + 2 >= rcap)
-				{
-					unsigned char *nr = (unsigned char *)realloc(raw, rcap * 2);
-					if (NULL == nr)
-					{
-						free(raw);
-						return NULL;
-					}
-					raw = nr;
-					rcap *= 2;
-				}
-				raw[rlen++] = (unsigned char)((hi << 4) | v);
+				raw[n++] = (unsigned char)((hi << 4) | v);
 				hi = -1;
 			}
 		}
 		if (hi >= 0)
-			raw[rlen++] = (unsigned char)(hi << 4);
-		if (p < end && '>' == *p)
+			raw[n++] = (unsigned char)(hi << 4);
+		if (p < end)
 			p++;
+	}
+
+	raw[n] = '\0';
+	*pLen = n;
+	if (NULL != ppNext)
+		*ppNext = p;
+	return raw;
+}
+
+// Rewrites the text of an encrypted object, replacing every string with its decrypted form in hexadecimal.
+static int vlc_DecryptObjStrings(Params *pParams, int objNum, const char *src, size_t len, ExtrasBuffer *out)
+{
+	static const char hex[] = "0123456789ABCDEF";
+	const char *p = src, *end = src + len;
+	PdfCryptoParams *cp = pParams->pCryptoParams;
+
+	while (p < end && !out->bError)
+	{
+		if ('<' == *p && p + 1 < end && '<' == p[1])
+		{
+			vlc_BufferPut(out, p, 2);
+			p += 2;
+		}
+		else if ('(' == *p || '<' == *p)
+		{
+			size_t n = 0, i;
+			const char *next = p + 1;
+			unsigned char *raw = vlc_ParsePdfString(p, end, &n, &next);
+			const unsigned char *plain;
+			size_t plainLen = 0;
+			int bOk = 0;
+
+			if (NULL == raw)
+				return 0;
+			plain = raw;
+			if (n > 0)
+			{
+				cp->method = PDF_CRYPT_AUTO;
+				cp->target = PDF_CRYPT_TARGET_STRING;
+				cp->objectNumber = (uint32_t)objNum;
+				cp->generationNumber = pParams->myObjsTable[objNum]->Obj.Generation;
+				cp->pInput = raw;
+				cp->lenInput = n;
+				bOk = Decrypt(pParams);
+				cp->pInput = NULL;
+				cp->lenInput = 0;
+				if (bOk)
+				{
+					plain = cp->pszStream;
+					plainLen = (size_t)cp->lenStreamValue;
+				}
+			}
+			vlc_BufferPut(out, "<", 1);
+			for (i = 0; i < plainLen; i++)
+			{
+				char two[2];
+				two[0] = hex[plain[i] >> 4];
+				two[1] = hex[plain[i] & 0x0F];
+				vlc_BufferPut(out, two, 2);
+			}
+			vlc_BufferPut(out, ">", 1);
+			if (bOk)
+				PdfCryptoParams_FreeOutput(cp);
+			free(raw);
+			p = next;
+		}
+		else
+		{
+			vlc_BufferPut(out, p, 1);
+			p++;
+		}
+	}
+	return !out->bError;
+}
+
+// Text of any indirect object, wherever it is stored (file or object stream), with readable strings.
+static int vlc_ReadRawObjText(Params *pParams, int objNum, char **ppBuf, size_t *pLen)
+{
+	ExtrasBuffer raw = {NULL, 0, 0, 0};
+	const PdfIndirectObject *obj;
+
+	*ppBuf = NULL;
+	*pLen = 0;
+	if (NULL == pParams || NULL == pParams->fp || objNum < 1 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile)
+		return 0;
+	if (NULL == pParams->myObjsTable || NULL == pParams->myObjsTable[objNum])
+		return 0;
+	obj = &(pParams->myObjsTable[objNum]->Obj);
+
+	if (NULL != obj->pszDecodedStream)
+	{
+		// Object stored in an object stream: already decrypted together with the stream.
+		vlc_BufferPut(&raw, (const char *)obj->pszDecodedStream, (size_t)obj->StreamLength);
 	}
 	else
 	{
-		free(raw);
-		if (NULL != ppNext)
-			*ppNext = p;
-		return NULL;
-	}
-
-	if (NULL != ppNext)
-		*ppNext = p;
-	raw[rlen] = '\0';
-
-	if (rlen >= 2 && 0xFE == raw[0] && 0xFF == raw[1])
-	{
-		size_t wcap = (rlen / 2) + 2, wlen = 0, i;
-		wchar_t *wb = (wchar_t *)calloc(wcap, sizeof(wchar_t));
-		char *utf8;
-		if (NULL == wb)
+		if (obj->Offset <= 0 || !vlc_ReadFileObjText(pParams, (long)obj->Offset, &raw))
 		{
-			free(raw);
-			return NULL;
+			free(raw.data);
+			return 0;
 		}
-		for (i = 2; i + 1 < rlen; i += 2)
-			wb[wlen++] = (wchar_t)(((unsigned int)raw[i] << 8) | (unsigned int)raw[i + 1]);
-		free(raw);
-		utf8 = myWideToUtf8(wb, wlen, NULL);
-		free(wb);
-		return utf8;
+		if (pParams->isEncrypted && NULL != pParams->pCryptoParams && objNum != (int)pParams->myPdfTrailer.Encrypt.Number)
+		{
+			ExtrasBuffer plain = {NULL, 0, 0, 0};
+			if (!vlc_DecryptObjStrings(pParams, objNum, raw.data, raw.len, &plain))
+			{
+				free(raw.data);
+				free(plain.data);
+				return 0;
+			}
+			free(raw.data);
+			raw = plain;
+		}
 	}
-	return (char *)raw;
+
+	if (raw.bError || NULL == raw.data || 0 == raw.len)
+	{
+		free(raw.data);
+		return 0;
+	}
+	*ppBuf = raw.data;
+	*pLen = raw.len;
+	return 1;
+}
+
+// Decodes a PDF text string (PDFDocEncoding, UTF-16BE or UTF-8) into UTF-8.
+static char *vlc_DecodePdfStringToUtf8(const char *p, const char *end, const char **ppNext)
+{
+	size_t n = 0;
+	unsigned char *raw = vlc_ParsePdfString(p, end, &n, ppNext);
+	wchar_t *wide;
+	char *utf8;
+
+	if (NULL == raw)
+		return NULL;
+	wide = DecodePdfTextString(raw, n);
+	free(raw);
+	if (NULL == wide)
+		return (char *)calloc(1, 1);
+	utf8 = myWideToUtf8(wide, wcslen(wide), NULL);
+	free(wide);
+	return utf8;
 }
 
 static const char *vlc_FindDictKey(const char *p, const char *end, const char *key)
@@ -366,28 +506,83 @@ static int vlc_ParseIndirectRef(const char *p, const char *end, int *pObjNum)
 	return 0;
 }
 
-static int g_extraPageObjs[16384];
-static int g_extraPageCount = 0;
-
-static void vlc_CollectPagesRec(Params *pParams, int objNum, int depth)
+static void vlc_ExtractNameToken(const char *p, const char *end, char *out, size_t cap)
 {
-	char *buf = NULL;
-	size_t len = 0;
-	const char *d, *end, *vType, *vKids;
-	if (depth > 32 || objNum <= 0 || g_extraPageCount >= 16384)
-		return;
-	if (!vlc_ReadRawObjText(pParams, objNum, &buf, &len))
-		return;
-	d = strstr(buf, "<<");
-	end = buf + len;
-	if (NULL != d)
+	size_t n = 0;
+	p = vlc_SkipWs(p, end);
+	if (p < end && '/' == *p)
+		p++;
+	while (p < end && n + 1 < cap && !isspace((unsigned char)*p) && NULL == strchr("()<>[]{}/%", *p))
+		out[n++] = *p++;
+	out[n] = '\0';
+}
+
+static int32_t vlc_PageNumFromObjNum(const Params *pParams, int pageObjNum)
+{
+	int i;
+	if (pageObjNum <= 0 || NULL == pParams->pPagesArray)
+		return 0;
+	for (i = 1; i <= pParams->nCountPageFound; i++)
 	{
-		vType = vlc_FindDictKey(d, end, "/Type");
-		vKids = vlc_FindDictKey(d, end, "/Kids");
+		if (pParams->pPagesArray[i].numObjNumber == pageObjNum)
+			return (int32_t)i;
+	}
+	return 0;
+}
+
+// Looks for a key in a name tree. Returns the text following the key, inside *ppBuf (to be freed).
+static const char *vlc_FindInNameTree(Params *pParams, ExtrasExecCtx *ex, int nodeObj, const char *name,
+									  char **ppBuf, const char **ppEnd, int depth)
+{
+	char *nb = NULL;
+	size_t nl = 0;
+	const char *nd, *end, *vNames, *vKids, *found = NULL;
+
+	if (depth > 32 || !vlc_ReadRawObjText(pParams, nodeObj, &nb, &nl))
+		return NULL;
+	nd = strstr(nb, "<<");
+	end = nb + nl;
+	if (NULL != nd)
+	{
+		vNames = vlc_FindDictKey(nd, end, "/Names");
+		if (NULL != vNames && '[' == *vNames)
+		{
+			const char *ap = vNames + 1;
+			while (ap < end)
+			{
+				char *key = vlc_DecodePdfStringToUtf8(ap, end, &ap);
+				int bSame;
+				if (NULL == key)
+					break;
+				bSame = (0 == strcmp(key, name));
+				free(key);
+				ap = vlc_SkipWs(ap, end);
+				if (bSame)
+				{
+					*ppBuf = nb;
+					*ppEnd = end;
+					return ap;
+				}
+				// Skip the value: a reference, an array or a dictionary.
+				while (ap < end && '(' != *ap && ']' != *ap && !('<' == *ap && ap + 1 < end && '<' != ap[1]))
+				{
+					if ('[' == *ap)
+					{
+						while (ap < end && ']' != *ap)
+							ap++;
+					}
+					else if ('<' == *ap)
+						ap++;
+					if (ap < end)
+						ap++;
+				}
+			}
+		}
+		vKids = vlc_FindDictKey(nd, end, "/Kids");
 		if (NULL != vKids && '[' == *vKids)
 		{
 			const char *kp = vKids + 1;
-			while (kp < end && ']' != *kp)
+			while (NULL == found && kp < end && ']' != *kp)
 			{
 				int kid = 0;
 				kp = vlc_SkipWs(kp, end);
@@ -395,59 +590,92 @@ static void vlc_CollectPagesRec(Params *pParams, int objNum, int depth)
 					break;
 				if (vlc_ParseIndirectRef(kp, end, &kid))
 				{
-					vlc_CollectPagesRec(pParams, kid, depth + 1);
+					if (kid != nodeObj)
+						found = vlc_FindInNameTree(pParams, ex, kid, name, ppBuf, ppEnd, depth + 1);
 					while (kp < end && 'R' != *kp)
 						kp++;
-					if (kp < end)
-						kp++;
 				}
-				else
-					kp++;
+				kp++;
 			}
 		}
-		else if (NULL != vType && 0 == strncmp(vType, "/Page", 5) && (vType + 5 >= end || isspace((unsigned char)vType[5]) || '/' == vType[5] || '>' == vType[5]))
+	}
+	free(nb);
+	return found;
+}
+
+static int32_t vlc_ResolveDestPage(Params *pParams, ExtrasExecCtx *ex, const char *val, const char *end, int depth);
+
+// Named destination: catalog /Names /Dests name tree, or the old style catalog /Dests dictionary.
+static int32_t vlc_ResolveNamedDest(Params *pParams, ExtrasExecCtx *ex, const char *name, int depth)
+{
+	char *cat = NULL, *sub = NULL, *node = NULL;
+	size_t cl = 0, sl = 0;
+	const char *cd, *v, *end = NULL;
+	int32_t page = 0;
+	int ref = 0;
+
+	if (!vlc_ReadRawObjText(pParams, ex->catalogObj, &cat, &cl))
+		return 0;
+	cd = strstr(cat, "<<");
+	v = (NULL != cd) ? vlc_FindDictKey(cd, cat + cl, "/Names") : NULL;
+	if (NULL != v)
+	{
+		const char *dict = v, *dictEnd = cat + cl, *vd;
+		if (vlc_ParseIndirectRef(v, dictEnd, &ref) && vlc_ReadRawObjText(pParams, ref, &sub, &sl))
 		{
-			g_extraPageObjs[g_extraPageCount++] = objNum;
+			dict = strstr(sub, "<<");
+			dictEnd = sub + sl;
+		}
+		vd = (NULL != dict) ? vlc_FindDictKey(dict, dictEnd, "/Dests") : NULL;
+		if (NULL != vd && vlc_ParseIndirectRef(vd, dictEnd, &ref))
+		{
+			const char *val = vlc_FindInNameTree(pParams, ex, ref, name, &node, &end, 0);
+			if (NULL != val)
+				page = vlc_ResolveDestPage(pParams, ex, val, end, depth + 1);
 		}
 	}
-	free(buf);
-}
-
-static int32_t vlc_PageNumFromObjNum(const Params *pParams, int pageObjNum)
-{
-	int i;
-	(void)pParams;
-	if (pageObjNum <= 0)
-		return 0;
-	for (i = 0; i < g_extraPageCount; i++)
+	else if (NULL != cd && NULL != (v = vlc_FindDictKey(cd, cat + cl, "/Dests")))
 	{
-		if (g_extraPageObjs[i] == pageObjNum)
-			return (int32_t)(i + 1);
+		const char *dict = v, *dictEnd = cat + cl;
+		char key[512];
+		if (vlc_ParseIndirectRef(v, dictEnd, &ref) && vlc_ReadRawObjText(pParams, ref, &sub, &sl))
+		{
+			dict = strstr(sub, "<<");
+			dictEnd = sub + sl;
+		}
+		snprintf(key, sizeof(key), "/%s", name);
+		v = (NULL != dict) ? vlc_FindDictKey(dict, dictEnd, key) : NULL;
+		if (NULL != v)
+			page = vlc_ResolveDestPage(pParams, ex, v, dictEnd, depth + 1);
 	}
-	return 0;
+	free(node);
+	free(sub);
+	free(cat);
+	return page;
 }
 
-static int32_t vlc_ResolveDestPage(Params *pParams, const char *val, const char *end)
+static int32_t vlc_ResolveDestPage(Params *pParams, ExtrasExecCtx *ex, const char *val, const char *end, int depth)
 {
 	int refObj = 0;
+	int32_t page = 0;
+
 	val = vlc_SkipWs(val, end);
-	if (val >= end)
+	if (val >= end || depth > 4)
 		return 0;
+
 	if (vlc_ParseIndirectRef(val, end, &refObj))
 	{
 		char *rb = NULL;
 		size_t rl = 0;
-		int32_t pg = 0;
 		if (vlc_ReadRawObjText(pParams, refObj, &rb, &rl))
 		{
 			const char *br = strchr(rb, '[');
 			if (NULL != br)
-				pg = vlc_ResolveDestPage(pParams, br, rb + rl);
+				page = vlc_ResolveDestPage(pParams, ex, br, rb + rl, depth + 1);
 			free(rb);
 		}
-		return pg;
 	}
-	if ('[' == *val)
+	else if ('[' == *val)
 	{
 		const char *p = vlc_SkipWs(val + 1, end);
 		if (vlc_ParseIndirectRef(p, end, &refObj))
@@ -455,85 +683,97 @@ static int32_t vlc_ResolveDestPage(Params *pParams, const char *val, const char 
 		if (p < end && isdigit((unsigned char)*p))
 		{
 			long idx = strtol(p, NULL, 10);
-			if (idx >= 0 && idx < pParams->nCountPagesFromPdf)
-				return (int32_t)(idx + 1);
+			if (idx >= 0 && idx < pParams->nCountPageFound)
+				page = (int32_t)(idx + 1);
 		}
 	}
-	return 0;
+	else if ('<' == *val && val + 1 < end && '<' == val[1])
+	{
+		const char *vd = vlc_FindDictKey(val, end, "/D");
+		if (NULL != vd)
+			page = vlc_ResolveDestPage(pParams, ex, vd, end, depth + 1);
+	}
+	else if ('/' == *val)
+	{
+		char name[512];
+		vlc_ExtractNameToken(val, end, name, sizeof(name));
+		page = vlc_ResolveNamedDest(pParams, ex, name, depth);
+	}
+	else
+	{
+		char *name = vlc_DecodePdfStringToUtf8(val, end, NULL);
+		if (NULL != name)
+		{
+			page = vlc_ResolveNamedDest(pParams, ex, name, depth);
+			free(name);
+		}
+	}
+	return page;
 }
 
-static void vlc_WalkOutlineItem(Params *pParams, int objNum, int32_t level, vlcpdf_OutlineCallback cb, void *user_data)
+static void vlc_WalkOutlineItem(Params *pParams, ExtrasExecCtx *ex, int objNum, int32_t level)
 {
-	int visited[1024];
-	int nVis = 0;
-
-	while (objNum > 0 && !pParams->bCancelRequested)
+	while (!pParams->bCancelRequested && vlc_Visit(pParams, ex, objNum))
 	{
 		char *buf = NULL;
 		size_t len = 0;
-		int k, nextObj = 0, firstObj = 0;
-		for (k = 0; k < nVis; k++)
-			if (visited[k] == objNum)
-				return;
-		if (nVis < 1024)
-			visited[nVis++] = objNum;
+		int nextObj = 0, firstObj = 0;
+		const char *dict, *end;
 
 		if (!vlc_ReadRawObjText(pParams, objNum, &buf, &len))
 			break;
+		dict = strstr(buf, "<<");
+		end = buf + len;
+		if (NULL != dict)
 		{
-			const char *dict = strstr(buf, "<<");
-			const char *end = buf + len;
-			if (NULL != dict)
+			const char *vTitle = vlc_FindDictKey(dict, end, "/Title");
+			const char *vDest = vlc_FindDictKey(dict, end, "/Dest");
+			const char *vAct = vlc_FindDictKey(dict, end, "/A");
+			const char *vFirst = vlc_FindDictKey(dict, end, "/First");
+			const char *vNext = vlc_FindDictKey(dict, end, "/Next");
+			char *title = (NULL != vTitle) ? vlc_DecodePdfStringToUtf8(vTitle, end, NULL) : NULL;
+			int32_t pageNum = 0;
+
+			if (NULL != vDest)
+				pageNum = vlc_ResolveDestPage(pParams, ex, vDest, end, 0);
+			else if (NULL != vAct)
 			{
-				const char *vTitle = vlc_FindDictKey(dict, end, "/Title");
-				const char *vDest = vlc_FindDictKey(dict, end, "/Dest");
-				const char *vAct = vlc_FindDictKey(dict, end, "/A");
-				const char *vFirst = vlc_FindDictKey(dict, end, "/First");
-				const char *vNext = vlc_FindDictKey(dict, end, "/Next");
-				char *title = (NULL != vTitle) ? vlc_DecodePdfStringToUtf8(vTitle, end, NULL) : NULL;
-				int32_t pageNum = 0;
-
-				if (NULL != vDest)
-					pageNum = vlc_ResolveDestPage(pParams, vDest, end);
-				else if (NULL != vAct)
+				int actObj = 0;
+				if (vlc_ParseIndirectRef(vAct, end, &actObj))
 				{
-					int actObj = 0;
-					if (vlc_ParseIndirectRef(vAct, end, &actObj))
+					char *ab = NULL;
+					size_t al = 0;
+					if (vlc_ReadRawObjText(pParams, actObj, &ab, &al))
 					{
-						char *ab = NULL;
-						size_t al = 0;
-						if (vlc_ReadRawObjText(pParams, actObj, &ab, &al))
-						{
-							const char *ad = strstr(ab, "<<");
-							const char *vd = (NULL != ad) ? vlc_FindDictKey(ad, ab + al, "/D") : NULL;
-							if (NULL != vd)
-								pageNum = vlc_ResolveDestPage(pParams, vd, ab + al);
-							free(ab);
-						}
-					}
-					else if (0 == strncmp(vAct, "<<", 2))
-					{
-						const char *vd = vlc_FindDictKey(vAct, end, "/D");
+						const char *ad = strstr(ab, "<<");
+						const char *vd = (NULL != ad) ? vlc_FindDictKey(ad, ab + al, "/D") : NULL;
 						if (NULL != vd)
-							pageNum = vlc_ResolveDestPage(pParams, vd, end);
+							pageNum = vlc_ResolveDestPage(pParams, ex, vd, ab + al, 0);
+						free(ab);
 					}
 				}
-
-				if (NULL != title)
+				else if (0 == strncmp(vAct, "<<", 2))
 				{
-					if (cb(user_data, pParams->szFileName, level, pageNum, title))
-						pParams->bCancelRequested = 1;
-					free(title);
+					const char *vd = vlc_FindDictKey(vAct, end, "/D");
+					if (NULL != vd)
+						pageNum = vlc_ResolveDestPage(pParams, ex, vd, end, 0);
 				}
-				if (NULL != vFirst)
-					(void)vlc_ParseIndirectRef(vFirst, end, &firstObj);
-				if (NULL != vNext)
-					(void)vlc_ParseIndirectRef(vNext, end, &nextObj);
 			}
+
+			if (NULL != title)
+			{
+				if (ex->cbOutline(ex->userData, pParams->szFileName, level, pageNum, title))
+					pParams->bCancelRequested = 1;
+				free(title);
+			}
+			if (NULL != vFirst)
+				(void)vlc_ParseIndirectRef(vFirst, end, &firstObj);
+			if (NULL != vNext)
+				(void)vlc_ParseIndirectRef(vNext, end, &nextObj);
 		}
 		free(buf);
-		if (firstObj > 0 && !pParams->bCancelRequested)
-			vlc_WalkOutlineItem(pParams, firstObj, level + 1, cb, user_data);
+		if (firstObj > 0 && level < VLC_EXTRAS_MAX_DEPTH && !pParams->bCancelRequested)
+			vlc_WalkOutlineItem(pParams, ex, firstObj, level + 1);
 		objNum = nextObj;
 	}
 }
@@ -570,17 +810,6 @@ static void vlc_ParseRectArray(const char *p, const char *end, vlcpdf_Rect *r)
 	}
 }
 
-static void vlc_ExtractNameToken(const char *p, const char *end, char *out, size_t cap)
-{
-	size_t n = 0;
-	p = vlc_SkipWs(p, end);
-	if (p < end && '/' == *p)
-		p++;
-	while (p < end && n + 1 < cap && !isspace((unsigned char)*p) && NULL == strchr("()<>[]{}/%", *p))
-		out[n++] = *p++;
-	out[n] = '\0';
-}
-
 static void vlc_ProcessSingleAnnot(Params *pParams, int32_t pageNum, const char *dict, const char *end,
 								   vlcpdf_AnnotationCallback cb, void *user_data)
 {
@@ -593,6 +822,7 @@ static void vlc_ProcessSingleAnnot(Params *pParams, int32_t pageNum, const char 
 	char *author = (NULL != vT) ? vlc_DecodePdfStringToUtf8(vT, end, NULL) : NULL;
 	char *contents = (NULL != vCont) ? vlc_DecodePdfStringToUtf8(vCont, end, NULL) : NULL;
 	char *uri = NULL;
+	size_t uriLen = 0;
 	vlcpdf_AnnotationInfo info;
 
 	if (NULL != vSub)
@@ -617,7 +847,7 @@ static void vlc_ProcessSingleAnnot(Params *pParams, int32_t pageNum, const char 
 				const char *ad = strstr(ab, "<<");
 				const char *vu = (NULL != ad) ? vlc_FindDictKey(ad, ab + al, "/URI") : NULL;
 				if (NULL != vu)
-					uri = vlc_DecodePdfStringToUtf8(vu, ab + al, NULL);
+					uri = (char *)vlc_ParsePdfString(vu, ab + al, &uriLen, NULL);
 				free(ab);
 			}
 		}
@@ -625,7 +855,7 @@ static void vlc_ProcessSingleAnnot(Params *pParams, int32_t pageNum, const char 
 		{
 			const char *vu = vlc_FindDictKey(vAct, end, "/URI");
 			if (NULL != vu)
-				uri = vlc_DecodePdfStringToUtf8(vu, end, NULL);
+				uri = (char *)vlc_ParsePdfString(vu, end, &uriLen, NULL);
 		}
 	}
 	info.uri = (NULL != uri) ? uri : "";
@@ -642,13 +872,13 @@ static void vlc_RunAnnotationsWalk(Params *pParams, vlcpdf_AnnotationCallback cb
 {
 	int pg;
 	int first = (pParams->fromPage > 0) ? pParams->fromPage : 1;
-	int last = (pParams->toPage > 0 && pParams->toPage <= g_extraPageCount) ? pParams->toPage : g_extraPageCount;
+	int last = (pParams->toPage > 0 && pParams->toPage <= pParams->nCountPageFound) ? pParams->toPage : pParams->nCountPageFound;
 
 	for (pg = first; pg <= last && !pParams->bCancelRequested; pg++)
 	{
 		char *pb = NULL;
 		size_t pl = 0;
-		int pageObj = g_extraPageObjs[pg - 1];
+		int pageObj = pParams->pPagesArray[pg].numObjNumber;
 		if (!vlc_ReadRawObjText(pParams, pageObj, &pb, &pl))
 			continue;
 		{
@@ -701,8 +931,7 @@ static void vlc_RunAnnotationsWalk(Params *pParams, vlcpdf_AnnotationCallback cb
 	}
 }
 
-static void vlc_EmitFileSpecAttachment(Params *pParams, int fspecObj, int32_t includeData,
-									   vlcpdf_AttachmentCallback cb, void *user_data)
+static void vlc_EmitFileSpecAttachment(Params *pParams, ExtrasExecCtx *ex, int fspecObj)
 {
 	char *fb = NULL;
 	size_t fl = 0;
@@ -756,61 +985,33 @@ static void vlc_EmitFileSpecAttachment(Params *pParams, int fspecObj, int32_t in
 		memset(&info, 0, sizeof(info));
 		info.filename = fname;
 		info.mime_type = "";
-		if (includeData && NULL != pParams->fp && stmObj > 0 && (uint32_t)stmObj < pParams->nObjsTableSizeFromPrescanFile && NULL != pParams->myObjsTable[stmObj])
+		if (ex->includeData)
 		{
-			char *sb = NULL;
-			size_t sl = 0;
-			if (vlc_ReadRawObjText(pParams, stmObj, &sb, &sl))
+			decData = vlc_LoadStreamData(pParams, stmObj, 1, &decLen);
+			if (NULL == decData)
 			{
-				const char *sd = strstr(sb, "<<");
-				const char *vLen = (NULL != sd) ? vlc_FindDictKey(sd, sb + sl, "/Length") : NULL;
-				long rawLen = (NULL != vLen) ? strtol(vLen, NULL, 10) : 0;
-				long stmStart = (long)pParams->myObjsTable[stmObj]->Obj.Offset + (long)sl;
-				int ch;
-				(void)fseek(pParams->fp, stmStart, SEEK_SET);
-				ch = fgetc(pParams->fp);
-				if ('\r' == ch)
-				{
-					stmStart++;
-					if (fgetc(pParams->fp) == '\n')
-						stmStart++;
-				}
-				else if ('\n' == ch)
-				{
-					stmStart++;
-				}
-				if (rawLen > 0)
-				{
-					decLen = (size_t)rawLen;
-					decData = (unsigned char *)malloc(decLen + 1);
-					if (NULL != decData && 0 == fseek(pParams->fp, stmStart, SEEK_SET) && decLen == fread(decData, 1, decLen, pParams->fp))
-						decData[decLen] = '\0';
-					else
-					{
-						free(decData);
-						decData = NULL;
-						decLen = 0;
-					}
-					if (NULL != decData)
-						info.size = decLen;
-				}
-				free(sb);
+				// Never hand out data that could not be decoded.
+				snprintf(pParams->szError, sizeof(pParams->szError), "ERROR: cannot decode the embedded file '%s'.\n", fname);
+				myShowErrorMessage(pParams, pParams->szError, 1);
+				ex->bFailed = 1;
+				free(fname);
+				return;
 			}
+			info.size = decLen;
 		}
-		if (cb(user_data, pParams->szFileName, &info, decData, decLen))
+		if (ex->cbAttach(ex->userData, pParams->szFileName, &info, decData, decLen))
 			pParams->bCancelRequested = 1;
 		free(decData);
 	}
 	free(fname);
 }
 
-static void vlc_WalkEmbeddedFilesNode(Params *pParams, int nodeObj, int32_t includeData,
-									  vlcpdf_AttachmentCallback cb, void *user_data, int depth)
+static void vlc_WalkEmbeddedFilesNode(Params *pParams, ExtrasExecCtx *ex, int nodeObj, int depth)
 {
 	char *nb = NULL;
 	size_t nl = 0;
 	const char *nd, *end, *vNames, *vKids;
-	if (depth > 32 || nodeObj <= 0 || pParams->bCancelRequested)
+	if (depth > 32 || pParams->bCancelRequested || !vlc_Visit(pParams, ex, nodeObj))
 		return;
 	if (!vlc_ReadRawObjText(pParams, nodeObj, &nb, &nl))
 		return;
@@ -832,7 +1033,7 @@ static void vlc_WalkEmbeddedFilesNode(Params *pParams, int nodeObj, int32_t incl
 				ap = vlc_SkipWs(ap, end);
 				if (vlc_ParseIndirectRef(ap, end, &fspecObj))
 				{
-					vlc_EmitFileSpecAttachment(pParams, fspecObj, includeData, cb, user_data);
+					vlc_EmitFileSpecAttachment(pParams, ex, fspecObj);
 					while (ap < end && 'R' != *ap)
 						ap++;
 					if (ap < end)
@@ -852,7 +1053,7 @@ static void vlc_WalkEmbeddedFilesNode(Params *pParams, int nodeObj, int32_t incl
 					break;
 				if (vlc_ParseIndirectRef(kp, end, &kidObj))
 				{
-					vlc_WalkEmbeddedFilesNode(pParams, kidObj, includeData, cb, user_data, depth + 1);
+					vlc_WalkEmbeddedFilesNode(pParams, ex, kidObj, depth + 1);
 					while (kp < end && 'R' != *kp)
 						kp++;
 					if (kp < end)
@@ -874,18 +1075,19 @@ void vlc_RunPdfExtrasCallback(Params *pParams, void *pUser)
 	const char *cd, *cend;
 	int rootObj = pParams->myPdfTrailer.Root.Number;
 
-	if (rootObj <= 0 || !vlc_ReadRawObjText(pParams, rootObj, &cbuf, &clen))
+	ex->catalogObj = rootObj;
+	ex->visited = (unsigned char *)calloc((size_t)pParams->nObjsTableSizeFromPrescanFile + 1, 1);
+	if (NULL == ex->visited || rootObj <= 0 || !vlc_ReadRawObjText(pParams, rootObj, &cbuf, &clen))
+	{
+		ex->bFailed = 1;
+		free(ex->visited);
+		ex->visited = NULL;
 		return;
+	}
 	cd = strstr(cbuf, "<<");
 	cend = cbuf + clen;
 	if (NULL != cd)
 	{
-		const char *vPages = vlc_FindDictKey(cd, cend, "/Pages");
-		int pagesRoot = 0;
-		g_extraPageCount = 0;
-		if (NULL != vPages && vlc_ParseIndirectRef(vPages, cend, &pagesRoot))
-			vlc_CollectPagesRec(pParams, pagesRoot, 0);
-
 		if (1 == ex->mode)
 		{
 			const char *vOut = vlc_FindDictKey(cd, cend, "/Outlines");
@@ -900,7 +1102,7 @@ void vlc_RunPdfExtrasCallback(Params *pParams, void *pUser)
 					const char *vf = (NULL != od) ? vlc_FindDictKey(od, ob + ol, "/First") : NULL;
 					int firstObj = 0;
 					if (NULL != vf && vlc_ParseIndirectRef(vf, ob + ol, &firstObj))
-						vlc_WalkOutlineItem(pParams, firstObj, 0, ex->cbOutline, ex->userData);
+						vlc_WalkOutlineItem(pParams, ex, firstObj, 0);
 					free(ob);
 				}
 			}
@@ -922,7 +1124,7 @@ void vlc_RunPdfExtrasCallback(Params *pParams, void *pUser)
 					const char *nd = strstr(nb, "<<");
 					const char *vEf = (NULL != nd) ? vlc_FindDictKey(nd, nb + nl, "/EmbeddedFiles") : NULL;
 					if (NULL != vEf && vlc_ParseIndirectRef(vEf, nb + nl, &efRoot))
-						vlc_WalkEmbeddedFilesNode(pParams, efRoot, ex->includeData, ex->cbAttach, ex->userData, 0);
+						vlc_WalkEmbeddedFilesNode(pParams, ex, efRoot, 0);
 					free(nb);
 				}
 			}
@@ -930,11 +1132,13 @@ void vlc_RunPdfExtrasCallback(Params *pParams, void *pUser)
 			{
 				const char *vEf = vlc_FindDictKey(vNames, cend, "/EmbeddedFiles");
 				if (NULL != vEf && vlc_ParseIndirectRef(vEf, cend, &efRoot))
-					vlc_WalkEmbeddedFilesNode(pParams, efRoot, ex->includeData, ex->cbAttach, ex->userData, 0);
+					vlc_WalkEmbeddedFilesNode(pParams, ex, efRoot, 0);
 			}
 		}
 	}
 	free(cbuf);
+	free(ex->visited);
+	ex->visited = NULL;
 }
 
 int vlc_GetOutlineImpl(Params *pParams, const char *pszFileName, vlcpdf_OutlineCallback cb, void *user_data)
@@ -944,7 +1148,7 @@ int vlc_GetOutlineImpl(Params *pParams, const char *pszFileName, vlcpdf_OutlineC
 	ex.mode = 1;
 	ex.cbOutline = cb;
 	ex.userData = user_data;
-	return vlc_RunWithOpenedPdfDoc(pParams, pszFileName, vlc_RunPdfExtrasCallback, &ex);
+	return vlc_RunWithOpenedPdfDoc(pParams, pszFileName, vlc_RunPdfExtrasCallback, &ex) && !ex.bFailed;
 }
 
 int vlc_ExtractAnnotationsImpl(Params *pParams, const char *pszFileName, vlcpdf_AnnotationCallback cb, void *user_data)
@@ -954,7 +1158,7 @@ int vlc_ExtractAnnotationsImpl(Params *pParams, const char *pszFileName, vlcpdf_
 	ex.mode = 2;
 	ex.cbAnnot = cb;
 	ex.userData = user_data;
-	return vlc_RunWithOpenedPdfDoc(pParams, pszFileName, vlc_RunPdfExtrasCallback, &ex);
+	return vlc_RunWithOpenedPdfDoc(pParams, pszFileName, vlc_RunPdfExtrasCallback, &ex) && !ex.bFailed;
 }
 
 int vlc_ExtractAttachmentsImpl(Params *pParams, const char *pszFileName, int32_t include_data, vlcpdf_AttachmentCallback cb, void *user_data)
@@ -965,5 +1169,5 @@ int vlc_ExtractAttachmentsImpl(Params *pParams, const char *pszFileName, int32_t
 	ex.includeData = include_data;
 	ex.cbAttach = cb;
 	ex.userData = user_data;
-	return vlc_RunWithOpenedPdfDoc(pParams, pszFileName, vlc_RunPdfExtrasCallback, &ex);
+	return vlc_RunWithOpenedPdfDoc(pParams, pszFileName, vlc_RunPdfExtrasCallback, &ex) && !ex.bFailed;
 }

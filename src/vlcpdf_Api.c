@@ -904,6 +904,7 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_GetOutline(vlcpdf_Context *ctx, const char *utf
 	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 	ctx->params.bCancelRequested = 0;
+	ctx->params.nTotFilesSkippedForPassword = 0;
 	ctx->szLastError[0] = '\0';
 	if (!vlc_GetOutlineImpl(&(ctx->params), utf8_path, cb, user_data))
 	{
@@ -921,6 +922,7 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractAnnotations(vlcpdf_Context *ctx, const c
 	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 	ctx->params.bCancelRequested = 0;
+	ctx->params.nTotFilesSkippedForPassword = 0;
 	ctx->szLastError[0] = '\0';
 	if (!vlc_ExtractAnnotationsImpl(&(ctx->params), utf8_path, cb, user_data))
 	{
@@ -938,6 +940,7 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractAttachments(vlcpdf_Context *ctx, const c
 	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 	ctx->params.bCancelRequested = 0;
+	ctx->params.nTotFilesSkippedForPassword = 0;
 	ctx->szLastError[0] = '\0';
 	if (!vlc_ExtractAttachmentsImpl(&(ctx->params), utf8_path, include_data, cb, user_data))
 	{

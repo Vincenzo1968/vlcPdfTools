@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.5.0
+Version:        1.5.1
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,12 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Thu Dec 24 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.5.1-1
+- Fix outline, annotations and attachments with object streams and encrypted PDFs
+- Fix extraction of compressed embedded files; report extraction errors
+- Fix endless loop on cyclic outlines and resolve named destinations
+- Fix --bbox with --sentence and reduce peak memory when no search is active
+
 * Thu Dec 24 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.5.0-1
 - Add per-page word extraction with token positions (--by-page / vlcpdf_ExtractPageWords)
 - Add match bounding boxes (--bbox / vlcpdf_GetLastMatchBBox)
