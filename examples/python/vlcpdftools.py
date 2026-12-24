@@ -35,6 +35,7 @@ OPT_SHOW_WARNINGS = 3
 OPT_MATCH_MODE = 4
 OPT_LAYOUT = 5
 OPT_DEHYPHENATE = 6
+OPT_SENTENCE_EXACT_SPACES = 7
 
 DEHYPHENATE_NONE, DEHYPHENATE_SOFT, DEHYPHENATE_ALL = 0, 1, 2
 
@@ -43,6 +44,7 @@ MATCH_WORD, MATCH_PREFIX, MATCH_SUFFIX, MATCH_CONTAINS = 0, 1, 2, 3
 
 IMG_TYPE_IMAGE, IMG_TYPE_MASK, IMG_TYPE_SMASK = 0, 1, 2
 IMG_FMT_LIST, IMG_FMT_ALL, IMG_FMT_PNG, IMG_FMT_JPEG, IMG_FMT_PPM = 0, 1, 2, 3, 4
+WORD_ORDER_FREQ, WORD_ORDER_ALPHA = 0, 1
 
 
 class _RawImageInfo(ctypes.Structure):
@@ -125,6 +127,7 @@ _PageStartCb = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_char_p, ctypes.c
 _PageTextCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32,
                                ctypes.c_void_p, ctypes.c_size_t)
 _WordFoundCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32, ctypes.c_char_p)
+_ExtractedWordCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32)
 _MessageCb = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p)
 _PasswordCb = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p,
                                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t))
@@ -159,6 +162,9 @@ _SetWordFound = _sig("vlcpdf_SetWordFoundCallback", None, _Ctx, _WordFoundCb, ct
 _SetMessage = _sig("vlcpdf_SetMessageCallback", None, _Ctx, _MessageCb, ctypes.c_void_p)
 _SetPassword = _sig("vlcpdf_SetPasswordCallback", None, _Ctx, _PasswordCb, ctypes.c_void_p)
 _SetSearchWords = _sig("vlcpdf_SetSearchWords", ctypes.c_int, _Ctx, ctypes.c_char_p)
+_SetSearchSentence = _sig("vlcpdf_SetSearchSentence", ctypes.c_int, _Ctx, ctypes.c_char_p)
+_GetLastMatchCount = _sig("vlcpdf_GetLastMatchCount", ctypes.c_uint32, _Ctx)
+_ExtractWords = _sig("vlcpdf_ExtractWords", ctypes.c_int, _Ctx, ctypes.c_char_p, ctypes.c_int32, _ExtractedWordCb, ctypes.c_void_p)
 _SetPageRange = _sig("vlcpdf_SetPageRange", ctypes.c_int, _Ctx, ctypes.c_int32, ctypes.c_int32)
 _SetOptionInt = _sig("vlcpdf_SetOptionInt", ctypes.c_int, _Ctx, ctypes.c_int, ctypes.c_int64)
 _ProcessFile = _sig("vlcpdf_ProcessFile", ctypes.c_int, _Ctx, ctypes.c_char_p)
@@ -266,6 +272,15 @@ class Context:
     def set_search_words(self, words):
         self._check(_SetSearchWords(self._h, words.encode("utf-8")))
 
+    def set_search_sentence(self, sentence):
+        self._check(_SetSearchSentence(self._h, sentence.encode("utf-8")))
+
+    def set_sentence_exact_spaces(self, on=True):
+        self._check(_SetOptionInt(self._h, OPT_SENTENCE_EXACT_SPACES, 1 if on else 0))
+
+    def last_match_count(self):
+        return int(_GetLastMatchCount(self._h))
+
     def set_page_range(self, first=0, last=0):
         self._check(_SetPageRange(self._h, first, last))
 
@@ -322,6 +337,20 @@ class Context:
             return raw.decode("utf-8", "replace") if raw is not None else ""
         finally:
             _Free(ptr)
+
+    def extract_words(self, path, order=WORD_ORDER_FREQ, on_word=None):
+        items = [] if on_word is None else None
+        def _handler(u, f, w, cnt):
+            if items is not None:
+                items.append((_s(w), int(cnt)))
+                return 0
+            return 0 if on_word(_s(f), _s(w), int(cnt)) is not False else 1
+        cb = _ExtractedWordCb(self._guard(_handler, 1))
+        st = self._run(_ExtractWords(self._h, os.fsencode(path), int(order), cb, None))
+        if items is not None:
+            self._check(st)
+            return items
+        return st
 
     def process_file(self, path):
         """Returns the status (VLCPDF_OK, VLCPDF_ERR_ENCRYPTED, VLCPDF_ERR_FILE_ERRORS, ...)."""

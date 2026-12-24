@@ -59,6 +59,7 @@ class Context
 public:
 	using PageTextFn  = std::function<bool(const std::string &file, int page, const std::string &text)>;
 	using WordFoundFn = std::function<bool(const std::string &file, int page, const std::string &word)>;
+	using ExtractedWordFn = std::function<bool(const std::string &file, const std::string &word, std::uint32_t count)>;
 	using MessageFn   = std::function<void(vlcpdf_MessageLevel level, const std::string &file, const std::string &message)>;
 	using FileStartFn = std::function<void(const std::string &file)>;
 	using ObjectDataFn = std::function<bool(const std::string &file, int objNum, bool isStream, const unsigned char *data, std::size_t len)>;
@@ -76,6 +77,9 @@ public:
 
 	// ---- options ---------------------------------------------------------------------------
 	void setSearchWords(const std::string &words) { check(vlcpdf_SetSearchWords(ctx_, words.c_str())); }
+	void setSearchSentence(const std::string &sentence) { check(vlcpdf_SetSearchSentence(ctx_, sentence.c_str())); }
+	void setSentenceExactSpaces(bool on) { check(vlcpdf_SetOptionInt(ctx_, VLCPDF_OPT_SENTENCE_EXACT_SPACES, on ? 1 : 0)); }
+	std::uint32_t lastMatchCount() const { return vlcpdf_GetLastMatchCount(ctx_); }
 	void setPageRange(int first, int last)        { check(vlcpdf_SetPageRange(ctx_, first, last)); }
 	void setSortGlyphsByRow(bool on)              { check(vlcpdf_SetOptionInt(ctx_, VLCPDF_OPT_SORT_GLYPHS, on ? 1 : 0)); }
 	void setLayout(bool on)                       { check(vlcpdf_SetOptionInt(ctx_, VLCPDF_OPT_LAYOUT, on ? 1 : 0)); }
@@ -102,6 +106,11 @@ public:
 	{
 		qdfData_ = std::move(fn);
 		return run(vlcpdf_ExportQdf(ctx_, path.c_str(), decodeStreams ? 1 : 0, qdfData_ ? &qdfDataTramp : nullptr, this));
+	}
+	vlcpdf_Status extractWords(const std::string &path, vlcpdf_WordOrder order, ExtractedWordFn fn)
+	{
+		extractedWord_ = std::move(fn);
+		return run(vlcpdf_ExtractWords(ctx_, path.c_str(), order, extractedWord_ ? &extractedWordTramp : nullptr, this));
 	}
 	vlcpdf_Status extractImages(const std::string &path, vlcpdf_ImageFormat format, ImageDataFn fn)
 	{
@@ -195,7 +204,14 @@ private:
 		catch (...) { c->pending_ = std::current_exception(); return 0; }
 	}
 	QdfDataFn qdfData_;
+	static int VLCPDF_CALL extractedWordTramp(void *u, const char *file, const char *word, std::uint32_t count)
+	{
+		Context *c = self(u);
+		try { return c->extractedWord_(str(file), str(word), count) ? 0 : 1; }
+		catch (...) { c->pending_ = std::current_exception(); return 1; }
+	}
 	ImageDataFn imageData_;
+	ExtractedWordFn extractedWord_;
 	std::exception_ptr pending_;
 };
 

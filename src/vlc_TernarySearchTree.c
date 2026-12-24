@@ -53,10 +53,10 @@ tnode_t *tstInsertRecursive(tnode_t *p, const wchar_t *s, const void *pData, uin
 	}
 	else if (*s == p->splitchar)
 	{
-		// p->eqkid = tstInsertRecursive(p->eqkid, s, pData, dataSize, pReserved);
-
 		if (0 != *s)
 			p->eqkid = tstInsertRecursive(p->eqkid, ++s, pData, dataSize, pReserved);
+		else
+			p->eqkid = (tnode_t *)((uintptr_t)p->eqkid + 1u);
 	}
 	else
 	{
@@ -281,6 +281,76 @@ static int tstEnumRec(tnode_t *p, wchar_t *buf, size_t pos, pfnOnTstWord OnWord,
 	}
 
 	return tstEnumRec(p->hikid, buf, pos, OnWord, user);
+}
+
+uint32_t tstGetWordCount(tnode_t *p, const wchar_t *s)
+{
+	if (NULL == p || NULL == s)
+		return 0;
+
+	while (NULL != p)
+	{
+		if (*s < p->splitchar)
+		{
+			p = p->lokid;
+		}
+		else if (*s > p->splitchar)
+		{
+			p = p->hikid;
+		}
+		else
+		{
+			if (L'\0' == *s)
+				return (uint32_t)(uintptr_t)p->eqkid;
+			s++;
+			p = p->eqkid;
+		}
+	}
+	return 0;
+}
+
+static int tstEnumCountRec(tnode_t *p, wchar_t *buf, size_t pos, pfnOnTstWordCount OnWord, void *user)
+{
+	int r;
+
+	if (NULL == p)
+		return 0;
+
+	if ((r = tstEnumCountRec(p->lokid, buf, pos, OnWord, user)) != 0)
+		return r;
+
+	if (0 == p->splitchar)
+	{
+		buf[pos] = L'\0';
+		if ((r = OnWord(buf, (uint32_t)(uintptr_t)p->eqkid, user)) != 0)
+			return r;
+	}
+	else if (pos + 1 < TST_ENUM_MAX_WORD)
+	{
+		buf[pos] = p->splitchar;
+		if ((r = tstEnumCountRec(p->eqkid, buf, pos + 1, OnWord, user)) != 0)
+			return r;
+	}
+
+	return tstEnumCountRec(p->hikid, buf, pos, OnWord, user);
+}
+
+int tstEnumWordsWithCount(tnode_t *p, pfnOnTstWordCount OnWord, void *user)
+{
+	wchar_t *buf;
+	int r;
+
+	if (NULL == p || NULL == OnWord)
+		return 0;
+
+	buf = (wchar_t *)malloc((TST_ENUM_MAX_WORD + 1) * sizeof(wchar_t));
+	if (NULL == buf)
+		return 0;
+
+	r = tstEnumCountRec(p, buf, 0, OnWord, user);
+
+	free(buf);
+	return r;
 }
 
 int tstEnumWords(tnode_t *p, pfnOnTstWord OnWord, void *user)

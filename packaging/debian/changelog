@@ -1,3 +1,16 @@
+vlcpdftools (1.4.0-1) unstable; urgency=medium
+
+  * Add whole-sentence search (--sentence and vlcpdf_SetSearchSentence)
+    using case-insensitive Boyer-Moore-Horspool matching with whitespace
+    normalization (and --exact-spaces / VLCPDF_OPT_SENTENCE_EXACT_SPACES).
+  * Report per-page match occurrence counts (vlcpdf_GetLastMatchCount)
+    across CLI and language examples (C, GTK4, C++, C#, Python).
+  * Add unique word frequency extraction (--extractwordsfrom and
+    vlcpdf_ExtractWords) with --word-order=freq|alpha sorting and
+    multi-script/multilingual warning detection.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Thu, 24 Dec 2026 14:45:00 +0100
+
 vlcpdftools (1.3.9-1) unstable; urgency=medium
 
   * Fix --dehyphenate: end-of-line hyphens were not joined when the font

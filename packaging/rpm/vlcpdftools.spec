@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.3.9
+Version:        1.4.0
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,10 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Thu Dec 24 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.4.0-1
+- Add whole-sentence search (--sentence and --exact-spaces) via Boyer-Moore-Horspool
+- Report per-page occurrence counts (vlcpdf_GetLastMatchCount) in CLI and examples
+- Add unique word frequency extraction (--extractwordsfrom with --word-order=freq|alpha)
 * Thu Dec 24 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.9-1
 - Fix --dehyphenate: hyphenated words were not rejoined when the font size is set by the text matrix
 * Wed Dec 23 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.3.8-1

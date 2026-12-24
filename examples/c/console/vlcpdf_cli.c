@@ -89,6 +89,16 @@ void PrintHelpCommandLine(void)
 	wprintf(L"'-w, --words' (optional)             Specifies words to search\n");
 	wprintf(L"   Arguments for option '-w, --words': exactly 1(string) containing one on more words to search, separated by space character\n");
 	wprintf(L"\n");
+	wprintf(L"'--sentence' (optional)               Specifies an entire sentence/phrase to search (case-insensitive)\n");
+	wprintf(L"   Arguments for option '--sentence': exactly 1(string)\n");
+	wprintf(L"\n");
+	wprintf(L"'--exact-spaces' (optional)           With '--sentence', require exact whitespace spacing instead of normalizing consecutive spaces\n");
+	wprintf(L"\n");
+	wprintf(L"'--extractwordsfrom' (optional)       Extract unique words and their occurrence count from the specified PDF file\n");
+	wprintf(L"   Arguments for option '--extractwordsfrom': exactly 1(string)\n");
+	wprintf(L"\n");
+	wprintf(L"'--word-order=ORDER' (optional)       With '--extractwordsfrom', sort order: 'freq' (default, descending count) or 'alpha' (alphabetical)\n");
+	wprintf(L"\n");
 	wprintf(L"'-o, --outputfile' (optional)        Specifies the output file\n");
 	wprintf(L"   Arguments for option '-o, --outputfile': exactly 1(string)\n");
 	wprintf(L"\n");
@@ -312,6 +322,77 @@ readlongname:
 		else if (wcsncmp(szName, L"words", CLI_MAX_STR) == 0)
 		{
 			goto readvalue;
+		}
+		else if (wcsncmp(szName, L"sentence", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"sentence");
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--sentence' requires '=TEXT'\n\n");
+				goto uscita;
+			}
+			x = (int)idxEq + 1;
+			y = 0;
+			while (pwszOption[x] != L'\0')
+			{
+				if (!CliAppendWide(pParams->szSentence, sizeof(pParams->szSentence), &y, pwszOption[x++]))
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: invalid or too long value in '--sentence'\n\n");
+					goto uscita;
+				}
+			}
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"exact-spaces", CLI_MAX_STR) == 0)
+		{
+			pParams->bExactSpaces = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"extractwordsfrom", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"extractwordsfrom");
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--extractwordsfrom' requires '=FILE'\n\n");
+				goto uscita;
+			}
+			x = (int)idxEq + 1;
+			y = 0;
+			while (pwszOption[x] != L'\0')
+			{
+				if (!CliAppendWide(pParams->szExtractWordsPdf, sizeof(pParams->szExtractWordsPdf), &y, pwszOption[x++]))
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: invalid or too long value in '--extractwordsfrom'\n\n");
+					goto uscita;
+				}
+			}
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"word-order", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"word-order");
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--word-order' requires '=freq|alpha'\n\n");
+				goto uscita;
+			}
+			const wchar_t *v = &pwszOption[idxEq + 1];
+			if (wcscmp(v, L"freq") == 0)
+				pParams->nWordOrder = VLCPDF_WORD_ORDER_FREQ;
+			else if (wcscmp(v, L"alpha") == 0)
+				pParams->nWordOrder = VLCPDF_WORD_ORDER_ALPHA;
+			else
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid '--word-order' value (expected freq or alpha)\n\n");
+				goto uscita;
+			}
+			goto uscita;
 		}
 		else if (wcsncmp(szName, L"nosubdirs", CLI_MAX_STR) == 0)
 		{
@@ -702,16 +783,19 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 		retValue = 0;
 	}
 
-	if (!(pParams->bOptVersionOrHelp) && (pParams->szFilePdf[0] == '\0' && pParams->szPath[0] == '\0'))
+	if (!(pParams->bOptVersionOrHelp))
 	{
-		wprintf(L"\n\nError: exactly one (not both) of the two options must be specified: '-p (--path)' or '-e(--extracttextfrom)'\n\n");
-		return 0;
-	}
-
-	if (!(pParams->bOptVersionOrHelp) && (pParams->szFilePdf[0] != '\0' && pParams->szPath[0] != '\0'))
-	{
-		wprintf(L"\n\nError: only one of the two mutually exclusive options must be specified: '-p (--path)' or '-e(--extracttextfrom)'\n\n");
-		return 0;
+		int nModes = (pParams->szFilePdf[0] != '\0') + (pParams->szPath[0] != '\0') + (pParams->szExtractWordsPdf[0] != '\0');
+		if (nModes == 0)
+		{
+			wprintf(L"\n\nError: one of '-p (--path)', '-e (--extracttextfrom)', or '--extractwordsfrom' must be specified\n\n");
+			return 0;
+		}
+		if (nModes > 1)
+		{
+			wprintf(L"\n\nError: '-p (--path)', '-e (--extracttextfrom)', and '--extractwordsfrom' are mutually exclusive\n\n");
+			return 0;
+		}
 	}
 
 	if (!(pParams->bOptVersionOrHelp) && (pParams->toPage > 0 && pParams->toPage < pParams->fromPage))
@@ -720,9 +804,29 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 		return 0;
 	}
 
-	if (!(pParams->bOptVersionOrHelp) && (pParams->szPath[0] != '\0' && pParams->szWords[0] == '\0'))
+	if (!(pParams->bOptVersionOrHelp) && pParams->szPath[0] != '\0')
 	{
-		wprintf(L"\n\nError: the words to search must be specified with the option '-w (--words)'\n\n");
+		if (pParams->szWords[0] == '\0' && pParams->szSentence[0] == '\0')
+		{
+			wprintf(L"\n\nError: specify words with '-w (--words)' or a phrase with '--sentence'\n\n");
+			return 0;
+		}
+		if (pParams->szWords[0] != '\0' && pParams->szSentence[0] != '\0')
+		{
+			wprintf(L"\n\nError: '-w (--words)' and '--sentence' are mutually exclusive\n\n");
+			return 0;
+		}
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && (pParams->szWords[0] != '\0' || pParams->szSentence[0] != '\0') && pParams->szPath[0] == '\0')
+	{
+		wprintf(L"\n\nError: '-w (--words)' and '--sentence' require '-p (--path)'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bExactSpaces && pParams->szSentence[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--exact-spaces' can only be used together with '--sentence'\n\n");
 		return 0;
 	}
 
@@ -1467,13 +1571,14 @@ int VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, 
 {
 	CliOutput *pOut = (CliOutput *)pUser;
 	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
+	uint32_t count = (NULL != pOut && NULL != pOut->ctx) ? vlcpdf_GetLastMatchCount(pOut->ctx) : 1;
 
 	CLI_UNUSED(pszFile);
 
 	if (NULL != fp)
-		fwprintf(fp, L"\tKey '%s' found on page %d\n", pszWord, (int)nPage);
+		fwprintf(fp, L"\tKey '%s' found on page %d (%u %s)\n", pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences");
 	else
-		wprintf(L"\tKey '%s' found on page %d\n", pszWord, (int)nPage);
+		wprintf(L"\tKey '%s' found on page %d (%u %s)\n", pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences");
 
 	return 0;
 }

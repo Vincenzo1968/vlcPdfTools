@@ -89,6 +89,14 @@ uint32_t tstPrefixSearch(tnode_t *p, const wchar_t *s, pfnOnTraverseTst OnTraver
 typedef int (*pfnOnTstWord)(const wchar_t *word, void *user);
 
 // All the words in the tree. Returns the non-zero value that interrupted the enumeration, or 0 if completed (or in the event of a memory error).
+typedef int (*pfnOnTstWordCount)(const wchar_t *word, uint32_t count, void *user);
+
+// Returns the occurrence count of 's' in the tree (0 if not found).
+uint32_t tstGetWordCount(tnode_t *p, const wchar_t *s);
+
+// All the words in the tree with their occurrence count.
+int tstEnumWordsWithCount(tnode_t *p, pfnOnTstWordCount OnWord, void *user);
+
 int tstEnumWords(tnode_t *p, pfnOnTstWord OnWord, void *user);
 
 // Only words that begin with 'prefix' (including the word equal to the prefix itself). 'prefix' is non-empty.

@@ -65,7 +65,11 @@ typedef struct tagCliOptions
 	char szPath[CLI_MAX_PATH];
 	char szFilePdf[CLI_MAX_PATH];
 	char szOutputFile[CLI_MAX_PATH];
-	char szWords[CLI_MAX_PATH]; // UTF-8, parole separate da spazi
+	char szWords[CLI_MAX_PATH];			  // UTF-8, parole separate da spazi
+	char szSentence[CLI_MAX_PATH];		  // UTF-8, frase intera (--sentence)
+	int bExactSpaces;					  // --exact-spaces (con --sentence)
+	char szExtractWordsPdf[CLI_MAX_PATH]; // --extractwordsfrom
+	int nWordOrder;						  // --word-order=freq|alpha (0 = freq, 1 = alpha)
 } CliOptions;
 
 int myParseOption(CliOptions *pParams, char *pszOption);
@@ -88,6 +92,7 @@ wchar_t *myMultibyteToWidechar(const char *psz, size_t mbslen);
 // 'pUser' deve essere un puntatore a CliOutput (fpOutput = file di -o, oppure NULL per stampare solo a video).
 typedef struct tagCliOutput
 {
+	vlcpdf_Context *ctx;
 	FILE *fpOutput; // file di -o (NULL = solo video)
 	FILE *fpErrors; // log degli errori, aperto al primo messaggio
 	// Solo per --show-object (azzerati dall'inizializzazione di main):

@@ -59,7 +59,7 @@ def main(argv):
             ctx.set_search_words(words)
             if flags:
                 ctx.set_match_mode(MODES[flags[0]])
-            ctx.on_word_found(lambda f, page, w: print("\u200E  '%s' found on page %d" % (w, page)))
+            ctx.on_word_found(lambda f, page, w: print("\u200E  '%s' found on page %d (%d %s)" % (w, page, n := ctx.last_match_count(), "occurrence" if n == 1 else "occurrences")))
         else:
             ctx.on_page_text(lambda f, page, text: print("--- page %d ---\n%s" % (page, text)))
 

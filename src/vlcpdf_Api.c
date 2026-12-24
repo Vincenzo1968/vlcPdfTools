@@ -30,6 +30,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include "vlc_Crypt.h"
 #include "vlc_Parser.h"
 #include "vlc_Scanner.h"
+#include "vlc_UnicodeNFC.h"
 
 #ifndef VERSION
 #define VERSION "0.0.0"
@@ -147,6 +148,16 @@ static void FreeWordsToSearch(Params *pParams)
 	pParams->countWordsToSearch = 0;
 }
 
+static void FreeSentenceToSearch(Params *pParams)
+{
+	if (NULL != pParams->pSentenceToSearch)
+	{
+		free(pParams->pSentenceToSearch);
+		pParams->pSentenceToSearch = NULL;
+	}
+	pParams->nSentenceToSearchLen = 0;
+}
+
 vlcpdf_Context *VLCPDF_CALL vlcpdf_CreateContext(void)
 {
 	vlcpdf_Context *ctx = (vlcpdf_Context *)calloc(1, sizeof(vlcpdf_Context));
@@ -180,6 +191,7 @@ void VLCPDF_CALL vlcpdf_DestroyContext(vlcpdf_Context *ctx)
 		return;
 
 	FreeWordsToSearch(&(ctx->params));
+	FreeSentenceToSearch(&(ctx->params));
 
 	free(ctx);
 }
@@ -325,6 +337,7 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetSearchWords(vlcpdf_Context *ctx, const char 
 		return VLCPDF_ERR_INVALID_ARGUMENT;
 
 	FreeWordsToSearch(&(ctx->params));
+	FreeSentenceToSearch(&(ctx->params));
 	ctx->params.szWordsToSearch[0] = L'\0';
 
 	if (NULL == utf8_words || '\0' == utf8_words[0])
@@ -350,6 +363,57 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetSearchWords(vlcpdf_Context *ctx, const char 
 	}
 
 	return VLCPDF_OK;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_SetSearchSentence(vlcpdf_Context *ctx, const char *utf8_sentence)
+{
+	size_t byteLen;
+	wchar_t *pWide = NULL;
+	wchar_t *pNorm = NULL;
+	size_t normLen = 0;
+	int wideLen;
+
+	if (NULL == ctx)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	FreeWordsToSearch(&(ctx->params));
+	FreeSentenceToSearch(&(ctx->params));
+	ctx->params.szWordsToSearch[0] = L'\0';
+
+	if (NULL == utf8_sentence || '\0' == utf8_sentence[0])
+		return VLCPDF_OK;
+
+	byteLen = strlen(utf8_sentence);
+	pWide = (wchar_t *)calloc(byteLen + 2, sizeof(wchar_t));
+	if (NULL == pWide)
+		return VLCPDF_ERR_OUT_OF_MEMORY;
+
+	wideLen = Utf8ToWide(utf8_sentence, pWide, (int)byteLen + 1);
+	if (wideLen < 0)
+	{
+		free(pWide);
+		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "search sentence: invalid UTF-8 string");
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+	}
+
+	if (MY_UNICODE_NFC_OK != myUnicodeNFC_Normalize(pWide, (size_t)wideLen, &pNorm, &normLen) || NULL == pNorm)
+	{
+		free(pWide);
+		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "search sentence: NFC normalization failed");
+		return VLCPDF_ERR_OUT_OF_MEMORY;
+	}
+
+	free(pWide);
+	ctx->params.pSentenceToSearch = pNorm;
+	ctx->params.nSentenceToSearchLen = normLen;
+	return VLCPDF_OK;
+}
+
+uint32_t VLCPDF_CALL vlcpdf_GetLastMatchCount(const vlcpdf_Context *ctx)
+{
+	if (NULL == ctx)
+		return 0;
+	return ctx->params.nLastMatchCount;
 }
 
 vlcpdf_Status VLCPDF_CALL vlcpdf_SetPageRange(vlcpdf_Context *ctx, int32_t first, int32_t last)
@@ -413,6 +477,9 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_SetOptionInt(vlcpdf_Context *ctx, vlcpdf_Option
 			return VLCPDF_ERR_INVALID_ARGUMENT;
 		}
 		ctx->params.nMatchMode = (int)value;
+		return VLCPDF_OK;
+	case VLCPDF_OPT_SENTENCE_EXACT_SPACES:
+		ctx->params.bSentenceExactSpaces = value ? 1 : 0;
 		return VLCPDF_OK;
 	default:
 		snprintf(ctx->szLastError, sizeof(ctx->szLastError), "unknown option %d", (int)option);
@@ -743,6 +810,45 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractImages(vlcpdf_Context *ctx,
 	ctx->params.nImageExtractFormat = 0;
 	ctx->params.pfnImageCallback = NULL;
 	ctx->params.pImageCallbackUser = NULL;
+
+	freeFilesList(pList);
+	return st;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractWords(vlcpdf_Context *ctx,
+											  const char *utf8_path,
+											  vlcpdf_WordOrder order,
+											  vlcpdf_ExtractedWordCallback cb,
+											  void *user_data)
+{
+	FilesList *pList;
+	vlcpdf_Status st;
+
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	if (order < VLCPDF_WORD_ORDER_FREQ || order > VLCPDF_WORD_ORDER_ALPHA)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	strcpy(ctx->params.szFilePdf, utf8_path);
+	ctx->params.szPath[0] = '\0';
+
+	pList = MakeSingleFileList(utf8_path);
+	if (NULL == pList)
+		return VLCPDF_ERR_OUT_OF_MEMORY;
+
+	ctx->params.bExtractWordsMode = 1;
+	ctx->params.nWordOrderMode = (int)order;
+	ctx->params.pfnExtractedWordCallback = cb;
+	ctx->params.pExtractedWordUser = user_data;
+	ctx->params.nExtractedScriptsMask = 0;
+
+	st = RunParse(ctx, pList, 1);
+
+	ctx->params.bExtractWordsMode = 0;
+	ctx->params.nWordOrderMode = 0;
+	ctx->params.pfnExtractedWordCallback = NULL;
+	ctx->params.pExtractedWordUser = NULL;
 
 	freeFilesList(pList);
 	return st;

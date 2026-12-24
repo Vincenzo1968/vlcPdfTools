@@ -60,9 +60,10 @@ int main(int argc, char **argv)
 		else
 		{
 			ctx.setSearchWords(words);
-			ctx.onWordFound([](const std::string &, int page, const std::string &word)
+			ctx.onWordFound([&ctx](const std::string &, int page, const std::string &word)
 			{
-				std::cout << "\xE2\x80\x8E  '" << word << "' found on page " << page << "\n";
+				std::uint32_t n = ctx.lastMatchCount();
+				std::cout << "\xE2\x80\x8E  '" << word << "' found on page " << page << " (" << n << (n == 1 ? " occurrence" : " occurrences") << ")\n";
 				return true;
 			});
 		}

@@ -89,6 +89,8 @@ static int ParseContentsEntry(Params *pParams, int objNum, int nDepth, int *pnFa
 static int OnPartialMatchWord(const wchar_t *pwszWord, void *pUser);
 static int HasAsianChar(const wchar_t *pwsz);
 static void ReportFoundWords(Params *pParams, int nPage);
+static void SearchSentenceInNormalizedText(Params *pParams, const wchar_t *pText, size_t textLen);
+static void EmitExtractedWordsFromTst(Params *pParams);
 static void FreeFontCacheEntry(FontCacheEntry *e);
 static int PdfEncryptHexDigitValue(unsigned char c);
 static int IsPdfEncryptHexWhitespace(unsigned char c);
@@ -9670,8 +9672,12 @@ int ManageContent(Params *pParams, int nPageNumber)
 
 		if (NULL != pParams->pfnPageText)
 			bPrint = 1;
-		if (NULL != pParams->pfnWordFound && pParams->countWordsToSearch > 0)
+		if (pParams->bExtractWordsMode ||
+			(NULL != pParams->pfnWordFound &&
+			 (pParams->countWordsToSearch > 0 || NULL != pParams->pSentenceToSearch)))
+		{
 			bSearch = 1;
+		}
 
 		ManageExtractedText(pParams, bPrint, bSearch);
 	}
@@ -10217,7 +10223,11 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 	// Normalized text indexing NFC.
 	// ============================================================
 
-	if (bSearch)
+	if (bSearch && NULL != pParams->pSentenceToSearch && pParams->nSentenceToSearchLen > 0 && NULL != pParams->pfnWordFound)
+	{
+		SearchSentenceInNormalizedText(pParams, pSearchText, searchTextLength);
+	}
+	else if (bSearch)
 	{
 		for (k = 0; k < searchTextLength; k++)
 		{
@@ -11170,6 +11180,9 @@ static int OnPartialMatchWord(const wchar_t *pwszWord, void *pUser)
 	if (NULL == pUtf8Word)
 		return 0;
 
+	m->pParams->nLastMatchCount = tstGetWordCount(m->pParams->myTST.pRoot, pwszWord);
+	if (0 == m->pParams->nLastMatchCount)
+		m->pParams->nLastMatchCount = 1;
 	if (m->pParams->pfnWordFound(m->pParams->pWordFoundUser, m->pParams->szFileName, m->nPage, pUtf8Word))
 		m->pParams->bCancelRequested = 1;
 
@@ -11204,12 +11217,14 @@ static void ReportFoundWords(Params *pParams, int nPage)
 
 		if (VLCPDF_MATCH_WORD == pParams->nMatchMode || HasAsianChar(pwszPattern))
 		{
-			if (tstSearchRecursive(pParams->myTST.pRoot, pwszPattern, NULL, NULL))
+			uint32_t matchCount = tstGetWordCount(pParams->myTST.pRoot, pwszPattern);
+			if (matchCount > 0)
 			{
 				char *pUtf8Word = myWideToUtf8(pwszPattern, wcslen(pwszPattern), NULL);
 
 				if (NULL != pUtf8Word)
 				{
+					pParams->nLastMatchCount = matchCount;
 					if (pParams->pfnWordFound(pParams->pWordFoundUser, pParams->szFileName, nPage, pUtf8Word))
 						pParams->bCancelRequested = 1;
 					free(pUtf8Word);
@@ -11236,6 +11251,262 @@ static void ReportFoundWords(Params *pParams, int nPage)
 
 	if (NULL != reported.pRoot)
 		tstFreeRecursive(&reported, reported.pRoot);
+}
+
+static int IsSentenceSpaceChar(wchar_t c)
+{
+	return (L' ' == c || L'\t' == c || L'\n' == c || L'\r' == c || 0x00A0 == c || 0x2009 == c || 0x202F == c);
+}
+
+// Prepares a lowercase search buffer; when !bExactSpaces, collapses consecutive whitespace into a single space.
+static wchar_t *PrepareSentenceBuffer(const wchar_t *src, size_t srcLen, int bExactSpaces, int bTrimEdges, size_t *pOutLen)
+{
+	wchar_t *dst = (wchar_t *)malloc((srcLen + 1) * sizeof(wchar_t));
+	size_t i, outLen = 0;
+	int bPrevSpace = bTrimEdges ? 1 : 0;
+
+	if (NULL == dst)
+		return NULL;
+
+	for (i = 0; i < srcLen; i++)
+	{
+		wchar_t c = src[i];
+		if ((L'\n' == c || L'\r' == c || L' ' == c) && i > 0 && (i + 1) < srcLen &&
+			IS_ASIAN_SCRIPT(src[i - 1]) && IS_ASIAN_SCRIPT(src[i + 1]))
+			continue;
+
+		if (!bExactSpaces)
+		{
+			if (IsSentenceSpaceChar(c))
+			{
+				if (!bPrevSpace)
+				{
+					dst[outLen++] = L' ';
+					bPrevSpace = 1;
+				}
+				continue;
+			}
+			bPrevSpace = 0;
+		}
+		else if (L'\r' == c || L'\n' == c)
+		{
+			c = L' ';
+		}
+		dst[outLen++] = towlower(c);
+	}
+
+	if (!bExactSpaces && bTrimEdges && outLen > 0 && L' ' == dst[outLen - 1])
+		outLen--;
+	dst[outLen] = L'\0';
+	if (NULL != pOutLen)
+		*pOutLen = outLen;
+	return dst;
+}
+
+// Boyer-Moore-Horspool search over wide Unicode strings with a 1024-entry shift table.
+static uint32_t CountSentenceMatchesBMH(const wchar_t *haystack, size_t hayLen, const wchar_t *needle, size_t patLen)
+{
+	size_t shift[1024], i, pos = 0;
+	uint32_t count = 0;
+
+	if (0 == patLen || hayLen < patLen)
+		return 0;
+
+	for (i = 0; i < 1024; i++)
+		shift[i] = patLen;
+	for (i = 0; i + 1 < patLen; i++)
+		shift[(size_t)needle[i] & 1023u] = patLen - 1 - i;
+
+	while (pos + patLen <= hayLen)
+	{
+		size_t j = patLen;
+		while (j > 0 && needle[j - 1] == haystack[pos + j - 1])
+			j--;
+		if (0 == j)
+		{
+			count++;
+			pos += patLen;
+		}
+		else
+		{
+			size_t step = shift[(size_t)haystack[pos + patLen - 1] & 1023u];
+			pos += (step > 0) ? step : 1;
+		}
+	}
+	return count;
+}
+
+static void SearchSentenceInNormalizedText(Params *pParams, const wchar_t *pText, size_t textLen)
+{
+	wchar_t *pPat = NULL, *pHay = NULL;
+	size_t patLen = 0, hayLen = 0;
+	uint32_t count = 0;
+
+	if (NULL == pParams || NULL == pText || 0 == textLen || NULL == pParams->pSentenceToSearch)
+		return;
+
+	pPat = PrepareSentenceBuffer(pParams->pSentenceToSearch, pParams->nSentenceToSearchLen,
+								 pParams->bSentenceExactSpaces, !pParams->bSentenceExactSpaces, &patLen);
+	if (NULL == pPat || 0 == patLen)
+	{
+		free(pPat);
+		return;
+	}
+
+	pHay = PrepareSentenceBuffer(pText, textLen, pParams->bSentenceExactSpaces, 0, &hayLen);
+	if (NULL != pHay)
+	{
+		count = CountSentenceMatchesBMH(pHay, hayLen, pPat, patLen);
+		if (count > 0)
+		{
+			char *pUtf8Sentence = myWideToUtf8(pPat, patLen, NULL);
+			if (NULL != pUtf8Sentence)
+			{
+				pParams->nLastMatchCount = count;
+				if (pParams->pfnWordFound(pParams->pWordFoundUser, pParams->szFileName, pParams->nCurrentPage, pUtf8Sentence))
+					pParams->bCancelRequested = 1;
+				free(pUtf8Sentence);
+			}
+		}
+		free(pHay);
+	}
+	free(pPat);
+}
+
+typedef struct tagExtractedWordItem
+{
+	wchar_t *word;
+	uint32_t count;
+} ExtractedWordItem;
+
+typedef struct tagExtractedWordCollectCtx
+{
+	ExtractedWordItem *items;
+	size_t count;
+	size_t cap;
+	uint32_t scriptsMask;
+} ExtractedWordCollectCtx;
+
+static uint32_t ClassifyWordScriptMask(const wchar_t *w)
+{
+	uint32_t mask = 0;
+	for (; L'\0' != *w; w++)
+	{
+		wchar_t c = *w;
+		if ((c >= 0x0041 && c <= 0x024F) || (c >= 0x1E00 && c <= 0x1EFF))
+			mask |= (1u << 0); // Latin
+		else if (c >= 0x0370 && c <= 0x03FF)
+			mask |= (1u << 1); // Greek
+		else if (c >= 0x0400 && c <= 0x052F)
+			mask |= (1u << 2); // Cyrillic
+		else if (c >= 0x0590 && c <= 0x05FF)
+			mask |= (1u << 3); // Hebrew
+		else if (c >= 0x0600 && c <= 0x06FF)
+			mask |= (1u << 4); // Arabic
+		else if (c >= 0x0900 && c <= 0x0D7F)
+			mask |= (1u << 5); // Indic
+		else if (c >= 0x0E00 && c <= 0x0E7F)
+			mask |= (1u << 6); // Thai
+		else if (IS_ASIAN_SCRIPT(c))
+			mask |= (1u << 7); // CJK
+	}
+	return mask;
+}
+
+static int OnCollectExtractedWord(const wchar_t *word, uint32_t count, void *user)
+{
+	ExtractedWordCollectCtx *c = (ExtractedWordCollectCtx *)user;
+	size_t len;
+	wchar_t *copy;
+
+	if (NULL == word || L'\0' == word[0] || 0 == count)
+		return 0;
+
+	c->scriptsMask |= ClassifyWordScriptMask(word);
+
+	if (c->count >= c->cap)
+	{
+		size_t newCap = (c->cap > 0) ? c->cap * 2 : 512;
+		ExtractedWordItem *pNew = (ExtractedWordItem *)realloc(c->items, newCap * sizeof(ExtractedWordItem));
+		if (NULL == pNew)
+			return 1;
+		c->items = pNew;
+		c->cap = newCap;
+	}
+
+	len = wcslen(word);
+	copy = (wchar_t *)malloc((len + 1) * sizeof(wchar_t));
+	if (NULL == copy)
+		return 1;
+	wmemcpy(copy, word, len + 1);
+	c->items[c->count].word = copy;
+	c->items[c->count].count = count;
+	c->count++;
+	return 0;
+}
+
+static int CmpExtractedWordsFreq(const void *a, const void *b)
+{
+	const ExtractedWordItem *wa = (const ExtractedWordItem *)a;
+	const ExtractedWordItem *wb = (const ExtractedWordItem *)b;
+	if (wa->count != wb->count)
+		return (wa->count > wb->count) ? -1 : 1;
+	return wcscmp(wa->word, wb->word);
+}
+
+static int CmpExtractedWordsAlpha(const void *a, const void *b)
+{
+	const ExtractedWordItem *wa = (const ExtractedWordItem *)a;
+	const ExtractedWordItem *wb = (const ExtractedWordItem *)b;
+	return wcscmp(wa->word, wb->word);
+}
+
+static void EmitExtractedWordsFromTst(Params *pParams)
+{
+	ExtractedWordCollectCtx col;
+	uint32_t m;
+	int scriptCount = 0;
+	size_t i;
+
+	if (NULL == pParams || !pParams->bExtractWordsMode || NULL == pParams->pfnExtractedWordCallback)
+		return;
+
+	memset(&col, 0, sizeof(col));
+	tstEnumWordsWithCount(pParams->myTST.pRoot, OnCollectExtractedWord, &col);
+
+	m = col.scriptsMask;
+	while (m != 0)
+	{
+		scriptCount += (int)(m & 1u);
+		m >>= 1;
+	}
+	if (scriptCount > 1)
+	{
+		snprintf(pParams->szError, sizeof(pParams->szError),
+				 "WARNING: multiple scripts/languages detected during word extraction; continuing.");
+		myShowErrorMessage(pParams, pParams->szError, 1);
+	}
+
+	if (col.count > 1)
+	{
+		qsort(col.items, col.count, sizeof(ExtractedWordItem),
+			  (VLCPDF_WORD_ORDER_ALPHA == pParams->nWordOrderMode) ? CmpExtractedWordsAlpha : CmpExtractedWordsFreq);
+	}
+
+	for (i = 0; i < col.count && !pParams->bCancelRequested; i++)
+	{
+		char *pUtf8 = myWideToUtf8(col.items[i].word, wcslen(col.items[i].word), NULL);
+		if (NULL != pUtf8)
+		{
+			if (pParams->pfnExtractedWordCallback(pParams->pExtractedWordUser, pParams->szFileName, pUtf8, col.items[i].count))
+				pParams->bCancelRequested = 1;
+			free(pUtf8);
+		}
+	}
+
+	for (i = 0; i < col.count; i++)
+		free(col.items[i].word);
+	free(col.items);
 }
 
 int ParseObject(Params *pParams, int objNum)
@@ -11755,9 +12026,12 @@ int ParseObject(Params *pParams, int objNum)
 			}
 		}
 
-		if (NULL != pParams->myTST.pRoot)
-			tstFreeRecursive(&(pParams->myTST), pParams->myTST.pRoot);
-		tstInit(&(pParams->myTST));
+		if (!pParams->bExtractWordsMode)
+		{
+			if (NULL != pParams->myTST.pRoot)
+				tstFreeRecursive(&(pParams->myTST), pParams->myTST.pRoot);
+			tstInit(&(pParams->myTST));
+		}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseObject_FN) || defined(MYDEBUG_PRINT_ON_ManageContent_FN) || defined(MYDEBUG_PRINT_ON_ManageContent_PrintPageNum)
 		wprintf(L"\nPAGINA %d ------------------------------------------------------------------------------------------------------------------\n", nInt);
@@ -11796,8 +12070,12 @@ int ParseObject(Params *pParams, int objNum)
 		wprintf(L"TERNARY SEARCH TREE (Page %d) -> TRAVERSE COUNT = %u\n", nInt, count);
 #endif
 
-		ReportFoundWords(pParams, nInt);
+		if (!pParams->bExtractWordsMode)
+			ReportFoundWords(pParams, nInt);
 	}
+
+	if (pParams->bExtractWordsMode && !pParams->bCancelRequested)
+		EmitExtractedWordsFromTst(pParams);
 
 uscita:
 

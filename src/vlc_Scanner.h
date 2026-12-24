@@ -1009,12 +1009,24 @@ typedef struct tagParams
 
 	BidiState myBidi; // decision status regarding visual/logical ordering for RTL text (see vlc_Parser.c)
 
-	/* Image extraction state (vlc_PdfImages.c) */
+	// Image extraction state (vlc_PdfImages.c)
 	int bExtractImagesMode;
 	int nImageExtractFormat;
 	int nCurrentPageImageIndex;
 	vlcpdf_ImageCallback pfnImageCallback;
 	void *pImageCallbackUser;
+
+	// Sentence search and word frequency extraction state
+	wchar_t *pSentenceToSearch;
+	size_t nSentenceToSearchLen;
+	int bSentenceExactSpaces;
+	uint32_t nLastMatchCount;
+
+	int bExtractWordsMode;
+	int nWordOrderMode;
+	vlcpdf_ExtractedWordCallback pfnExtractedWordCallback;
+	void *pExtractedWordUser;
+	uint32_t nExtractedScriptsMask;
 } Params;
 
 typedef enum tagStates

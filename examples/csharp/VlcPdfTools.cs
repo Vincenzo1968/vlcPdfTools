@@ -39,6 +39,8 @@ namespace VlcPdfTools
 
     public enum ImageFormat { List = 0, All = 1, Png = 2, Jpeg = 3, Ppm = 4 }
 
+    public enum WordOrder { Freq = 0, Alpha = 1 }
+
     public sealed class ImageInfo
     {
         public int PageNumber { get; init; }
@@ -73,6 +75,7 @@ namespace VlcPdfTools
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void FileStartCb(IntPtr user, IntPtr file);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int PageTextCb(IntPtr user, IntPtr file, int page, IntPtr text, UIntPtr byteLen);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int WordFoundCb(IntPtr user, IntPtr file, int page, IntPtr word);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int ExtractedWordCb(IntPtr user, IntPtr file, IntPtr word, uint count);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void MessageCb(IntPtr user, int level, IntPtr file, IntPtr message);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int ObjectDataCb(IntPtr user, IntPtr file, int objNum, int isStream, IntPtr data, UIntPtr byteLen);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int QdfDataCb(IntPtr user, IntPtr file, IntPtr data, UIntPtr byteLen);
@@ -104,6 +107,9 @@ namespace VlcPdfTools
         [DllImport(Lib)] public static extern void vlcpdf_SetWordFoundCallback(IntPtr ctx, WordFoundCb? cb, IntPtr user);
         [DllImport(Lib)] public static extern void vlcpdf_SetMessageCallback(IntPtr ctx, MessageCb? cb, IntPtr user);
         [DllImport(Lib)] public static extern int vlcpdf_SetSearchWords(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string? words);
+        [DllImport(Lib)] public static extern int vlcpdf_SetSearchSentence(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string? sentence);
+        [DllImport(Lib)] public static extern uint vlcpdf_GetLastMatchCount(IntPtr ctx);
+        [DllImport(Lib)] public static extern int vlcpdf_ExtractWords(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, WordOrder order, ExtractedWordCb cb, IntPtr user);
         [DllImport(Lib)] public static extern int vlcpdf_SetPageRange(IntPtr ctx, int first, int last);
         [DllImport(Lib)] public static extern int vlcpdf_SetOptionInt(IntPtr ctx, int option, long value);
         [DllImport(Lib)] public static extern int vlcpdf_ProcessFile(IntPtr ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
@@ -161,6 +167,9 @@ namespace VlcPdfTools
 
         // ---- options ----------------------------------------------------------------------
         public void SetSearchWords(string words) => Check(Native.vlcpdf_SetSearchWords(_ctx, words));
+        public void SetSearchSentence(string sentence) => Check(Native.vlcpdf_SetSearchSentence(_ctx, sentence));
+        public void SetSentenceExactSpaces(bool on) => Check(Native.vlcpdf_SetOptionInt(_ctx, 7, on ? 1 : 0));
+        public uint LastMatchCount => Native.vlcpdf_GetLastMatchCount(_ctx);
         public void SetPageRange(int first, int last) => Check(Native.vlcpdf_SetPageRange(_ctx, first, last));
         public void SetSortGlyphsByRow(bool on) => Check(Native.vlcpdf_SetOptionInt(_ctx, 1, on ? 1 : 0));
         public void SetLayout(bool on) => Check(Native.vlcpdf_SetOptionInt(_ctx, 5, on ? 1 : 0));
@@ -220,6 +229,17 @@ namespace VlcPdfTools
         }
 
         public Status ProcessFile(string path) => Run(Native.vlcpdf_ProcessFile(_ctx, path));
+        public Status ExtractWords(string path, WordOrder order, Func<string, string, uint, bool> fn)
+        {
+            Native.ExtractedWordCb cb = (u, f, w, cnt) =>
+            {
+                try { return fn(Marshal.PtrToStringUTF8(f) ?? "", Marshal.PtrToStringUTF8(w) ?? "", cnt) ? 0 : 1; }
+                catch (Exception e) { _pending = e; return 1; }
+            };
+            int st = Native.vlcpdf_ExtractWords(_ctx, path, order, cb, IntPtr.Zero);
+            GC.KeepAlive(cb);
+            return Run(st);
+        }
         public Status ProcessDirectory(string path, bool recursive = true) => Run(Native.vlcpdf_ProcessDirectory(_ctx, path, recursive ? 1 : 0));
 
         public Status GetObject(string path, int objNum, bool decodeStream, Func<string, int, bool, byte[], bool> fn)

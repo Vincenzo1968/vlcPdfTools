@@ -295,6 +295,24 @@ static int VLCPDF_CALL CliOnObjectData(void *user_data,
 	return 1;
 }
 
+static int VLCPDF_CALL CliOnExtractedWord(void *user_data,
+										  const char *file_path,
+										  const char *word,
+										  uint32_t count)
+{
+	CliOutput *pOut = (CliOutput *)user_data;
+	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
+
+	CLI_UNUSED(file_path);
+
+	if (NULL != fp)
+		fwprintf(fp, L"%s\t%u\n", word, (unsigned)count);
+	else
+		wprintf(L"%s\t%u\n", word, (unsigned)count);
+
+	return 0;
+}
+
 static int VLCPDF_CALL CliOnQdfData(void *user_data,
 									const char *file_path,
 									const unsigned char *data,
@@ -425,9 +443,11 @@ int main(int argc, char **argv)
 		retValue = EXIT_FAILURE;
 		goto uscita;
 	}
+	cliOutput.ctx = ctx;
 
 	// Opzioni
-	if (VLCPDF_OK != vlcpdf_SetSearchWords(ctx, cliOptions.szWords) ||
+	if (VLCPDF_OK != ((cliOptions.szSentence[0] != '\0') ? vlcpdf_SetSearchSentence(ctx, cliOptions.szSentence) : vlcpdf_SetSearchWords(ctx, cliOptions.szWords)) ||
+		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_SENTENCE_EXACT_SPACES, cliOptions.bExactSpaces) ||
 		VLCPDF_OK != vlcpdf_SetPageRange(ctx, cliOptions.fromPage, cliOptions.toPage) ||
 		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_SORT_GLYPHS, cliOptions.bSortGlyphs) ||
 		VLCPDF_OK != vlcpdf_SetOptionInt(ctx, VLCPDF_OPT_LAYOUT, cliOptions.bLayout) ||
@@ -497,6 +517,11 @@ int main(int argc, char **argv)
 		fflush(stdout);
 		status = vlcpdf_ExtractImages(ctx, cliOptions.szFilePdf, fmt, CliOnImage, &imgOut);
 		fflush(stdout);
+	}
+	else if (cliOptions.szExtractWordsPdf[0] != '\0')
+	{
+		wprintf(L"\n");
+		status = vlcpdf_ExtractWords(ctx, cliOptions.szExtractWordsPdf, (vlcpdf_WordOrder)cliOptions.nWordOrder, CliOnExtractedWord, &cliOutput);
 	}
 	else
 	{

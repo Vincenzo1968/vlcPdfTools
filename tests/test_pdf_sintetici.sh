@@ -637,6 +637,92 @@ if [ $CHECK_WARN -eq 1 ]; then
 	result "valid PDF: no message with both options" $([ -z "$e" ] && echo 1 || echo 0) "stderr: ${e:0:200}"
 fi
 
+# Sentence search, exact-spaces, per-page occurrence counts, and --extractwordsfrom
+python3 - "$WORK/sentence_words.pdf" << 'PY'
+import sys
+out = sys.argv[1]
+stream = (
+    b"BT /F1 12 Tf "
+    b"1 0 0 1 72 720 Tm (Questa e una frase     intera di prova.) Tj "
+    b"1 0 0 1 72 700 Tm (Ripeto: QUESTA E UNA FRASE INTERA e basta.) Tj "
+    b"1 0 0 1 72 680 Tm (Parola alpha alpha alpha beta.) Tj "
+    b"ET"
+)
+objs = [
+    b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+    b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+    b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n",
+    b"4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+    b"5 0 obj << /Length %d >> stream\n%s\nendstream endobj\n" % (len(stream), stream),
+]
+pdf = bytearray(b"%PDF-1.4\n")
+offs = [0]
+for o in objs:
+    offs.append(len(pdf))
+    pdf.extend(o)
+xref = len(pdf)
+pdf.extend(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+for off in offs[1:]:
+    pdf.extend(b"%010d 00000 n \n" % off)
+pdf.extend(b"trailer << /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref))
+open(out, "wb").write(pdf)
+PY
+
+python3 - "$WORK/multilang.pdf" << 'PY'
+import sys
+out = sys.argv[1]
+cmap = (
+    b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n"
+    b"/CMapName /Test-UTF16 def /CMapType 2 def\n"
+    b"1 begincodespacerange <0000> <FFFF> endcodespacerange\n"
+    b"2 beginbfrange <0041> <005A> <0041> <0410> <044F> <0410> endbfrange\n"
+    b"endcmap CMapName currentdict /CMap defineresource pop end end"
+)
+stream = b"BT /F1 12 Tf 1 0 0 1 72 720 Tm <004800490020041F04200418041204150422> Tj ET"
+lb, rb = chr(60)*2, chr(62)*2
+objs = [
+    f"1 0 obj {lb} /Type /Catalog /Pages 2 0 R {rb} endobj\n".encode(),
+    f"2 0 obj {lb} /Type /Pages /Kids [3 0 R] /Count 1 {rb} endobj\n".encode(),
+    f"3 0 obj {lb} /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources {lb} /Font {lb} /F1 4 0 R {rb} {rb} /Contents 5 0 R {rb} endobj\n".encode(),
+    f"4 0 obj {lb} /Type /Font /Subtype /Type0 /BaseFont /TestFont /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 7 0 R {rb} endobj\n".encode(),
+    b"5 0 obj " + lb.encode() + b" /Length %d " % len(stream) + rb.encode() + b" stream\n" + stream + b"\nendstream endobj\n",
+    f"6 0 obj {lb} /Type /Font /Subtype /CIDFontType2 /BaseFont /TestFont /CIDSystemInfo {lb} /Registry (Adobe) /Ordering (Identity) /Supplement 0 {rb} /DW 500 {rb} endobj\n".encode(),
+    b"7 0 obj " + lb.encode() + b" /Length %d " % len(cmap) + rb.encode() + b" stream\n" + cmap + b"\nendstream endobj\n",
+]
+pdf = bytearray(b"%PDF-1.4\n")
+offs = [0]
+for o in objs:
+    offs.append(len(pdf))
+    pdf.extend(o)
+xref = len(pdf)
+pdf.extend(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+for off in offs[1:]:
+    pdf.extend(b"%010d 00000 n \n" % off)
+pdf.extend(b"trailer << /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref))
+open(out, "wb").write(pdf)
+PY
+
+s_norm=$("$EXE" -p="$WORK/sentence_words.pdf" --sentence="questa e una frase intera" 2>/dev/null)
+result "--sentence: normalized whitespace + occurrence count" $(echo "$s_norm" | grep -q "Key 'questa e una frase intera' found on page 1 (2 occurrences)" && echo 1 || echo 0) "out: ${s_norm:0:200}"
+
+s_exact=$("$EXE" -p="$WORK/sentence_words.pdf" --sentence="questa e una frase intera" --exact-spaces 2>/dev/null)
+result "--sentence --exact-spaces: single occurrence match" $(echo "$s_exact" | grep -q "Key 'questa e una frase intera' found on page 1 (1 occurrence)" && echo 1 || echo 0) "out: ${s_exact:0:200}"
+
+w_cnt=$("$EXE" -p="$WORK/sentence_words.pdf" -w="alpha" 2>/dev/null)
+result "-w: per-page occurrence count" $(echo "$w_cnt" | grep -q "Key 'alpha' found on page 1 (3 occurrences)" && echo 1 || echo 0) "out: ${w_cnt:0:200}"
+
+"$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" --word-order=freq -o="$WORK/words_freq.txt" >/dev/null 2>&1
+first_freq=$(sed '1s/^\xef\xbb\xbf//' "$WORK/words_freq.txt" | grep -v '^File:' | sed '/^$/d' | head -n1 | tr -d '\r')
+result "--extractwordsfrom --word-order=freq + -o" $([ "$first_freq" = "$(printf 'alpha\t3')" ] && echo 1 || echo 0) "first: '$first_freq'"
+
+ew_alpha=$("$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" --word-order=alpha 2>/dev/null)
+first_alpha=$(echo "$ew_alpha" | grep -v '^File:' | sed '/^$/d' | head -n1 | tr -d '\r')
+result "--extractwordsfrom --word-order=alpha" $([ "$first_alpha" = "$(printf 'alpha\t3')" ] && echo 1 || echo 0) "first: '$first_alpha'"
+
+ew_warn=$("$EXE" --extractwordsfrom="$WORK/multilang.pdf" 2>&1 >/dev/null || true)
+result "--extractwordsfrom: multilingual warning" $(echo "$ew_warn" | grep -q "WARNING" && echo 1 || echo 0) "stderr: ${ew_warn:0:200}"
+
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

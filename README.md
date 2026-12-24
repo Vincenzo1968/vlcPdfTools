@@ -16,7 +16,7 @@ VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). I
 
 ## Project status
 
-**Stable release — version 1.3.9**
+**Stable release — version 1.4.0**
 
 VlcPdfTools is actively maintained. While the core parsing engine, memory safety, and CMap/ToUnicode extraction have been validated against the Isartor PDF/A-1b test suite and multilingual documents, support for complex layouts and non-standard font encodings continues to evolve.
 
@@ -162,6 +162,31 @@ By default, directory searches include subdirectories. Use `--nosubdirs` to sear
 
 ```sh
 vlcpdftools --path="/path/to/pdf-directory" --words="word1 word2" --nosubdirs
+```
+
+Each match reports the number of occurrences found on that page (accessible via `vlcpdf_GetLastMatchCount()`):
+
+```text
+File: '/path/to/pdf-directory/book.pdf'
+	Key 'word1' found on page 3 (4 occurrences)
+```
+
+### Search for an entire sentence (`--sentence`, `--exact-spaces`)
+
+Use `--sentence` (instead of `--words`) with `--path` (single file or directory, optionally with `--nosubdirs`) for a case-insensitive phrase search. Consecutive whitespace is collapsed into one space by default; add `--exact-spaces` to require exact spacing:
+
+```sh
+vlcpdftools --path="/path/to/pdf-directory" --sentence="this is a complete sentence"
+vlcpdftools --path="/path/to/document.pdf" --sentence="exact   spacing" --exact-spaces
+```
+
+### Extract unique words and frequency counts (`--extractwordsfrom`, `--word-order`)
+
+Extract all unique words from a PDF with their occurrence counts, sorted by descending frequency (`--word-order=freq`, default) or alphabetically (`--word-order=alpha`), optionally writing to `--outputfile`:
+
+```sh
+vlcpdftools --extractwordsfrom="/path/to/document.pdf" --word-order=freq
+vlcpdftools --extractwordsfrom="/path/to/document.pdf" --word-order=alpha --outputfile="words.txt"
 ```
 
 ### Partial search (prefix, suffix, contained text)
@@ -310,6 +335,10 @@ In addition to text extraction and keyword search, `libvlcpdftools` exposes thre
 | Single object extraction | `vlcpdf_GetObject()` | `ctx.getObject()` | `ctx.GetObject()` | `ctx.get_object()` |
 | Full QDF export | `vlcpdf_ExportQdf()` | `ctx.exportQdf()` | `ctx.ExportQdf()` | `ctx.export_qdf()` |
 | Embedded image listing & extraction | `vlcpdf_ExtractImages()` | `ctx.extractImages()` | `ctx.ExtractImages()` | `ctx.extract_images()` |
+
+| Whole-sentence search | `vlcpdf_SetSearchSentence()` | `ctx.setSearchSentence()` | `ctx.SetSearchSentence()` | `ctx.set_search_sentence()` |
+| Per-page match occurrence count | `vlcpdf_GetLastMatchCount()` | `ctx.lastMatchCount()` | `ctx.LastMatchCount` | `ctx.last_match_count()` |
+| Unique word frequency extraction | `vlcpdf_ExtractWords()` | `ctx.extractWords()` | `ctx.ExtractWords()` | `ctx.extract_words()` |
 
 ### Multi-Language Examples
 

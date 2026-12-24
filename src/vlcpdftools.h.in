@@ -163,6 +163,14 @@ VLCPDF_API void VLCPDF_CALL vlcpdf_SetPasswordCallback(vlcpdf_Context *ctx, vlcp
 
 VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_SetSearchWords(vlcpdf_Context *ctx, const char *utf8_words);
 
+// Sets an entire phrase/sentence to search (case-insensitive). Mutually exclusive with vlcpdf_SetSearchWords.
+// Matches are notified through vlcpdf_WordFoundCallback; call vlcpdf_GetLastMatchCount() inside the callback
+// to retrieve how many times the word or sentence occurred on that page.
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_SetSearchSentence(vlcpdf_Context *ctx, const char *utf8_sentence);
+
+// Returns the occurrence count on the current page for the match just reported by vlcpdf_WordFoundCallback.
+VLCPDF_API uint32_t VLCPDF_CALL vlcpdf_GetLastMatchCount(const vlcpdf_Context *ctx);
+
 VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_SetPageRange(vlcpdf_Context *ctx, int32_t first, int32_t last);
 
 typedef enum vlcpdf_Option
@@ -172,7 +180,8 @@ typedef enum vlcpdf_Option
 	VLCPDF_OPT_SHOW_WARNINGS = 3,   
 	VLCPDF_OPT_MATCH_MODE    = 4,   // How search terms are matched: a vlcpdf_MatchMode value (CLI: --prefix, --suffix, --contains)
 	VLCPDF_OPT_LAYOUT        = 5,   // Maintain original physical layout (like pdftotext -layout): 0 or 1
-	VLCPDF_OPT_DEHYPHENATE   = 6,   // End-of-line hyphen handling: a vlcpdf_DehyphenateMode value (CLI: --dehyphenate=none|soft|all)
+	VLCPDF_OPT_DEHYPHENATE           = 6,   // End-of-line hyphen handling: a vlcpdf_DehyphenateMode value (CLI: --dehyphenate=none|soft|all)
+	VLCPDF_OPT_SENTENCE_EXACT_SPACES = 7,   // Sentence search whitespace mode: 0 = normalize runs of whitespace (default), 1 = exact spaces
 	VLCPDF_OPT_FORCE_INT32 = 0x7fffffff
 } vlcpdf_Option;
 
@@ -292,6 +301,27 @@ VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractImages(vlcpdf_Context *ctx,
                                                           vlcpdf_ImageFormat format,
                                                           vlcpdf_ImageCallback cb,
                                                           void *user_data);
+
+// ---------------------------------------------------------------------------
+// Unique word extraction with frequency count
+// ---------------------------------------------------------------------------
+typedef enum vlcpdf_WordOrder
+{
+	VLCPDF_WORD_ORDER_FREQ  = 0,   // Descending by occurrence count (then alphabetical on ties)
+	VLCPDF_WORD_ORDER_ALPHA = 1,   // Alphabetical ascending
+	VLCPDF_WORD_ORDER_FORCE_INT32 = 0x7fffffff
+} vlcpdf_WordOrder;
+
+typedef int (VLCPDF_CALL *vlcpdf_ExtractedWordCallback)(void *user_data,
+                                                      const char *file_path,
+                                                      const char *word,
+                                                      uint32_t count);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractWords(vlcpdf_Context *ctx,
+                                                         const char *utf8_path,
+                                                         vlcpdf_WordOrder order,
+                                                         vlcpdf_ExtractedWordCallback cb,
+                                                         void *user_data);
 
 VLCPDF_API void VLCPDF_CALL vlcpdf_Free(void *ptr);
 

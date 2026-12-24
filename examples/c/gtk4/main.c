@@ -57,6 +57,7 @@ typedef struct
 	GtkWidget *btnStart;
 	GtkWidget *btnStop;
 	GtkWidget *chkContains;
+	GtkWidget *chkSentence;
 	GtkWidget *labelStatus;
 	GtkTextBuffer *buffer;
 	vlcpdf_Context *ctx;
@@ -110,7 +111,9 @@ static int VLCPDF_CALL OnPageText(void *user, const char *file, int32_t page, co
 static int VLCPDF_CALL OnWordFound(void *user, const char *file, int32_t page, const char *word)
 {
 	App *app = (App *)user;
-	char *line = g_strdup_printf("\xE2\x80\x8E  '%s' found on page %d\n", word, (int)page);
+	uint32_t count = vlcpdf_GetLastMatchCount(app->ctx);
+	char *line = g_strdup_printf("\xE2\x80\x8E  '%s' found on page %d (%u %s)\n",
+								 word, (int)page, (unsigned)count, (1 == count) ? "occurrence" : "occurrences");
 
 	(void)file;
 	AppendString(app, line);
@@ -180,7 +183,9 @@ static void OnStart(GtkButton *button, gpointer data)
 		vlcpdf_SetOptionInt(app->ctx, VLCPDF_OPT_MATCH_MODE, bContains ? VLCPDF_MATCH_CONTAINS : VLCPDF_MATCH_WORD);
 	}
 
-	if (VLCPDF_OK != vlcpdf_SetSearchWords(app->ctx, words))
+	if (VLCPDF_OK != (gtk_check_button_get_active(GTK_CHECK_BUTTON(app->chkSentence))
+						  ? vlcpdf_SetSearchSentence(app->ctx, words)
+						  : vlcpdf_SetSearchWords(app->ctx, words)))
 	{
 		gtk_label_set_text(GTK_LABEL(app->labelStatus), vlcpdf_GetLastError(app->ctx));
 		SetRunning(app, FALSE);
@@ -242,10 +247,12 @@ static void OnActivate(GtkApplication *gtkApp, gpointer data)
 	app->btnStart = gtk_button_new_with_label("Start");
 	app->btnStop = gtk_button_new_with_label("Stop");
 	app->chkContains = gtk_check_button_new_with_label("Contains (partial match)");
+	app->chkSentence = gtk_check_button_new_with_label("Sentence");
 	gtk_widget_set_sensitive(app->btnStop, FALSE);
 	gtk_box_append(GTK_BOX(row), app->btnStart);
 	gtk_box_append(GTK_BOX(row), app->btnStop);
 	gtk_box_append(GTK_BOX(row), app->chkContains);
+	gtk_box_append(GTK_BOX(row), app->chkSentence);
 	gtk_box_append(GTK_BOX(box), row);
 
 	scrolled = gtk_scrolled_window_new();
