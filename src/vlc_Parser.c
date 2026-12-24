@@ -164,6 +164,12 @@ static void EmitExtractedWordsFromTst(Params *pParams);
 static void RecordPageGlyphBBox(Params *pParams, size_t idx, double x, double y, double w, double h)
 {
 	vlcpdf_Rect *arr = (vlcpdf_Rect *)pParams->pPageGlyphBBoxes;
+
+	// Bounding boxes are read only when a match is reported (vlcpdf_GetLastMatchBBox):
+	// without an active search, do not spend one rectangle per character of the page.
+	if (NULL == pParams->pfnWordFound || (pParams->countWordsToSearch <= 0 && NULL == pParams->pSentenceToSearch))
+		return;
+
 	if (idx >= pParams->nPageGlyphBBoxesCap)
 	{
 		size_t nc = (pParams->nPageGlyphBBoxesCap > 0) ? pParams->nPageGlyphBBoxesCap * 2 : 4096;
