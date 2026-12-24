@@ -12,6 +12,7 @@ libvlcpdftools_la_SOURCES = \
     vlc_ContentQueueList.c vlc_ContentQueueList.h \
     vlcpdf_Utils.c vlcpdf_Utils.h \
     vlc_PdfImages.c vlc_PdfImages.h \
+    vlc_PdfExtras.c vlc_PdfExtras.h \
     vlc_Crypt.c vlc_Crypt.h \
     vlc_Crypt_rc4.c vlc_Crypt_rc4.h \
     vlc_Crypt_md5.c vlc_Crypt_md5.h \
@@ -53,7 +54,7 @@ libvlcpdftools_la_SOURCES = \
 #   - functions added (backward compatible):    CURRENT + 1, REVISION = 0, AGE + 1
 #   - functions removed or changed (breaking):  CURRENT + 1, REVISION = 0, AGE = 0
 # Format: -version-info CURRENT:REVISION:AGE
-libvlcpdftools_la_LDFLAGS = -version-info 2:1:2 -no-undefined \
+libvlcpdftools_la_LDFLAGS = -version-info 3:0:3 -no-undefined \
     -export-symbols-regex '^vlcpdf_'
 libvlcpdftools_la_LIBADD = -lm $(PLATFORM_CRYPTO_LIBS)
 libvlcpdftools_la_CPPFLAGS = $(AM_CPPFLAGS) -DVLCPDF_BUILDING_DLL=1

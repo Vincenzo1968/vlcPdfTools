@@ -323,6 +323,85 @@ VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractWords(vlcpdf_Context *ctx,
                                                          vlcpdf_ExtractedWordCallback cb,
                                                          void *user_data);
 
+// ---------------------------------------------------------------------------
+// Per-page word extraction with token positions (for Inverted Index builders)
+// ---------------------------------------------------------------------------
+typedef int (VLCPDF_CALL *vlcpdf_PageWordsCallback)(void *user_data,
+                                                   const char *file_path,
+                                                   int32_t page_number,
+                                                   const char *word,
+                                                   uint32_t count,
+                                                   const uint32_t *positions,
+                                                   size_t pos_count);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractPageWords(vlcpdf_Context *ctx,
+                                                             const char *utf8_path,
+                                                             vlcpdf_WordOrder order,
+                                                             vlcpdf_PageWordsCallback cb,
+                                                             void *user_data);
+
+// ---------------------------------------------------------------------------
+// Bounding boxes for matches, document outline, annotations, and attachments
+// ---------------------------------------------------------------------------
+typedef struct vlcpdf_Rect
+{
+	double x;
+	double y;
+	double width;
+	double height;
+} vlcpdf_Rect;
+
+VLCPDF_API int32_t VLCPDF_CALL vlcpdf_GetLastMatchBBox(const vlcpdf_Context *ctx, vlcpdf_Rect *out_rect);
+
+typedef int (VLCPDF_CALL *vlcpdf_OutlineCallback)(void *user_data,
+                                                 const char *file_path,
+                                                 int32_t level,
+                                                 int32_t page_number,
+                                                 const char *title);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_GetOutline(vlcpdf_Context *ctx,
+                                                       const char *utf8_path,
+                                                       vlcpdf_OutlineCallback cb,
+                                                       void *user_data);
+
+typedef struct vlcpdf_AnnotationInfo
+{
+	int32_t page_number;
+	const char *subtype;
+	const char *author;
+	const char *contents;
+	const char *uri;
+	vlcpdf_Rect rect;
+} vlcpdf_AnnotationInfo;
+
+typedef int (VLCPDF_CALL *vlcpdf_AnnotationCallback)(void *user_data,
+                                                    const char *file_path,
+                                                    const vlcpdf_AnnotationInfo *info);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractAnnotations(vlcpdf_Context *ctx,
+                                                               const char *utf8_path,
+                                                               vlcpdf_AnnotationCallback cb,
+                                                               void *user_data);
+
+typedef struct vlcpdf_AttachmentInfo
+{
+	const char *filename;
+	const char *mime_type;
+	size_t size;
+} vlcpdf_AttachmentInfo;
+
+typedef int (VLCPDF_CALL *vlcpdf_AttachmentCallback)(void *user_data,
+                                                    const char *file_path,
+                                                    const vlcpdf_AttachmentInfo *info,
+                                                    const unsigned char *data,
+                                                    size_t byte_len);
+
+VLCPDF_API vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractAttachments(vlcpdf_Context *ctx,
+                                                               const char *utf8_path,
+                                                               int32_t include_data,
+                                                               vlcpdf_AttachmentCallback cb,
+                                                               void *user_data);
+
 VLCPDF_API void VLCPDF_CALL vlcpdf_Free(void *ptr);
 
 VLCPDF_END_DECLS

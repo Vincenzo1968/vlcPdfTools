@@ -1027,6 +1027,22 @@ typedef struct tagParams
 	vlcpdf_ExtractedWordCallback pfnExtractedWordCallback;
 	void *pExtractedWordUser;
 	uint32_t nExtractedScriptsMask;
+
+	// Per-page word extraction with token positions
+	int bExtractPageWordsMode;
+	uint32_t nCurrentPageTokenIndex;
+	void *pPageWordPosMap;
+	vlcpdf_PageWordsCallback pfnPageWordsCallback;
+	void *pPageWordsUser;
+
+	// Bounding box tracking for word and sentence matches
+	int bHasLastMatchBBox;
+	vlcpdf_Rect lastMatchBBox;
+	void (*pfnOnOpenedDoc)(struct tagParams *, void *);
+	void *pOnOpenedDocUser;
+	void *pPageGlyphBBoxes;
+	size_t nPageGlyphBBoxes;
+	size_t nPageGlyphBBoxesCap;
 } Params;
 
 typedef enum tagStates

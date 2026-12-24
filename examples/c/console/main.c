@@ -313,6 +313,87 @@ static int VLCPDF_CALL CliOnExtractedWord(void *user_data,
 	return 0;
 }
 
+static int VLCPDF_CALL CliOnPageWordPos(void *user_data, const char *file_path, int32_t page_number,
+										const char *word, uint32_t count, const uint32_t *positions, size_t pos_count)
+{
+	CliOutput *pOut = (CliOutput *)user_data;
+	FILE *dest = (NULL != pOut && NULL != pOut->fpOutput) ? pOut->fpOutput : stdout;
+	size_t i;
+	CLI_UNUSED(file_path);
+	fwprintf(dest, L"%d\t%s\t%u\t", (int)page_number, word, (unsigned)count);
+	for (i = 0; i < pos_count; i++)
+		fwprintf(dest, L"%s%u", (i > 0) ? "," : "", (unsigned)positions[i]);
+	fwprintf(dest, L"\n");
+	return 0;
+}
+
+static int VLCPDF_CALL CliOnOutlineItem(void *user_data, const char *file_path, int32_t level, int32_t page_number, const char *title)
+{
+	CliOutput *pOut = (CliOutput *)user_data;
+	FILE *dest = (NULL != pOut && NULL != pOut->fpOutput) ? pOut->fpOutput : stdout;
+	int32_t k;
+	CLI_UNUSED(file_path);
+	for (k = 0; k < level; k++)
+		fwprintf(dest, L"  ");
+	if (page_number > 0)
+		fwprintf(dest, L"%s (page %d)\n", title, (int)page_number);
+	else
+		fwprintf(dest, L"%s\n", title);
+	return 0;
+}
+
+static int VLCPDF_CALL CliOnAnnotation(void *user_data, const char *file_path, const vlcpdf_AnnotationInfo *info)
+{
+	CliOutput *pOut = (CliOutput *)user_data;
+	FILE *dest = (NULL != pOut && NULL != pOut->fpOutput) ? pOut->fpOutput : stdout;
+	CLI_UNUSED(file_path);
+	fwprintf(dest, L"[Page %d] %s", (int)info->page_number, info->subtype);
+	if ('\0' != info->author[0])
+		fwprintf(dest, L" (Author: %s)", info->author);
+	if ('\0' != info->uri[0])
+	{
+		if (NULL != pOut && NULL != pOut->fpOutput)
+			fwprintf(pOut->fpOutput, L": %s", info->uri);
+		else
+			wprintf(L": %s", info->uri);
+	}
+	if ('\0' != info->contents[0])
+		fwprintf(dest, L": %s", info->contents);
+	fwprintf(dest, L" [x=%.2f, y=%.2f, w=%.2f, h=%.2f]\n", info->rect.x, info->rect.y, info->rect.width, info->rect.height);
+	return 0;
+}
+
+static int VLCPDF_CALL CliOnAttachment(void *user_data, const char *file_path, const vlcpdf_AttachmentInfo *info,
+									   const unsigned char *data, size_t byte_len)
+{
+	CliOutput *pOut = (CliOutput *)user_data;
+	const char *outDir = (NULL != pOut && NULL != pOut->pOpts && '\0' != pOut->pOpts->szOutputFile[0]) ? pOut->pOpts->szOutputFile : ".";
+	CLI_UNUSED(file_path);
+	if (NULL != pOut && NULL != pOut->pOpts && pOut->pOpts->bListAttachments)
+	{
+		wprintf(L"%s\n", info->filename);
+	}
+	else
+	{
+		char fullPath[CLI_MAX_PATH * 2];
+		const char *base = strrchr(info->filename, '/');
+		const char *b2 = strrchr(info->filename, '\\');
+		if (NULL != b2 && (NULL == base || b2 > base))
+			base = b2;
+		base = (NULL != base) ? base + 1 : info->filename;
+		snprintf(fullPath, sizeof(fullPath), "%s/%s", outDir, base);
+		FILE *f = fopen(fullPath, "wb");
+		if (NULL != f)
+		{
+			if (byte_len > 0 && NULL != data)
+				fwrite(data, 1, byte_len, f);
+			fclose(f);
+			wprintf(L"Extracted: %s (%zu bytes)\n", fullPath, byte_len);
+		}
+	}
+	return 0;
+}
+
 static int VLCPDF_CALL CliOnQdfData(void *user_data,
 									const char *file_path,
 									const unsigned char *data,
@@ -409,7 +490,7 @@ int main(int argc, char **argv)
 		goto uscita;
 	}
 
-	if (cliOptions.szOutputFile[0] != '\0' && !cliOptions.bExtractImages)
+	if (cliOptions.szOutputFile[0] != '\0' && !cliOptions.bExtractImages && !cliOptions.bExtractAttachments)
 	{
 		if (cliOptions.showObject > 0 || cliOptions.bQdf)
 		{
@@ -444,6 +525,7 @@ int main(int argc, char **argv)
 		goto uscita;
 	}
 	cliOutput.ctx = ctx;
+	cliOutput.pOpts = &cliOptions;
 
 	// Opzioni
 	if (VLCPDF_OK != ((cliOptions.szSentence[0] != '\0') ? vlcpdf_SetSearchSentence(ctx, cliOptions.szSentence) : vlcpdf_SetSearchWords(ctx, cliOptions.szWords)) ||
@@ -518,10 +600,28 @@ int main(int argc, char **argv)
 		status = vlcpdf_ExtractImages(ctx, cliOptions.szFilePdf, fmt, CliOnImage, &imgOut);
 		fflush(stdout);
 	}
+	else if (cliOptions.bShowOutline)
+	{
+		wprintf(L"\n");
+		status = vlcpdf_GetOutline(ctx, cliOptions.szFilePdf, CliOnOutlineItem, &cliOutput);
+	}
+	else if (cliOptions.bShowAnnotations)
+	{
+		wprintf(L"\n");
+		status = vlcpdf_ExtractAnnotations(ctx, cliOptions.szFilePdf, CliOnAnnotation, &cliOutput);
+	}
+	else if (cliOptions.bListAttachments || cliOptions.bExtractAttachments)
+	{
+		wprintf(L"\n");
+		status = vlcpdf_ExtractAttachments(ctx, cliOptions.szFilePdf, cliOptions.bExtractAttachments ? 1 : 0, CliOnAttachment, &cliOutput);
+	}
 	else if (cliOptions.szExtractWordsPdf[0] != '\0')
 	{
 		wprintf(L"\n");
-		status = vlcpdf_ExtractWords(ctx, cliOptions.szExtractWordsPdf, (vlcpdf_WordOrder)cliOptions.nWordOrder, CliOnExtractedWord, &cliOutput);
+		if (cliOptions.bByPage)
+			status = vlcpdf_ExtractPageWords(ctx, cliOptions.szExtractWordsPdf, (vlcpdf_WordOrder)cliOptions.nWordOrder, CliOnPageWordPos, &cliOutput);
+		else
+			status = vlcpdf_ExtractWords(ctx, cliOptions.szExtractWordsPdf, (vlcpdf_WordOrder)cliOptions.nWordOrder, CliOnExtractedWord, &cliOutput);
 	}
 	else
 	{

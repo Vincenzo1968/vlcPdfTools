@@ -90,7 +90,180 @@ static int OnPartialMatchWord(const wchar_t *pwszWord, void *pUser);
 static int HasAsianChar(const wchar_t *pwsz);
 static void ReportFoundWords(Params *pParams, int nPage);
 static void SearchSentenceInNormalizedText(Params *pParams, const wchar_t *pText, size_t textLen);
+typedef struct tagPageWordPosEntry
+{
+	wchar_t *word;
+	uint32_t *positions;
+	size_t count;
+	size_t cap;
+} PageWordPosEntry;
+
+typedef struct tagPageWordPosTable
+{
+	PageWordPosEntry *entries;
+	size_t count;
+	size_t cap;
+} PageWordPosTable;
+
+static void FreePageWordPosTable(Params *pParams)
+{
+	PageWordPosTable *t = (PageWordPosTable *)pParams->pPageWordPosMap;
+	size_t i;
+	if (NULL == t)
+		return;
+	for (i = 0; i < t->count; i++)
+	{
+		free(t->entries[i].word);
+		free(t->entries[i].positions);
+	}
+	free(t->entries);
+	free(t);
+	pParams->pPageWordPosMap = NULL;
+	pParams->nCurrentPageTokenIndex = 0;
+}
+
+static int CmpPagePosFreq(const void *a, const void *b)
+{
+	const PageWordPosEntry *ea = (const PageWordPosEntry *)a, *eb = (const PageWordPosEntry *)b;
+	if (ea->count != eb->count)
+		return (ea->count > eb->count) ? -1 : 1;
+	return wcscmp(ea->word, eb->word);
+}
+
+static int CmpPagePosAlpha(const void *a, const void *b)
+{
+	return wcscmp(((const PageWordPosEntry *)a)->word, ((const PageWordPosEntry *)b)->word);
+}
+
+static void EmitCurrentPageWordsWithPositions(Params *pParams, int nPage)
+{
+	PageWordPosTable *t = (PageWordPosTable *)pParams->pPageWordPosMap;
+	size_t i;
+	if (NULL == pParams || !pParams->bExtractPageWordsMode || NULL == pParams->pfnPageWordsCallback || NULL == t)
+	{
+		FreePageWordPosTable(pParams);
+		return;
+	}
+	if (t->count > 1)
+		qsort(t->entries, t->count, sizeof(PageWordPosEntry), (VLCPDF_WORD_ORDER_ALPHA == pParams->nWordOrderMode) ? CmpPagePosAlpha : CmpPagePosFreq);
+	for (i = 0; i < t->count && !pParams->bCancelRequested; i++)
+	{
+		char *pUtf8 = myWideToUtf8(t->entries[i].word, wcslen(t->entries[i].word), NULL);
+		if (NULL != pUtf8)
+		{
+			if (pParams->pfnPageWordsCallback(pParams->pPageWordsUser, pParams->szFileName, nPage, pUtf8, (uint32_t)t->entries[i].count, t->entries[i].positions, t->entries[i].count))
+				pParams->bCancelRequested = 1;
+			free(pUtf8);
+		}
+	}
+	FreePageWordPosTable(pParams);
+}
+
 static void EmitExtractedWordsFromTst(Params *pParams);
+
+static void RecordPageGlyphBBox(Params *pParams, size_t idx, double x, double y, double w, double h)
+{
+	vlcpdf_Rect *arr = (vlcpdf_Rect *)pParams->pPageGlyphBBoxes;
+	if (idx >= pParams->nPageGlyphBBoxesCap)
+	{
+		size_t nc = (pParams->nPageGlyphBBoxesCap > 0) ? pParams->nPageGlyphBBoxesCap * 2 : 4096;
+		while (nc <= idx)
+			nc *= 2;
+		vlcpdf_Rect *na = (vlcpdf_Rect *)realloc(arr, nc * sizeof(vlcpdf_Rect));
+		if (NULL == na)
+			return;
+		memset(na + pParams->nPageGlyphBBoxesCap, 0, (nc - pParams->nPageGlyphBBoxesCap) * sizeof(vlcpdf_Rect));
+		arr = na;
+		pParams->pPageGlyphBBoxes = arr;
+		pParams->nPageGlyphBBoxesCap = nc;
+	}
+	arr[idx].x = x;
+	arr[idx].y = y;
+	arr[idx].width = (w > 0.0) ? w : 0.0;
+	arr[idx].height = (h > 0.0) ? h : 0.0;
+	if (idx + 1 > pParams->nPageGlyphBBoxes)
+		pParams->nPageGlyphBBoxes = idx + 1;
+}
+
+static void ComputeBBoxForRange(Params *pParams, size_t start, size_t end);
+static void ComputeMatchBBoxByNeedle(Params *pParams, const wchar_t *needle, size_t patLen)
+{
+	size_t i, tLen;
+	pParams->bHasLastMatchBBox = 0;
+	if (NULL == pParams->pText || 0 == pParams->TextLength || NULL == needle || 0 == patLen)
+		return;
+	tLen = (size_t)pParams->TextLength;
+	for (i = 0; i < tLen; i++)
+	{
+		size_t ti = i, pi = 0;
+		while (ti < tLen && pi < patLen)
+		{
+			wchar_t tc = towlower(pParams->pText[ti]);
+			wchar_t pc = towlower(needle[pi]);
+			if (L' ' == pc && (L' ' == tc || L'\t' == tc || L'\n' == tc || L'\r' == tc))
+			{
+				while (ti < tLen && (L' ' == pParams->pText[ti] || L'\t' == pParams->pText[ti] || L'\n' == pParams->pText[ti] || L'\r' == pParams->pText[ti]))
+					ti++;
+				pi++;
+				continue;
+			}
+			if (tc != pc)
+				break;
+			ti++;
+			pi++;
+		}
+		if (pi == patLen)
+		{
+			ComputeBBoxForRange(pParams, i, ti);
+			return;
+		}
+	}
+}
+
+static void ComputeBBoxForRange(Params *pParams, size_t start, size_t end)
+{
+	vlcpdf_Rect *arr = (vlcpdf_Rect *)pParams->pPageGlyphBBoxes;
+	double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+	int has = 0;
+	size_t i;
+
+	pParams->bHasLastMatchBBox = 0;
+	if (NULL == arr || end > pParams->nPageGlyphBBoxes)
+		return;
+
+	for (i = start; i < end; i++)
+	{
+		if (arr[i].width <= 0.0 && arr[i].height <= 0.0)
+			continue;
+		if (!has)
+		{
+			x0 = arr[i].x;
+			y0 = arr[i].y;
+			x1 = arr[i].x + arr[i].width;
+			y1 = arr[i].y + arr[i].height;
+			has = 1;
+		}
+		else
+		{
+			if (arr[i].x < x0)
+				x0 = arr[i].x;
+			if (arr[i].y < y0)
+				y0 = arr[i].y;
+			if (arr[i].x + arr[i].width > x1)
+				x1 = arr[i].x + arr[i].width;
+			if (arr[i].y + arr[i].height > y1)
+				y1 = arr[i].y + arr[i].height;
+		}
+	}
+	if (has)
+	{
+		pParams->lastMatchBBox.x = x0;
+		pParams->lastMatchBBox.y = y0;
+		pParams->lastMatchBBox.width = x1 - x0;
+		pParams->lastMatchBBox.height = y1 - y0;
+		pParams->bHasLastMatchBBox = 1;
+	}
+}
 static void FreeFontCacheEntry(FontCacheEntry *e);
 static int PdfEncryptHexDigitValue(unsigned char c);
 static int IsPdfEncryptHexWhitespace(unsigned char c);
@@ -3943,6 +4116,74 @@ uscita:
 	return retValue;
 }
 
+static void RecordPageWordPosition(Params *pParams, const wchar_t *word)
+{
+	PageWordPosTable *t;
+	size_t i;
+	uint32_t pos;
+
+	if (NULL == pParams || !pParams->bExtractPageWordsMode || NULL == word || L'\0' == word[0])
+		return;
+
+	pos = pParams->nCurrentPageTokenIndex++;
+	t = (PageWordPosTable *)pParams->pPageWordPosMap;
+	if (NULL == t)
+	{
+		t = (PageWordPosTable *)calloc(1, sizeof(PageWordPosTable));
+		if (NULL == t)
+			return;
+		pParams->pPageWordPosMap = t;
+	}
+
+	for (i = 0; i < t->count; i++)
+	{
+		if (0 == wcscmp(t->entries[i].word, word))
+		{
+			PageWordPosEntry *e = &t->entries[i];
+			if (e->count >= e->cap)
+			{
+				size_t nc = (e->cap > 0) ? e->cap * 2 : 8;
+				uint32_t *np = (uint32_t *)realloc(e->positions, nc * sizeof(uint32_t));
+				if (NULL == np)
+					return;
+				e->positions = np;
+				e->cap = nc;
+			}
+			e->positions[e->count++] = pos;
+			return;
+		}
+	}
+
+	if (t->count >= t->cap)
+	{
+		size_t nc = (t->cap > 0) ? t->cap * 2 : 256;
+		PageWordPosEntry *ne = (PageWordPosEntry *)realloc(t->entries, nc * sizeof(PageWordPosEntry));
+		if (NULL == ne)
+			return;
+		t->entries = ne;
+		t->cap = nc;
+	}
+
+	{
+		size_t wlen = wcslen(word);
+		wchar_t *wcopy = (wchar_t *)malloc((wlen + 1) * sizeof(wchar_t));
+		uint32_t *pArr = (uint32_t *)malloc(8 * sizeof(uint32_t));
+		if (NULL == wcopy || NULL == pArr)
+		{
+			free(wcopy);
+			free(pArr);
+			return;
+		}
+		wmemcpy(wcopy, word, wlen + 1);
+		pArr[0] = pos;
+		t->entries[t->count].word = wcopy;
+		t->entries[t->count].positions = pArr;
+		t->entries[t->count].count = 1;
+		t->entries[t->count].cap = 8;
+		t->count++;
+	}
+}
+
 int InsertWordIntoTst(Params *pParams)
 {
 	int k;
@@ -3954,6 +4195,7 @@ int InsertWordIntoTst(Params *pParams)
 		if (!(pParams->bStateSillab))
 		{
 			pParams->myTST.pRoot = tstInsertRecursive(pParams->myTST.pRoot, pParams->pwszCurrentWord, NULL, 0, NULL);
+			RecordPageWordPosition(pParams, pParams->pwszCurrentWord);
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_TST)
 			wprintf(L"(%ls)\n", pParams->pwszCurrentWord);
@@ -3986,6 +4228,7 @@ int InsertWordIntoTst(Params *pParams)
 			pParams->pwszPreviousWord[pParams->idxPreviousWordChar + k] = L'\0';
 
 			pParams->myTST.pRoot = tstInsertRecursive(pParams->myTST.pRoot, pParams->pwszPreviousWord, NULL, 0, NULL);
+			RecordPageWordPosition(pParams, pParams->pwszPreviousWord);
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_TST)
 			wprintf(L"(%ls)\n", pParams->pwszPreviousWord);
@@ -5540,6 +5783,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			wprintf(L"NEW LINE: pMyKey->row = %f; pMyData->prevRow = %f (diff = %f)\n", pMyKey->row, prevRow, rowDiff);
 #endif
 
+			RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, 0.0, 0.0, 0.0, 0.0);
 			pMyData->pParams->pText[pMyData->pParams->TextLength] = L'\n';
 			if (pMyData->pParams->pTextFromActualText != NULL)
 				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
@@ -5593,6 +5837,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		if (bPrevCJK != bCurrCJK)
 		{
 			// Transition CJK <-> non-CJK: guaranteed space (Japanese typography)
+			RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, 0.0, 0.0, 0.0, 0.0);
 			pMyData->pParams->pText[pMyData->pParams->TextLength] = L' ';
 			if (pMyData->pParams->pTextFromActualText != NULL)
 				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
@@ -5608,6 +5853,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 				 (!(bPrevCJK && bCurrCJK) || bBothHangul))
 		{
 			// Same class: insert space if xDiff exceeds threshold (allowed for Hangul, suppressed for Han/Kana)
+			RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, 0.0, 0.0, 0.0, 0.0);
 			pMyData->pParams->pText[pMyData->pParams->TextLength] = L' ';
 			if (pMyData->pParams->pTextFromActualText != NULL)
 				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
@@ -5640,6 +5886,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		{
 			for (size_t lk = 0; lig[lk] != 0; lk++)
 			{
+				RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, 0.0, 0.0, 0.0, 0.0);
 				pMyData->pParams->pText[pMyData->pParams->TextLength] = lig[lk];
 				if (pMyData->pParams->pTextFromActualText != NULL)
 					pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = pMyData->bFromActualText ? 1 : 0;
@@ -5649,6 +5896,10 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		}
 	}
 
+	{
+		double gh = (pMyData->Tfs > 1.0) ? pMyData->Tfs : (pMyData->currFontUmWidthScaled > 0.0 ? pMyData->currFontUmWidthScaled * 1.25 : 10.0);
+		RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, pMyKey->col, pMyKey->row, pMyData->widthScaled, gh);
+	}
 	pMyData->pParams->pText[pMyData->pParams->TextLength] = pMyData->c;
 	if (pMyData->pParams->pTextFromActualText != NULL)
 		pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = pMyData->bFromActualText ? 1 : 0;
@@ -9672,7 +9923,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 
 		if (NULL != pParams->pfnPageText)
 			bPrint = 1;
-		if (pParams->bExtractWordsMode ||
+		if (pParams->bExtractWordsMode || pParams->bExtractPageWordsMode ||
 			(NULL != pParams->pfnWordFound &&
 			 (pParams->countWordsToSearch > 0 || NULL != pParams->pSentenceToSearch)))
 		{
@@ -9686,11 +9937,7 @@ uscita:
 
 	vlrbtFree(&(pParams->myRedBlackTree));
 
-	if (NULL != pParams->pText)
-	{
-		free(pParams->pText);
-		pParams->pText = NULL;
-	}
+	// pText freed after ReportFoundWords
 	if (NULL != pParams->pTextFromActualText)
 	{
 		free(pParams->pTextFromActualText);
@@ -11180,6 +11427,7 @@ static int OnPartialMatchWord(const wchar_t *pwszWord, void *pUser)
 	if (NULL == pUtf8Word)
 		return 0;
 
+	ComputeMatchBBoxByNeedle(m->pParams, pwszWord, wordLen);
 	m->pParams->nLastMatchCount = tstGetWordCount(m->pParams->myTST.pRoot, pwszWord);
 	if (0 == m->pParams->nLastMatchCount)
 		m->pParams->nLastMatchCount = 1;
@@ -11224,6 +11472,7 @@ static void ReportFoundWords(Params *pParams, int nPage)
 
 				if (NULL != pUtf8Word)
 				{
+					ComputeMatchBBoxByNeedle(pParams, pwszPattern, wcslen(pwszPattern));
 					pParams->nLastMatchCount = matchCount;
 					if (pParams->pfnWordFound(pParams->pWordFoundUser, pParams->szFileName, nPage, pUtf8Word))
 						pParams->bCancelRequested = 1;
@@ -11960,12 +12209,20 @@ int ParseObject(Params *pParams, int objNum)
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailer_FN) || defined(MYDEBUG_PRINT_COUNT_CONTENT_TYPE)
 	wprintf(L"\n");
 #endif
+
 	for (nInt = nFromPage; nInt <= nToPage; nInt++)
 	{
 		if (pParams->bCancelRequested)
 			break;
 
 		pParams->nCurrentPageNum = nInt;
+		if (NULL != pParams->pfnOnOpenedDoc)
+		{
+			int pgObj = 0;
+			if (myintqueuelist_Dequeue(&(pParams->myPageLeafQueue), &pgObj))
+				pParams->pPagesArray[nInt].numObjNumber = pgObj;
+			continue;
+		}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailer_FN) || defined(MYDEBUG_PRINT_COUNT_CONTENT_TYPE)
 		wprintf(L"ParseObject: pParams->nCurrentPageNum = %d; nMiddlePage = %d\n", pParams->nCurrentPageNum, nMiddlePage);
@@ -12039,6 +12296,8 @@ int ParseObject(Params *pParams, int objNum)
 
 		pParams->nCurrentPage = nInt;
 		pParams->bPageTextEmitted = 0;
+		pParams->nPageGlyphBBoxes = 0;
+		pParams->bHasLastMatchBBox = 0;
 
 		if (NULL != pParams->pfnPageStart)
 			pParams->pfnPageStart(pParams->pPageStartUser, pParams->szFileName, nInt);
@@ -12070,9 +12329,19 @@ int ParseObject(Params *pParams, int objNum)
 		wprintf(L"TERNARY SEARCH TREE (Page %d) -> TRAVERSE COUNT = %u\n", nInt, count);
 #endif
 
-		if (!pParams->bExtractWordsMode)
+		if (pParams->bExtractPageWordsMode)
+			EmitCurrentPageWordsWithPositions(pParams, nInt);
+		else if (!pParams->bExtractWordsMode)
 			ReportFoundWords(pParams, nInt);
+		if (NULL != pParams->pText)
+		{
+			free(pParams->pText);
+			pParams->pText = NULL;
+		}
 	}
+
+	if (NULL != pParams->pfnOnOpenedDoc && !pParams->bCancelRequested)
+		pParams->pfnOnOpenedDoc(pParams, pParams->pOnOpenedDocUser);
 
 	if (pParams->bExtractWordsMode && !pParams->bCancelRequested)
 		EmitExtractedWordsFromTst(pParams);
@@ -30993,4 +31262,40 @@ uscita_info:
 		pParams->myObjsTable = NULL;
 	}
 	return retValue;
+}
+
+int vlc_RunWithOpenedPdfDoc(Params *pParams, const char *pszFileName, void (*fn)(Params *, void *), void *user)
+{
+	FilesList list;
+	int ok;
+	if (NULL == pParams || NULL == pszFileName || NULL == fn)
+		return 0;
+	memset(&list, 0, sizeof(list));
+#if !defined(_WIN64) && !defined(_WIN32)
+	{
+		const char *sl = strrchr(pszFileName, '/');
+		if (NULL == sl)
+		{
+			strcpy(list.myPathName, ".");
+			strcpy(list.myFileName, pszFileName);
+		}
+		else
+		{
+			size_t d = (size_t)(sl - pszFileName);
+			memcpy(list.myPathName, pszFileName, d);
+			list.myPathName[d] = '\0';
+			strcpy(list.myFileName, sl + 1);
+		}
+	}
+#else
+	strcpy(list.myFileName, pszFileName);
+#endif
+	strcpy(pParams->szFilePdf, pszFileName);
+	pParams->szPath[0] = '\0';
+	pParams->pfnOnOpenedDoc = fn;
+	pParams->pOnOpenedDocUser = user;
+	ok = Parse(pParams, &list);
+	pParams->pfnOnOpenedDoc = NULL;
+	pParams->pOnOpenedDocUser = NULL;
+	return ok;
 }

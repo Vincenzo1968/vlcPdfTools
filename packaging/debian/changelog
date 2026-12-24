@@ -1,3 +1,16 @@
+vlcpdftools (1.5.0-1) unstable; urgency=medium
+
+  * Add per-page word extraction with 0-based token positions
+    (--extractwordsfrom --by-page and vlcpdf_ExtractPageWords).
+  * Add PDF bounding-box coordinates for word and sentence matches
+    (--bbox and vlcpdf_GetLastMatchBBox).
+  * Add document outline/bookmarks (--outline and vlcpdf_GetOutline),
+    links and text annotations (--annotations and vlcpdf_ExtractAnnotations),
+    and embedded file attachment listing/extraction (--list-attachments,
+    --extract-attachments, and vlcpdf_ExtractAttachments).
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Thu, 24 Dec 2026 15:55:00 +0100
+
 vlcpdftools (1.4.0-1) unstable; urgency=medium
 
   * Add whole-sentence search (--sentence and vlcpdf_SetSearchSentence)

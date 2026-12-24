@@ -31,6 +31,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #include "vlc_Parser.h"
 #include "vlc_Scanner.h"
 #include "vlc_UnicodeNFC.h"
+#include "vlc_PdfExtras.h"
 
 #ifndef VERSION
 #define VERSION "0.0.0"
@@ -192,6 +193,7 @@ void VLCPDF_CALL vlcpdf_DestroyContext(vlcpdf_Context *ctx)
 
 	FreeWordsToSearch(&(ctx->params));
 	FreeSentenceToSearch(&(ctx->params));
+	free(ctx->params.pPageGlyphBBoxes);
 
 	free(ctx);
 }
@@ -852,6 +854,100 @@ vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractWords(vlcpdf_Context *ctx,
 
 	freeFilesList(pList);
 	return st;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractPageWords(vlcpdf_Context *ctx,
+												  const char *utf8_path,
+												  vlcpdf_WordOrder order,
+												  vlcpdf_PageWordsCallback cb,
+												  void *user_data)
+{
+	FilesList *pList;
+	vlcpdf_Status st;
+
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+	if (order < VLCPDF_WORD_ORDER_FREQ || order > VLCPDF_WORD_ORDER_ALPHA)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+
+	strcpy(ctx->params.szFilePdf, utf8_path);
+	ctx->params.szPath[0] = '\0';
+	pList = MakeSingleFileList(utf8_path);
+	if (NULL == pList)
+		return VLCPDF_ERR_OUT_OF_MEMORY;
+
+	ctx->params.bExtractPageWordsMode = 1;
+	ctx->params.nWordOrderMode = (int)order;
+	ctx->params.pfnPageWordsCallback = cb;
+	ctx->params.pPageWordsUser = user_data;
+
+	st = RunParse(ctx, pList, 1);
+
+	ctx->params.bExtractPageWordsMode = 0;
+	ctx->params.nWordOrderMode = 0;
+	ctx->params.pfnPageWordsCallback = NULL;
+	ctx->params.pPageWordsUser = NULL;
+	freeFilesList(pList);
+	return st;
+}
+
+int32_t VLCPDF_CALL vlcpdf_GetLastMatchBBox(const vlcpdf_Context *ctx, vlcpdf_Rect *out_rect)
+{
+	if (NULL == ctx || NULL == out_rect || !ctx->params.bHasLastMatchBBox)
+		return 0;
+	*out_rect = ctx->params.lastMatchBBox;
+	return 1;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_GetOutline(vlcpdf_Context *ctx, const char *utf8_path, vlcpdf_OutlineCallback cb, void *user_data)
+{
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+	ctx->params.bCancelRequested = 0;
+	ctx->szLastError[0] = '\0';
+	if (!vlc_GetOutlineImpl(&(ctx->params), utf8_path, cb, user_data))
+	{
+		if (ctx->params.bCancelRequested)
+			return VLCPDF_ERR_CANCELLED;
+		if (ctx->params.nTotFilesSkippedForPassword > 0)
+			return VLCPDF_ERR_ENCRYPTED;
+		return VLCPDF_ERR_FILE_ERRORS;
+	}
+	return ctx->params.bCancelRequested ? VLCPDF_ERR_CANCELLED : VLCPDF_OK;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractAnnotations(vlcpdf_Context *ctx, const char *utf8_path, vlcpdf_AnnotationCallback cb, void *user_data)
+{
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+	ctx->params.bCancelRequested = 0;
+	ctx->szLastError[0] = '\0';
+	if (!vlc_ExtractAnnotationsImpl(&(ctx->params), utf8_path, cb, user_data))
+	{
+		if (ctx->params.bCancelRequested)
+			return VLCPDF_ERR_CANCELLED;
+		if (ctx->params.nTotFilesSkippedForPassword > 0)
+			return VLCPDF_ERR_ENCRYPTED;
+		return VLCPDF_ERR_FILE_ERRORS;
+	}
+	return ctx->params.bCancelRequested ? VLCPDF_ERR_CANCELLED : VLCPDF_OK;
+}
+
+vlcpdf_Status VLCPDF_CALL vlcpdf_ExtractAttachments(vlcpdf_Context *ctx, const char *utf8_path, int32_t include_data, vlcpdf_AttachmentCallback cb, void *user_data)
+{
+	if (NULL == ctx || NULL == utf8_path || '\0' == utf8_path[0] || strlen(utf8_path) >= MAX_LEN_STR || NULL == cb)
+		return VLCPDF_ERR_INVALID_ARGUMENT;
+	ctx->params.bCancelRequested = 0;
+	ctx->szLastError[0] = '\0';
+	if (!vlc_ExtractAttachmentsImpl(&(ctx->params), utf8_path, include_data, cb, user_data))
+	{
+		if (ctx->params.bCancelRequested)
+			return VLCPDF_ERR_CANCELLED;
+		if (ctx->params.nTotFilesSkippedForPassword > 0)
+			return VLCPDF_ERR_ENCRYPTED;
+		return VLCPDF_ERR_FILE_ERRORS;
+	}
+	return ctx->params.bCancelRequested ? VLCPDF_ERR_CANCELLED : VLCPDF_OK;
 }
 
 void VLCPDF_CALL vlcpdf_Free(void *ptr)

@@ -70,6 +70,12 @@ typedef struct tagCliOptions
 	int bExactSpaces;					  // --exact-spaces (con --sentence)
 	char szExtractWordsPdf[CLI_MAX_PATH]; // --extractwordsfrom
 	int nWordOrder;						  // --word-order=freq|alpha (0 = freq, 1 = alpha)
+	int bByPage;						  // --by-page (with --extractwordsfrom)
+	int bShowBBox;						  // --bbox (with --words / --sentence)
+	int bShowOutline;					  // --outline
+	int bShowAnnotations;				  // --annotations
+	int bListAttachments;				  // --list-attachments
+	int bExtractAttachments;			  // --extract-attachments
 } CliOptions;
 
 int myParseOption(CliOptions *pParams, char *pszOption);
@@ -93,6 +99,7 @@ wchar_t *myMultibyteToWidechar(const char *psz, size_t mbslen);
 typedef struct tagCliOutput
 {
 	vlcpdf_Context *ctx;
+	const CliOptions *pOpts;
 	FILE *fpOutput; // file di -o (NULL = solo video)
 	FILE *fpErrors; // log degli errori, aperto al primo messaggio
 	// Solo per --show-object (azzerati dall'inizializzazione di main):

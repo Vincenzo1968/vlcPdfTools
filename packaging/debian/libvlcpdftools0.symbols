@@ -29,3 +29,8 @@ libvlcpdftools.so.0 libvlcpdftools0 #MINVER#
  vlcpdf_ExtractWords@Base 1.4.0
  vlcpdf_GetLastMatchCount@Base 1.4.0
  vlcpdf_SetSearchSentence@Base 1.4.0
+ vlcpdf_ExtractAnnotations@Base 1.5.0
+ vlcpdf_ExtractAttachments@Base 1.5.0
+ vlcpdf_ExtractPageWords@Base 1.5.0
+ vlcpdf_GetLastMatchBBox@Base 1.5.0
+ vlcpdf_GetOutline@Base 1.5.0

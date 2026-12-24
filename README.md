@@ -16,7 +16,7 @@ VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). I
 
 ## Project status
 
-**Stable release — version 1.4.0**
+**Stable release — version 1.5.0**
 
 VlcPdfTools is actively maintained. While the core parsing engine, memory safety, and CMap/ToUnicode extraction have been validated against the Isartor PDF/A-1b test suite and multilingual documents, support for complex layouts and non-standard font encodings continues to evolve.
 
@@ -189,6 +189,24 @@ vlcpdftools --extractwordsfrom="/path/to/document.pdf" --word-order=freq
 vlcpdftools --extractwordsfrom="/path/to/document.pdf" --word-order=alpha --outputfile="words.txt"
 ```
 
+Add `--by-page` to output per-page word counts along with 0-based token positions (ideal for building an external Inverted Index):
+
+```sh
+vlcpdftools --extractwordsfrom="/path/to/document.pdf" --by-page
+```
+
+### Bounding boxes, bookmarks (`--outline`), annotations (`--annotations`), and attachments
+
+Print PDF bounding-box coordinates (`[x, y, w, h]`) for keyword or sentence matches with `--bbox`, or inspect bookmarks, links/annotations, and embedded attachments with `-e`/`--extracttextfrom`:
+
+```sh
+vlcpdftools --path="/path/to/document.pdf" --words="invoice" --bbox
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --outline
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --annotations
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --list-attachments
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --extract-attachments --outputfile="/path/to/out_dir"
+```
+
 ### Partial search (prefix, suffix, contained text)
 
 By default a searched word must match a whole word of the text. With one of these options, each word given to `--words` is instead compared with the beginning, the end or any part of the words of the text:
@@ -339,6 +357,12 @@ In addition to text extraction and keyword search, `libvlcpdftools` exposes thre
 | Whole-sentence search | `vlcpdf_SetSearchSentence()` | `ctx.setSearchSentence()` | `ctx.SetSearchSentence()` | `ctx.set_search_sentence()` |
 | Per-page match occurrence count | `vlcpdf_GetLastMatchCount()` | `ctx.lastMatchCount()` | `ctx.LastMatchCount` | `ctx.last_match_count()` |
 | Unique word frequency extraction | `vlcpdf_ExtractWords()` | `ctx.extractWords()` | `ctx.ExtractWords()` | `ctx.extract_words()` |
+
+| Per-page word extraction + positions | `vlcpdf_ExtractPageWords()` | — | — | — |
+| Match bounding box coordinates | `vlcpdf_GetLastMatchBBox()` | — | — | — |
+| Document outline / bookmarks | `vlcpdf_GetOutline()` | — | — | — |
+| Links and text annotations | `vlcpdf_ExtractAnnotations()` | — | — | — |
+| Embedded file attachments | `vlcpdf_ExtractAttachments()` | — | — | — |
 
 ### Multi-Language Examples
 

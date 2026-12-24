@@ -99,6 +99,18 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'--word-order=ORDER' (optional)       With '--extractwordsfrom', sort order: 'freq' (default, descending count) or 'alpha' (alphabetical)\n");
 	wprintf(L"\n");
+	wprintf(L"'--by-page' (optional)                With '--extractwordsfrom', output per-page word counts and 0-based token positions\n");
+	wprintf(L"\n");
+	wprintf(L"'--bbox' (optional)                   With '-w/--words' or '--sentence', print bounding box coordinates [x, y, w, h] of the match\n");
+	wprintf(L"\n");
+	wprintf(L"'--outline' (optional)                With '-e/--extracttextfrom', print document bookmarks / table of contents\n");
+	wprintf(L"\n");
+	wprintf(L"'--annotations' (optional)            With '-e/--extracttextfrom', print links and text annotations\n");
+	wprintf(L"\n");
+	wprintf(L"'--list-attachments' (optional)       With '-e/--extracttextfrom', list embedded file attachments\n");
+	wprintf(L"\n");
+	wprintf(L"'--extract-attachments' (optional)    With '-e/--extracttextfrom', extract embedded attachments (to -o directory or '.')\n");
+	wprintf(L"\n");
 	wprintf(L"'-o, --outputfile' (optional)        Specifies the output file\n");
 	wprintf(L"   Arguments for option '-o, --outputfile': exactly 1(string)\n");
 	wprintf(L"\n");
@@ -348,6 +360,36 @@ readlongname:
 		else if (wcsncmp(szName, L"exact-spaces", CLI_MAX_STR) == 0)
 		{
 			pParams->bExactSpaces = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"by-page", CLI_MAX_STR) == 0)
+		{
+			pParams->bByPage = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"bbox", CLI_MAX_STR) == 0)
+		{
+			pParams->bShowBBox = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"outline", CLI_MAX_STR) == 0)
+		{
+			pParams->bShowOutline = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"annotations", CLI_MAX_STR) == 0)
+		{
+			pParams->bShowAnnotations = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"list-attachments", CLI_MAX_STR) == 0)
+		{
+			pParams->bListAttachments = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"extract-attachments", CLI_MAX_STR) == 0)
+		{
+			pParams->bExtractAttachments = 1;
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"extractwordsfrom", CLI_MAX_STR) == 0)
@@ -828,6 +870,33 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	{
 		wprintf(L"\n\nError: '--exact-spaces' can only be used together with '--sentence'\n\n");
 		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bByPage && pParams->szExtractWordsPdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--by-page' can only be used together with '--extractwordsfrom'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->bShowBBox && pParams->szPath[0] == '\0')
+	{
+		wprintf(L"\n\nError: '--bbox' can only be used with '-p (--path)' search\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp))
+	{
+		int nExtra = pParams->bShowOutline + pParams->bShowAnnotations + pParams->bListAttachments + pParams->bExtractAttachments;
+		if (nExtra > 1)
+		{
+			wprintf(L"\n\nError: '--outline', '--annotations', '--list-attachments', and '--extract-attachments' are mutually exclusive\n\n");
+			return 0;
+		}
+		if (nExtra > 0 && pParams->szFilePdf[0] == '\0')
+		{
+			wprintf(L"\n\nError: '--outline', '--annotations', '--list-attachments', and '--extract-attachments' require '-e (--extracttextfrom)'\n\n");
+			return 0;
+		}
 	}
 
 	if (!(pParams->bOptVersionOrHelp) && (pParams->bPrefix + pParams->bSuffix + pParams->bContains) > 1)
@@ -1575,10 +1644,26 @@ int VLCPDF_CALL CliOnWordFound(void *pUser, const char *pszFile, int32_t nPage, 
 
 	CLI_UNUSED(pszFile);
 
-	if (NULL != fp)
-		fwprintf(fp, L"\tKey '%s' found on page %d (%u %s)\n", pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences");
-	else
-		wprintf(L"\tKey '%s' found on page %d (%u %s)\n", pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences");
+	{
+		vlcpdf_Rect rc;
+		int bBBox = (NULL != pOut && NULL != pOut->pOpts && pOut->pOpts->bShowBBox && NULL != pOut->ctx && vlcpdf_GetLastMatchBBox(pOut->ctx, &rc));
+		if (bBBox)
+		{
+			if (NULL != fp)
+				fwprintf(fp, L"\tKey '%s' found on page %d (%u %s) [x=%.2f, y=%.2f, w=%.2f, h=%.2f]\n",
+						 pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences", rc.x, rc.y, rc.width, rc.height);
+			else
+				wprintf(L"\tKey '%s' found on page %d (%u %s) [x=%.2f, y=%.2f, w=%.2f, h=%.2f]\n",
+						pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences", rc.x, rc.y, rc.width, rc.height);
+		}
+		else
+		{
+			if (NULL != fp)
+				fwprintf(fp, L"\tKey '%s' found on page %d (%u %s)\n", pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences");
+			else
+				wprintf(L"\tKey '%s' found on page %d (%u %s)\n", pszWord, (int)nPage, (unsigned)count, (1 == count) ? "occurrence" : "occurrences");
+		}
+	}
 
 	return 0;
 }

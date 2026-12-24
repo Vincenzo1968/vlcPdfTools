@@ -331,4 +331,6 @@ int cot(Params *pParams);
 int cot_dictbody(Params *pParams);
 int cot_dictbodyitems(Params *pParams);
 
+int vlc_RunWithOpenedPdfDoc(Params *pParams, const char *pszFileName, void (*fn)(Params *, void *), void *user);
+
 #endif // MYPARSER_INCLUDED

@@ -723,6 +723,60 @@ ew_warn=$("$EXE" --extractwordsfrom="$WORK/multilang.pdf" 2>&1 >/dev/null || tru
 result "--extractwordsfrom: multilingual warning" $(echo "$ew_warn" | grep -q "WARNING" && echo 1 || echo 0) "stderr: ${ew_warn:0:200}"
 
 
+
+# Per-page word positions (--by-page), --bbox, --outline, --annotations, and --list-attachments/--extract-attachments
+by_pg=$("$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" --by-page 2>/dev/null)
+result "--extractwordsfrom --by-page: page + positions" $(echo "$by_pg" | grep -q "^1	alpha	3	" && echo 1 || echo 0) "out: ${by_pg:0:200}"
+
+bb_out=$("$EXE" -p="$WORK/sentence_words.pdf" -w="alpha" --bbox 2>/dev/null)
+result "-w --bbox: coordinates printed" $(echo "$bb_out" | grep -q "\[x=.*y=.*w=.*h=.*\]" && echo 1 || echo 0) "out: ${bb_out:0:200}"
+
+python3 - "$WORK/extras_doc.pdf" << 'PY'
+import sys
+out = sys.argv[1]
+LB = bytes([60, 60])
+RB = bytes([62, 62])
+stream = b"BT /F1 12 Tf 1 0 0 1 72 700 Tm (Chapter One Body) Tj ET"
+att = b"Hello attached XML/text content!"
+objs = [
+    b"1 0 obj " + LB + b" /Type /Catalog /Pages 2 0 R /Outlines 6 0 R /Names " + LB + b" /EmbeddedFiles 9 0 R " + RB + b" " + RB + b" endobj\n",
+    b"2 0 obj " + LB + b" /Type /Pages /Kids [3 0 R] /Count 1 " + RB + b" endobj\n",
+    b"3 0 obj " + LB + b" /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources " + LB + b" /Font " + LB + b" /F1 4 0 R " + RB + b" " + RB + b" /Contents 5 0 R /Annots [8 0 R] " + RB + b" endobj\n",
+    b"4 0 obj " + LB + b" /Type /Font /Subtype /Type1 /BaseFont /Helvetica " + RB + b" endobj\n",
+    b"5 0 obj " + LB + b" /Length %d " % len(stream) + RB + b" stream\n" + stream + b"\nendstream endobj\n",
+    b"6 0 obj " + LB + b" /Type /Outlines /First 7 0 R /Last 7 0 R /Count 1 " + RB + b" endobj\n",
+    b"7 0 obj " + LB + b" /Title (Chapter 1: Intro) /Parent 6 0 R /Dest [3 0 R /Fit] " + RB + b" endobj\n",
+    b"8 0 obj " + LB + b" /Type /Annot /Subtype /Link /Rect [70 695 180 715] /Contents (Link note) /A " + LB + b" /S /URI /URI (https:" + bytes([47, 47]) + b"example.org) " + RB + b" " + RB + b" endobj\n",
+    b"9 0 obj " + LB + b" /Names [(note.txt) 10 0 R] " + RB + b" endobj\n",
+    b"10 0 obj " + LB + b" /Type /Filespec /F (note.txt) /EF " + LB + b" /F 11 0 R " + RB + b" " + RB + b" endobj\n",
+    b"11 0 obj " + LB + b" /Type /EmbeddedFile /Length %d " % len(att) + RB + b" stream\n" + att + b"\nendstream endobj\n",
+]
+pdf = bytearray(b"%PDF-1.4\n")
+offs = [0]
+for o in objs:
+    offs.append(len(pdf)); pdf.extend(o)
+xref = len(pdf)
+pdf.extend(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+for off in offs[1:]:
+    pdf.extend(b"%010d 00000 n \n" % off)
+pdf.extend(b"trailer " + LB + b" /Size %d /Root 1 0 R " % (len(objs) + 1) + RB + b"\nstartxref\n%d\n%%%%EOF\n" % xref)
+open(out, "wb").write(pdf)
+PY
+
+outl=$("$EXE" -e="$WORK/extras_doc.pdf" --outline 2>/dev/null)
+result "--outline: bookmark title and page" $(echo "$outl" | grep -q "Chapter 1: Intro (page 1)" && echo 1 || echo 0) "out: ${outl:0:200}"
+
+anns=$("$EXE" -e="$WORK/extras_doc.pdf" --annotations 2>/dev/null)
+result "--annotations: link URI and rect" $(echo "$anns" | grep -q "example.org" && echo 1 || echo 0) "out: ${anns:0:200}"
+
+atts=$("$EXE" -e="$WORK/extras_doc.pdf" --list-attachments 2>/dev/null)
+result "--list-attachments: embedded filename" $(echo "$atts" | grep -q "note.txt" && echo 1 || echo 0) "out: ${atts:0:200}"
+
+mkdir -p "$WORK/att_out"
+"$EXE" -e="$WORK/extras_doc.pdf" --extract-attachments -o="$WORK/att_out" >/dev/null 2>&1
+att_txt=$(cat "$WORK/att_out/note.txt" 2>/dev/null || true)
+result "--extract-attachments: file extracted" $([ "$att_txt" = "Hello attached XML/text content!" ] && echo 1 || echo 0) "content: '$att_txt'"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
