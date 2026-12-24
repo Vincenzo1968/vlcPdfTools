@@ -3,18 +3,22 @@ set -u
 
 # ==============================================================================
 # Benchmark: vlcpdftools vs pdftotext (Poppler)
-# Uso: ./benchmark_pdftotext.sh <cartella_pdf> [-o=N] [--first-pdftotext]
+# Uso: ./benchmark_pdftotext.sh <cartella_pdf> [-o=N] [--first-pdftotext] [--verbose]
 # ==============================================================================
 
 PDF_DIR=""
 MAX_PAGES=""
 FIRST_PDFTOTEXT=0
+VERBOSE=0
 
 # Parsing degli argomenti da riga di comando
 for arg in "$@"; do
     case "$arg" in
         --first-pdftotext)
             FIRST_PDFTOTEXT=1
+            ;;
+        --verbose)
+            VERBOSE=1
             ;;
         -o=*)
             MAX_PAGES="${arg#*=}"
@@ -28,7 +32,7 @@ for arg in "$@"; do
                 PDF_DIR="$arg"
             else
                 echo "Errore: parametro non riconosciuto '$arg'."
-                echo "Uso: $0 <cartella_pdf> [-o=N] [--first-pdftotext]"
+                echo "Uso: $0 <cartella_pdf> [-o=N] [--first-pdftotext] [--verbose]"
                 exit 1
             fi
             ;;
@@ -36,7 +40,7 @@ for arg in "$@"; do
 done
 
 if [ -z "$PDF_DIR" ] || [ ! -d "$PDF_DIR" ]; then
-    echo "Uso: $0 <cartella_pdf> [-o=N] [--first-pdftotext]"
+    echo "Uso: $0 <cartella_pdf> [-o=N] [--first-pdftotext] [--verbose]"
     exit 1
 fi
 
@@ -317,42 +321,52 @@ stampa_hardware() {
     printf "Disco fisso  : %s [%s] (%s)\n" "${disk_model:-Sconosciuto}" "${disk_type:-N/D}" "$dev_part"
 }
 
-echo "================================================================================"
-echo "1. TOP 5 FILE PIÙ LENTI (vlcpdftools)"
-echo "================================================================================"
-if [ -s "$VLC_TIMES_LOG" ]; then
-    sort -rn -k1,1 "$VLC_TIMES_LOG" | head -n 5 | awk -F'\t' '{
-        printf "%8.2f ms | %s\n", $1 / 1e6, $2
-    }'
-else
-    echo "Nessun file elaborato con successo."
+# Per-file details (slowest files, largest files, errors), printed only with --verbose
+print_details() {
+    echo "================================================================================"
+    echo "1. TOP 5 FILE PIÙ LENTI (vlcpdftools)"
+    echo "================================================================================"
+    if [ -s "$VLC_TIMES_LOG" ]; then
+        sort -rn -k1,1 "$VLC_TIMES_LOG" | head -n 5 | awk -F'\t' '{
+            printf "%8.2f ms | %s\n", $1 / 1e6, $2
+        }'
+    else
+        echo "Nessun file elaborato con successo."
+    fi
+
+    echo ""
+    echo "================================================================================"
+    echo "2. TOP 5 FILE PIÙ GRANDI (ordine decrescente di dimensione)"
+    echo "================================================================================"
+    if [ -s "$VLC_SIZES_LOG" ]; then
+        sort -rn -k1,1 "$VLC_SIZES_LOG" | head -n 5 | awk -F'\t' '{
+            printf "%8.2f MiB | %s\n", $1 / (1024.0 * 1024.0), $2
+        }'
+    else
+        echo "Nessun file analizzato."
+    fi
+
+    echo ""
+    echo "================================================================================"
+    echo "3. FILE CON ERRORI IN VLCPDFTOOLS ($VLC_ERR)"
+    echo "================================================================================"
+    if [ -s "$VLC_ERRORS_LOG" ]; then
+        cat "$VLC_ERRORS_LOG"
+    else
+        echo "Nessun errore riscontrato."
+    fi
+    echo "================================================================================"
+    echo ""
+}
+
+HW_TITLE="SPECIFICHE HARDWARE DI TEST"
+if [ "$VERBOSE" -eq 1 ]; then
+    print_details
+    HW_TITLE="4. $HW_TITLE"
 fi
 
-echo ""
 echo "================================================================================"
-echo "2. TOP 5 FILE PIÙ GRANDI (ordine decrescente di dimensione)"
-echo "================================================================================"
-if [ -s "$VLC_SIZES_LOG" ]; then
-    sort -rn -k1,1 "$VLC_SIZES_LOG" | head -n 5 | awk -F'\t' '{
-        printf "%8.2f MiB | %s\n", $1 / (1024.0 * 1024.0), $2
-    }'
-else
-    echo "Nessun file analizzato."
-fi
-
-echo ""
-echo "================================================================================"
-echo "3. FILE CON ERRORI IN VLCPDFTOOLS ($VLC_ERR)"
-echo "================================================================================"
-if [ -s "$VLC_ERRORS_LOG" ]; then
-    cat "$VLC_ERRORS_LOG"
-else
-    echo "Nessun errore riscontrato."
-fi
-echo "================================================================================"
-echo ""
-echo "================================================================================"
-echo "4. SPECIFICHE HARDWARE DI TEST"
+echo "$HW_TITLE"
 echo "================================================================================"
 stampa_hardware
 echo "================================================================================"
