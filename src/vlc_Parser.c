@@ -5778,6 +5778,16 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 					if (xDiff <= sogliaSpazio)
 						xDiff = sogliaSpazio * 1.01;
 				}
+				else if (pMyData->bFirstGlyphOfString && TcPrev < 0.0 && pMyData->nStringLen >= 2 &&
+						 NULL != pMyDataPredecessor && pMyDataPredecessor->nStringLen >= 2 &&
+						 NULL == wcschr(L".,;:?!)]}»”’'-–—", pMyData->c) &&
+						 !bBothHangul && !(pMyData->nCurrentCIDFontSubtype != 0 && (bCurrCJK || bPrevCJK)))
+				{
+					double sx = (pMyData->spaceScaleX > 0.0) ? pMyData->spaceScaleX : 1.0;
+					double visGap = xDiff - TcPrev;
+					if (visGap > (sogliaSpazio * 0.78) && xDiff >= (pMyData->Tfs * 0.061 * sx) && xDiff <= sogliaSpazio)
+						xDiff = sogliaSpazio * 1.01;
+				}
 			}
 		}
 	}
@@ -6863,6 +6873,8 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.Tc = pParams->dsTextState.Tc;
 			pParams->myRedBlackTreeData.bWordGapViaTc = 0;
 			pParams->myRedBlackTreeData.bSkip = 0;
+			pParams->myRedBlackTreeData.bFirstGlyphOfString = (0 == i && 0 == strcmp(szOpName, "Tj")) ? 1 : 0;
+			pParams->myRedBlackTreeData.nStringLen = (lenString > 255) ? 255 : (uint8_t)lenString;
 			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
 				NULL == wmemchr(pszString, L' ', lenString) && // a string with its own space is not a word-gap trick
 				(pParams->dsTextState.Tc >= 0.085 * pParams->dsTextState.Tfs ||

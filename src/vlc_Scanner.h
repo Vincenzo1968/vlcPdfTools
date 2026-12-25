@@ -519,6 +519,8 @@ typedef struct tag_vlrbtData
 	uint8_t bFromActualText;
 	uint8_t bWordGapViaTc;
 	uint8_t bSkip; // glyph discarded by NormalizeGlyphOrder (blank placeholder covered by another glyph)
+	uint8_t bFirstGlyphOfString;
+	uint8_t nStringLen;
 } vlrbtData_t;
 
 typedef struct tagFontCacheEntry
