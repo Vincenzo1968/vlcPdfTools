@@ -6873,7 +6873,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.Tc = pParams->dsTextState.Tc;
 			pParams->myRedBlackTreeData.bWordGapViaTc = 0;
 			pParams->myRedBlackTreeData.bSkip = 0;
-			pParams->myRedBlackTreeData.bFirstGlyphOfString = (0 == i && 0 == strcmp(szOpName, "Tj")) ? 1 : 0;
+			pParams->myRedBlackTreeData.bFirstGlyphOfString = (0 == i && 3 != pParams->dsTextState.Tr && 0 == strcmp(szOpName, "Tj") && NULL == wmemchr(pszString, L' ', lenString)) ? 1 : 0;
 			pParams->myRedBlackTreeData.nStringLen = (lenString > 255) ? 255 : (uint8_t)lenString;
 			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
 				NULL == wmemchr(pszString, L' ', lenString) && // a string with its own space is not a word-gap trick
@@ -7059,6 +7059,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 	pParams->dsTextState.Tl = 0;
 	pParams->dsTextState.Tfs = 12;
 	pParams->dsTextState.Trise = 0;
+	pParams->dsTextState.Tr = 0;
 
 	pParams->bReadingStringsFromDecodedStream = 1;
 
@@ -8339,6 +8340,8 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			break;
 			case T_CONTENT_OP_Tr:
 			{
+				if (nNumsStackTop >= 0)
+					pParams->dsTextState.Tr = (int)dNumbersStack[nNumsStackTop];
 				if (nNumsStackTop < 0)
 				{
 					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Tr': the stack is empty.\n\n");

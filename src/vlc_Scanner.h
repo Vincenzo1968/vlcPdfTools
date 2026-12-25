@@ -393,6 +393,7 @@ typedef struct tagTextState
 	double Tl;
 	double Tfs;
 	double Trise;
+	int Tr;
 } TextState;
 
 typedef struct tagTJStackItem
