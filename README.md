@@ -65,6 +65,20 @@ sudo apt install ./libvlcpdftools0_*.deb ./libvlcpdftools-dev_*.deb ./vlcpdftool
 
 Debian packaging files are maintained under `packaging/debian/`.
 
+### Arch Linux
+
+Prebuilt `.pkg.tar.zst` packages (`vlcpdftools`) are attached to each GitHub Release:
+
+```bash
+sudo pacman -U ./vlcpdftools-*-x86_64.pkg.tar.zst
+```
+
+Arch Linux packaging files (`PKGBUILD` and `.SRCINFO`) are maintained under `packaging/arch/`:
+
+```bash
+cd packaging/arch && makepkg -si
+```
+
 ### Windows (`x86_64`)
 
 A standalone precompiled archive (`vlcpdftools-*-win64.zip`) including `vlcpdftools.exe`, `libvlcpdftools-0.dll`, headers, and runtime DLLs is available on the [GitHub Releases](https://github.com/Vincenzo1968/vlcPdfTools/releases/latest) page.
