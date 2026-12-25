@@ -81,3 +81,25 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           files: "vlcpdftools-*-win64.zip"
+
+  build-arch:
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Arch build dependencies
+        run: |
+          pacman -Syu --noconfirm base-devel git python sudo
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+      - name: Build .pkg.tar.zst package
+        run: |
+          mkdir -p /tmp/arch-build
+          cp packaging/arch/PKGBUILD /tmp/arch-build/
+          chown -R builder:builder /tmp/arch-build
+          su - builder -c "cd /tmp/arch-build && makepkg -s --noconfirm"
+          cp /tmp/arch-build/*.pkg.tar.zst .
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: "*.pkg.tar.zst"

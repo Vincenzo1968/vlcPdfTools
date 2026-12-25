@@ -3,12 +3,12 @@ pkgbase = vlcpdftools
 	pkgver = 1.5.1
 	pkgrel = 1
 	url = https://github.com/Vincenzo1968/vlcPdfTools
-
 	arch = x86_64
 	arch = aarch64
 	license = GPL-3.0-or-later
 	license = BSD-3-Clause
 	license = Unicode-3.0
+	checkdepends = python
 	makedepends = autoconf
 	makedepends = automake
 	makedepends = libtool
@@ -16,7 +16,6 @@ pkgbase = vlcpdftools
 	makedepends = make
 	depends = glibc
 	source = vlcpdftools-1.5.1.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v1.5.1.tar.gz
-
 	sha256sums = 7028556923b6c7613dfee7f3291bdfc156b90f6d774558edefffd499b13cc333
 
 pkgname = vlcpdftools
