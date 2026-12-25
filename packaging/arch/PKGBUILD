@@ -9,23 +9,22 @@ license=("GPL-3.0-or-later" "BSD-3-Clause" "Unicode-3.0")
 depends=("glibc")
 makedepends=("autoconf" "automake" "libtool" "gcc" "make")
 checkdepends=("python")
-source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('7028556923b6c7613dfee7f3291bdfc156b90f6d774558edefffd499b13cc333')
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
+sha256sums=('e85f0197f42527d79b4b01c54969d4c1488ca1abe64e992772a077b949bd497b')
 
 build() {
-  cd "vlcPdfTools-${pkgver}"
-  autoreconf -fi
+  cd "${pkgname}-${pkgver}"
   ./configure --prefix=/usr --disable-static
   make
 }
 
 check() {
-  cd "vlcPdfTools-${pkgver}"
+  cd "${pkgname}-${pkgver}"
   ./tests/run_tests.sh --quick
 }
 
 package() {
-  cd "vlcPdfTools-${pkgver}"
+  cd "${pkgname}-${pkgver}"
   make DESTDIR="${pkgdir}" install
   install -Dm644 LICENSES/Unicode-LICENSE.txt "${pkgdir}/usr/share/licenses/${pkgname}/Unicode-LICENSE.txt"
   install -Dm644 LICENSES/Adobe-CMap-Resources-LICENSE.md "${pkgdir}/usr/share/licenses/${pkgname}/Adobe-CMap-Resources-LICENSE.md"

@@ -15,7 +15,7 @@ pkgbase = vlcpdftools
 	makedepends = gcc
 	makedepends = make
 	depends = glibc
-	source = vlcpdftools-1.5.1.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/archive/refs/tags/v1.5.1.tar.gz
-	sha256sums = 7028556923b6c7613dfee7f3291bdfc156b90f6d774558edefffd499b13cc333
+	source = vlcpdftools-1.5.1.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/releases/download/v1.5.1/vlcpdftools-1.5.1.tar.gz
+	sha256sums = e85f0197f42527d79b4b01c54969d4c1488ca1abe64e992772a077b949bd497b
 
 pkgname = vlcpdftools
