@@ -314,5 +314,65 @@ else
     ko "incremental updates (classic xref): wrong version of the object"; printf '%s\n' "$inc_out" | tail -5
 fi
 
+
+# ---------------------------------------------------------------------------
+# 7. QDF page-range export (--qdf -f=N -t=M, -f=N alone, -t=M alone, out-of-range)
+# ---------------------------------------------------------------------------
+MULTI_PDF="$TMP/multipage.pdf"
+python3 - "$MULTI_PDF" <<'PYEOF'
+import sys, zlib
+# 4-page PDF with nested /Pages tree and inherited /MediaBox + /Resources
+objs = [
+    b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    b"2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 4 /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R >> >> >>\nendobj\n",
+    b"3 0 obj\n<< /Type /Pages /Parent 2 0 R /Kids [5 0 R 6 0 R] /Count 2 >>\nendobj\n",
+    b"4 0 obj\n<< /Type /Pages /Parent 2 0 R /Kids [7 0 R 8 0 R] /Count 2 >>\nendobj\n",
+    b"5 0 obj\n<< /Type /Page /Parent 3 0 R /Contents 9 0 R >>\nendobj\n",
+    b"6 0 obj\n<< /Type /Page /Parent 3 0 R /Contents 10 0 R >>\nendobj\n",
+    b"7 0 obj\n<< /Type /Page /Parent 4 0 R /Contents 11 0 R >>\nendobj\n",
+    b"8 0 obj\n<< /Type /Page /Parent 4 0 R /Contents 12 0 R >>\nendobj\n",
+]
+for idx, label in enumerate([b"PageOneMarker", b"PageTwoMarker", b"PageThreeMarker", b"PageFourMarker"], start=9):
+    comp = zlib.compress(b"BT /F1 12 Tf 50 700 Td (" + label + b") Tj ET\n")
+    objs.append(f"{idx} 0 obj\n<< /Filter /FlateDecode /Length {len(comp)} >>\nstream\n".encode("ascii") + comp + b"\nendstream\nendobj\n")
+objs.append(b"13 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
+
+pdf = bytearray(b"%PDF-1.4\n"); offs = [0]
+for o in objs:
+    offs.append(len(pdf)); pdf.extend(o)
+xp = len(pdf)
+pdf.extend(f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode("ascii"))
+for off in offs[1:]:
+    pdf.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+pdf.extend(f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{xp}\n%%EOF\n".encode("ascii"))
+open(sys.argv[1], "wb").write(pdf)
+PYEOF
+
+"$EXE" -e="$MULTI_PDF" --qdf -f=2 -t=3 -o="$TMP/qdf_2_3.pdf" >/dev/null 2>&1
+t23=$("$EXE" -e="$TMP/qdf_2_3.pdf" 2>/dev/null)
+if grep -q "PageTwoMarker" <<<"$t23" && grep -q "PageThreeMarker" <<<"$t23" && ! grep -q "PageOneMarker" <<<"$t23" && ! grep -q "PageFourMarker" <<<"$t23"; then
+    ok "--qdf -f=2 -t=3 exports pages 2..3 with inherited resources and excludes pages 1 & 4"
+else
+    ko "--qdf -f=2 -t=3 unexpected content: $t23"
+fi
+
+"$EXE" -e="$MULTI_PDF" --qdf -f=3 -o="$TMP/qdf_from3.pdf" >/dev/null 2>&1
+tf3=$("$EXE" -e="$TMP/qdf_from3.pdf" 2>/dev/null)
+if grep -q "PageThreeMarker" <<<"$tf3" && grep -q "PageFourMarker" <<<"$tf3" && ! grep -q "PageTwoMarker" <<<"$tf3"; then
+    ok "--qdf -f=3 exports from page 3 to end"
+else
+    ko "--qdf -f=3 unexpected content"
+fi
+
+"$EXE" -e="$MULTI_PDF" --qdf -t=2 -o="$TMP/qdf_to2.pdf" >/dev/null 2>&1
+tt2=$("$EXE" -e="$TMP/qdf_to2.pdf" 2>/dev/null)
+if grep -q "PageOneMarker" <<<"$tt2" && grep -q "PageTwoMarker" <<<"$tt2" && ! grep -q "PageThreeMarker" <<<"$tt2"; then
+    ok "--qdf -t=2 exports from page 1 to page 2"
+else
+    ko "--qdf -t=2 unexpected content"
+fi
+
+if out=$("$EXE" -e="$MULTI_PDF" --qdf -f=99 -o="$TMP/qdf_oob.pdf" 2>&1 </dev/null); [[ $? -ne 0 && "$out" == *"out of bounds"* && ! -e "$TMP/qdf_oob.pdf" ]]; then ok "--qdf -f=99 out-of-range rejected cleanly"; else ko "--qdf -f=99 out-of-range"; fi
+
 echo
 if (( fail == 0 )); then echo "ALL TESTS PASSED"; exit 0; else echo "TESTS FAILED: $fail"; exit 1; fi

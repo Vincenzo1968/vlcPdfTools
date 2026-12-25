@@ -129,7 +129,7 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'--info' (optional)                  With '-e', show PDF header, xref, trailer, encryption algorithm/permissions and /Info metadata\n");
 	wprintf(L"\n");
-	wprintf(L"'--qdf' (optional)                   With '-e', export the entire PDF in QDF mode (decoded streams and recalculated xref)\n");
+	wprintf(L"'--qdf' (optional)                   With '-e', export the PDF (or the '-f'/'-t' page range) in QDF mode (decoded streams and recalculated xref)\n");
 	wprintf(L"\n");
 	wprintf(L"'--raw-stream' (optional)            With '--show-object=N' or '--qdf', keep streams raw instead of decoding/decompressing them\n");
 	wprintf(L"\n");
@@ -975,12 +975,6 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	if (!(pParams->bOptVersionOrHelp) && pParams->bQdf && pParams->showObject > 0)
 	{
 		wprintf(L"\n\nError: '--qdf' and '--show-object=N' are mutually exclusive\n\n");
-		return 0;
-	}
-
-	if (!(pParams->bOptVersionOrHelp) && pParams->bQdf && (pParams->fromPage > 0 || pParams->toPage > 0))
-	{
-		wprintf(L"\n\nError: '--qdf' cannot be combined with '--frompage' or '--topage'\n\n");
 		return 0;
 	}
 

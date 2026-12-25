@@ -361,6 +361,8 @@ class Context:
 
     def get_object(self, path, obj_num, decode_stream=True, on_data=None):
         """Extracts indirect object `obj_num`. If `on_data` is None, returns `bytes`; otherwise calls `on_data(file, obj_num, is_stream, chunk)`."""
+        if from_page > 0 or to_page > 0:
+            self.set_page_range(from_page, to_page)
         chunks = [] if on_data is None else None
         def _handler(u, f, num, is_stm, ptr, n):
             chunk = ctypes.string_at(ptr, n) if n > 0 else b""
@@ -375,7 +377,7 @@ class Context:
             return b"".join(chunks)
         return st
 
-    def export_qdf(self, path, decode_streams=True, on_data=None):
+    def export_qdf(self, path, decode_streams=True, on_data=None, from_page=0, to_page=0):
         """Exports the PDF in QDF mode. If `on_data` is None, returns `bytes`; otherwise calls `on_data(file, chunk)`."""
         chunks = [] if on_data is None else None
         def _handler(u, f, ptr, n):

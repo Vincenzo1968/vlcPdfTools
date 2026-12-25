@@ -20,9 +20,9 @@ static bool isDirectory(const std::string &path)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2 || argc > 3)
+	if (argc < 2 || argc > 5)
 	{
-		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf | --list-images]\n";
+		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images]\n";
 		return EXIT_FAILURE;
 	}
 
@@ -84,10 +84,11 @@ int main(int argc, char **argv)
 		}
 		else if (isQdf)
 		{
+			int fP = (argc >= 4) ? std::stoi(argv[3]) : 0, tP = (argc >= 5) ? std::stoi(argv[4]) : 0;
 			st = ctx.exportQdf(path, true, [](const std::string &, const unsigned char *data, std::size_t len) {
 				std::cout.write(reinterpret_cast<const char *>(data), static_cast<std::streamsize>(len));
 				return static_cast<bool>(std::cout);
-			});
+			}, fP, tP);
 		}
 		else if (isListImgs)
 		{

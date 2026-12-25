@@ -259,8 +259,9 @@ namespace VlcPdfTools
             return Run(st);
         }
 
-        public Status ExportQdf(string path, bool decodeStreams, Func<string, byte[], bool> fn)
+        public Status ExportQdf(string path, bool decodeStreams, Func<string, byte[], bool> fn, int fromPage = 0, int toPage = 0)
         {
+            if (fromPage > 0 || toPage > 0) SetPageRange(fromPage, toPage);
             Native.QdfDataCb cb = (u, f, data, len) =>
             {
                 try

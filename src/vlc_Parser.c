@@ -29663,6 +29663,7 @@ static unsigned char *RewriteStreamHeaderForQdf(const unsigned char *dictBuf, si
 	return out;
 }
 
+#include "vlc_QdfSubset.inc"
 int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStreams, vlcpdf_QdfDataCallback cb, void *user_data)
 {
 	int retValue = 1;
@@ -29673,6 +29674,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	unsigned char *pInUseFlags = NULL;
 	uint32_t maxObj = 0;
 	QdfWriter writer;
+	QdfSubsetState sub = {0};
 
 	if (NULL == pParams || NULL == pszFileName || NULL == cb)
 		return 0;
@@ -29961,6 +29963,8 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	}
 
 	maxObj = pParams->nObjsTableSizeFromPrescanFile;
+	if (pParams->myPdfTrailer.Size > 0 && (uint32_t)pParams->myPdfTrailer.Size > maxObj)
+		maxObj = (uint32_t)pParams->myPdfTrailer.Size;
 	pXrefOffsets = (uint64_t *)calloc(maxObj + 1, sizeof(uint64_t));
 	pInUseFlags = (unsigned char *)calloc(maxObj + 1, sizeof(unsigned char));
 	if (NULL == pXrefOffsets || NULL == pInUseFlags)
@@ -29969,6 +29973,11 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 		goto uscita_qdf;
 	}
 
+	if (!QdfPreparePageSubset(pParams, maxObj, &sub))
+	{
+		retValue = 0;
+		goto uscita_qdf;
+	}
 	/* QDF Header */
 	if (!QdfWrite(&writer, "%PDF-1.4\n%QDF-1.0\n%\xe2\xe3\xcf\xd3\n\n", 24))
 	{
@@ -29981,8 +29990,60 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	{
 		if (NULL == pParams->myObjsTable[objNum])
 			continue;
+		if (sub.active && !sub.pReachable[objNum])
+			continue;
+		if (sub.active && objNum == sub.rootPagesObj)
+		{
+			pXrefOffsets[objNum] = writer.offset;
+			pInUseFlags[objNum] = 1;
+			char hb[128];
+			snprintf(hb, sizeof(hb), "%u 0 obj\n<< /Type /Pages /Kids [ ", objNum);
+			QdfWriteStr(&writer, hb);
+			for (uint32_t k = 0; k < sub.selPageCount; k++)
+			{
+				snprintf(hb, sizeof(hb), "%u 0 R ", sub.selPageObjs[k]);
+				QdfWriteStr(&writer, hb);
+			}
+			snprintf(hb, sizeof(hb), "] /Count %u >>\nendobj\n\n", sub.selPageCount);
+			QdfWriteStr(&writer, hb);
+			if (writer.failed)
+			{
+				pParams->bCancelRequested = 1;
+				retValue = 0;
+				goto uscita_qdf;
+			}
+			continue;
+		}
+		if (sub.active && ((pParams->myPdfTrailer.Root.Number > 0 && objNum == (uint32_t)pParams->myPdfTrailer.Root.Number) || sub.pPageIsSelected[objNum]))
+		{
+			unsigned char *rd = NULL;
+			size_t rdl = 0;
+			int ic = (pParams->myPdfTrailer.Root.Number > 0 && objNum == (uint32_t)pParams->myPdfTrailer.Root.Number);
+			if (QdfLoadObjectBytes(pParams, objNum, &rd, &rdl) && rd)
+			{
+				size_t wl = 0;
+				unsigned char *wb = QdfRewriteDictObject(objNum, rd, rdl, ic, sub.rootPagesObj, ic ? NULL : &sub.pAttrsByObj[objNum], &wl);
+				free(rd);
+				if (wb)
+				{
+					pXrefOffsets[objNum] = writer.offset;
+					pInUseFlags[objNum] = 1;
+					QdfWrite(&writer, wb, wl);
+					free(wb);
+					if (writer.failed)
+					{
+						pParams->bCancelRequested = 1;
+						retValue = 0;
+						goto uscita_qdf;
+					}
+					continue;
+				}
+			}
+		}
 
 		uint32_t otype = pParams->myObjsTable[objNum]->Obj.Type;
+		if (0 == otype && pParams->myObjsTable[objNum]->Obj.Offset > 0)
+			otype = OBJ_TYPE_IN_USE;
 		if (OBJ_TYPE_IN_USE != otype && OBJ_TYPE_STREAM != otype)
 			continue;
 
@@ -30203,16 +30264,42 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	{
 		uint64_t xrefOffset = writer.offset;
 		char line[128];
-		snprintf(line, sizeof(line), "xref\n0 %u\n0000000000 65535 f \n", maxObj);
-		QdfWriteStr(&writer, line);
-
-		for (uint32_t i = 1; i < maxObj; i++)
+		if (sub.active)
 		{
-			if (pInUseFlags[i])
-				snprintf(line, sizeof(line), "%010llu 00000 n \n", (unsigned long long)pXrefOffsets[i]);
-			else
-				snprintf(line, sizeof(line), "0000000000 65535 f \n");
+			QdfWriteStr(&writer, "xref\n0 1\n0000000000 65535 f \n");
+			uint32_t idx = 1;
+			while (idx < maxObj)
+			{
+				if (!pInUseFlags[idx])
+				{
+					idx++;
+					continue;
+				}
+				uint32_t runEnd = idx;
+				while (runEnd < maxObj && pInUseFlags[runEnd])
+					runEnd++;
+				snprintf(line, sizeof(line), "%u %u\n", idx, runEnd - idx);
+				QdfWriteStr(&writer, line);
+				for (uint32_t j = idx; j < runEnd; j++)
+				{
+					snprintf(line, sizeof(line), "%010llu 00000 n \n", (unsigned long long)pXrefOffsets[j]);
+					QdfWriteStr(&writer, line);
+				}
+				idx = runEnd;
+			}
+		}
+		else
+		{
+			snprintf(line, sizeof(line), "xref\n0 %u\n0000000000 65535 f \n", maxObj);
 			QdfWriteStr(&writer, line);
+			for (uint32_t i = 1; i < maxObj; i++)
+			{
+				if (pInUseFlags[i])
+					snprintf(line, sizeof(line), "%010llu 00000 n \n", (unsigned long long)pXrefOffsets[i]);
+				else
+					snprintf(line, sizeof(line), "0000000000 65535 f \n");
+				QdfWriteStr(&writer, line);
+			}
 		}
 
 		if (pParams->myPdfTrailer.Info.Number > 0 && (uint32_t)pParams->myPdfTrailer.Info.Number < maxObj && pInUseFlags[pParams->myPdfTrailer.Info.Number])
@@ -30242,6 +30329,7 @@ uscita_qdf:
 		free(pXrefOffsets);
 	if (NULL != pInUseFlags)
 		free(pInUseFlags);
+	QdfFreeSubsetState(&sub);
 	if (NULL != pParams->lexeme)
 	{
 		free(pParams->lexeme);

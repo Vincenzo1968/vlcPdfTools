@@ -6,9 +6,9 @@ using System.IO;
 using System.Text;
 using VlcPdfTools;
 
-if (args.Length < 1 || args.Length > 2)
+if (args.Length < 1 || args.Length > 4)
 {
-    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf | --list-images]");
+    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images]");
     return 1;
 }
 
@@ -54,7 +54,8 @@ else if (isShowObj)
 }
 else if (isQdf)
 {
-    st = ctx.ExportQdf(path, true, (file, data) => { stdout.Write(data, 0, data.Length); return true; });
+    int fP = args.Length >= 3 ? int.Parse(args[2]) : 0, tP = args.Length >= 4 ? int.Parse(args[3]) : 0;
+    st = ctx.ExportQdf(path, true, (file, data) => { stdout.Write(data, 0, data.Length); return true; }, fP, tP);
 }
 else if (isListImgs)
 {

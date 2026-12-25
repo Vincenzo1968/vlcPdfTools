@@ -41,7 +41,7 @@ VlcPdfTools is a structural text parser, not a PDF page renderer or an OCR appli
 - Accurate reconstruction of complex scripts (e.g., Indic ligatures, Arabic lam-alef connections).
 - Inspect PDF header version, `xref` type, `trailer` entries, encryption algorithm/permissions (even on encrypted PDFs without a password), and `/Info` metadata (`--info`).
 - Extract and inspect individual indirect objects (including objects compressed inside `/ObjStm`), automatically decoding streams or keeping them raw (`--show-object=N`, `--raw-stream`, `--hex-stream`).
-- Export an entire PDF document in human-readable QDF mode with decoded streams, updated `/Length` entries, and a recalculated byte-exact `xref` table (`--qdf`).
+- Export an entire PDF document (or a selected `--frompage`/`--topage` page range) in human-readable QDF mode with decoded streams, updated `/Length` entries, and a recalculated byte-exact `xref` table (`--qdf`).
 - List embedded raster images with resolution, color space, encoding, object ID, and effective PPI (`--list-images`), or extract them in native/lossless formats (`--extract-images`, `--img-format=all|png|j|ppm`).
 
 ## Prebuilt Packages & Distribution Repositories
@@ -287,12 +287,13 @@ vlcpdftools --extracttextfrom="/path/to/document.pdf" --show-object=3 --raw-stre
 
 `--hex-stream` (valid only with `--show-object`) prints the stream as a hex dump (offset, 16 bytes per line, ASCII column). It dumps the decoded stream; combined with `--raw-stream` it dumps the bytes exactly as stored in the file. Supported stream filters are `FlateDecode`, `LZWDecode`, `ASCII85Decode`, `ASCIIHexDecode` and `RunLengthDecode`. Image streams (`DCTDecode`, `JPXDecode`, `CCITTFaxDecode`, `JBIG2Decode`) are always shown as stored: the program prints a note on stderr, and `--hex-stream` is the way to inspect them. Old line endings (a lone `\r`) in the object text are printed as new lines.
 
-**3. Full QDF export (`--qdf`)**
+**3. QDF export (`--qdf`, optionally with `--frompage` / `--topage`)**
 
-Export the entire PDF in human-readable QDF mode (`%PDF-1.4` / `%QDF-1.0`), expanding `/ObjStm` containers, decoding streams, updating stream dictionaries (`/Length` recalculated, `/Filter` removed), and generating a byte-exact `xref` table:
+Export the entire PDF—or only a selected page range via `-f`/`--frompage` and `-t`/`--topage`—in human-readable QDF mode (`%PDF-1.4` / `%QDF-1.0`), expanding `/ObjStm` containers, decoding streams, updating stream dictionaries (`/Length` recalculated, `/Filter` removed), and generating a byte-exact `xref` table:
 
 ```bash
 vlcpdftools --extracttextfrom="/path/to/document.pdf" --qdf --outputfile="document.qdf"
+vlcpdftools --extracttextfrom="/path/to/document.pdf" --qdf --frompage=2 --topage=5 --outputfile="pages_2_5.qdf"
 ```
 
 **4. Embedded image inspection and extraction (`--list-images`, `--extract-images`)**

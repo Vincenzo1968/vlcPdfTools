@@ -22,8 +22,8 @@ def main(argv):
     argv = [argv[0]] + [a for a in argv[1:] if a != "--layout"]
     flags = [a for a in argv[1:] if a in MODES]
     argv = [argv[0]] + [a for a in argv[1:] if a not in MODES]
-    if len(argv) < 2 or len(argv) > 3 or len(flags) > 1 or (flags and len(argv) < 3):
-        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf | --list-images]" % argv[0], file=sys.stderr)
+    if len(argv) < 2 or len(argv) > 5 or len(flags) > 1 or (flags and len(argv) < 3):
+        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images]" % argv[0], file=sys.stderr)
         return 1
     path = argv[1]
     arg2 = argv[2] if len(argv) == 3 else ""
@@ -45,7 +45,7 @@ def main(argv):
             sys.stdout.buffer.write(data)
             return 0
         if is_qdf:
-            data = ctx.export_qdf(path, decode_streams=True)
+            data = ctx.export_qdf(path, decode_streams=True, from_page=int(argv[3]) if len(argv) >= 4 else 0, to_page=int(argv[4]) if len(argv) >= 5 else 0)
             sys.stdout.buffer.write(data)
             return 0
         if is_list_imgs:

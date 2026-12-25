@@ -102,8 +102,9 @@ public:
 		objectData_ = std::move(fn);
 		return run(vlcpdf_GetObject(ctx_, path.c_str(), objNum, decodeStream ? 1 : 0, objectData_ ? &objectDataTramp : nullptr, this));
 	}
-	vlcpdf_Status exportQdf(const std::string &path, bool decodeStreams, QdfDataFn fn)
+	vlcpdf_Status exportQdf(const std::string &path, bool decodeStreams, QdfDataFn fn, int fromPage = 0, int toPage = 0)
 	{
+		if (fromPage > 0 || toPage > 0) setPageRange(fromPage, toPage);
 		qdfData_ = std::move(fn);
 		return run(vlcpdf_ExportQdf(ctx_, path.c_str(), decodeStreams ? 1 : 0, qdfData_ ? &qdfDataTramp : nullptr, this));
 	}

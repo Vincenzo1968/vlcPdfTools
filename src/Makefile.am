@@ -82,7 +82,7 @@ CLEANFILES = vlcpdftools.def
 
 # Libreria statica: nasconde i simboli interni (vedi localize-static.sh). Alla installazione
 # e anche nella cartella di compilazione (.libs/).
-EXTRA_DIST = localize-static.sh
+EXTRA_DIST = localize-static.sh vlc_QdfSubset.inc
 
 all-local: $(lib_LTLIBRARIES)
 	-@if test -f .libs/libvlcpdftools.a; then $(SHELL) $(srcdir)/localize-static.sh .libs/libvlcpdftools.a; fi
