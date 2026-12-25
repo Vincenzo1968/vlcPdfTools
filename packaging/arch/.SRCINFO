@@ -15,6 +15,7 @@ pkgbase = vlcpdftools
 	makedepends = gcc
 	makedepends = make
 	depends = glibc
+	optdepends = python: for Python bindings and examples
 	source = vlcpdftools-1.5.1.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/releases/download/v1.5.1/vlcpdftools-1.5.1.tar.gz
 	sha256sums = 315472c6983f2f9c40be97038c0672aec746674c963aa7f20ba0bee6161d314c
 
