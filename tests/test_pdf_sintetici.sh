@@ -807,6 +807,33 @@ PY
 cs2b=$("$EXE" -e="$WORK/codespace_2b_ff.pdf" 2>/dev/null)
 result "Type0 2-byte codespace <= 0xFF (<0003> <00DA>)" $(echo "$cs2b" | grep -q "HI" && echo 1 || echo 0) "out: ${cs2b:0:120}"
 
+
+# Negative-tracking Tj word separation (tight word gap with Tc < 0)
+python3 - "$WORK/neg_tc_words.pdf" << 'PY'
+import sys
+LB, RB = bytes([60, 60]), bytes([62, 62])
+stm = b"BT /F1 12.4533 Tf 100 700 Td -0.435864 Tc (Boccaccio) Tj 55.6 0 Td (racconta) Tj 0 -14 Td (uomo) Tj 30.8 0 Td (come) Tj ET"
+objs = [
+    b"1 0 obj " + LB + b" /Type /Catalog /Pages 2 0 R " + RB + b" endobj\n",
+    b"2 0 obj " + LB + b" /Type /Pages /Kids [3 0 R] /Count 1 " + RB + b" endobj\n",
+    b"3 0 obj " + LB + b" /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources " + LB + b" /Font " + LB + b" /F1 4 0 R " + RB + b" " + RB + b" /Contents 5 0 R " + RB + b" endobj\n",
+    b"4 0 obj " + LB + b" /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding " + RB + b" endobj\n",
+    b"5 0 obj " + LB + b" /Length %d " % len(stm) + RB + b" stream\n" + stm + b"\nendstream endobj\n",
+]
+pdf = bytearray(b"%PDF-1.4\n")
+offs = [0]
+for o in objs:
+    offs.append(len(pdf)); pdf.extend(o)
+xref = len(pdf)
+pdf.extend(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+for off in offs[1:]:
+    pdf.extend(b"%010d 00000 n \n" % off)
+pdf.extend(b"trailer " + LB + b" /Size %d /Root 1 0 R " % (len(objs) + 1) + RB + b"\nstartxref\n%d\n%%%%EOF\n" % xref)
+open(sys.argv[1], "wb").write(pdf)
+PY
+ntc=$("$EXE" -e="$WORK/neg_tc_words.pdf" 2>/dev/null)
+result "Negative-tracking Tj word separation (Boccaccio racconta / uomo come)" $(echo "$ntc" | grep -q "Boccaccio racconta" && echo "$ntc" | grep -q "uomo come" && echo 1 || echo 0) "out: ${ntc:0:120}"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
