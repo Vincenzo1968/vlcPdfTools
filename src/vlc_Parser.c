@@ -30131,7 +30131,9 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 			}
 
 			int bIsImageXObj = (strstr((const char *)pDictBuf, "/Image") != NULL && strstr((const char *)pDictBuf, "/ImageB") == NULL && strstr((const char *)pDictBuf, "/ImageC") == NULL && strstr((const char *)pDictBuf, "/ImageI") == NULL);
-			if (bDecodeStreams && !bIsImageFilter && !bIsImageXObj)
+			int bHasFilterInDict = (strstr((const char *)pDictBuf, "/Filter") != NULL);
+			int bTryDecode = (bDecodeStreams && !bIsImageFilter && !bIsImageXObj && (!bHasFilterInDict || pParams->CurrentContent.queueFilters.count > 0));
+			if (bTryDecode)
 			{
 				if (0 == pParams->CurrentContent.Offset)
 				{
@@ -30142,7 +30144,9 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 					pParams->CurrentContent.LengthFromPdf = uStreamLength;
 				}
 				size_t decSize = 0;
+				pParams->bSuppressErrors = 1;
 				unsigned char *pDec = getDecodedStream(pParams, &decSize, NULL);
+				pParams->bSuppressErrors = 0;
 				if (NULL != pDec)
 				{
 					size_t newHdrLen = 0;
@@ -30167,46 +30171,39 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 					}
 					free(pDec);
 				}
-				else
-				{
-					snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: failed to decode stream for object %u.\n", objNum);
-					myShowErrorMessage(pParams, pParams->szError, 1);
-					free(pDictBuf);
-					retValue = 0;
-					goto uscita_qdf;
-				}
 			}
-			else
 			{
-				unsigned char *pRaw = (unsigned char *)malloc((size_t)uStreamLength);
-				if (NULL == pRaw)
 				{
-					free(pDictBuf);
-					retValue = 0;
-					goto uscita_qdf;
-				}
-				if (fseek(pParams->fp, uStreamOffset, SEEK_SET) != 0 ||
-					fread(pRaw, 1, (size_t)uStreamLength, pParams->fp) != (size_t)uStreamLength)
-				{
+					unsigned char *pRaw = (unsigned char *)malloc((size_t)uStreamLength);
+					if (NULL == pRaw)
+					{
+						free(pDictBuf);
+						retValue = 0;
+						goto uscita_qdf;
+					}
+					if (fseek(pParams->fp, uStreamOffset, SEEK_SET) != 0 ||
+						fread(pRaw, 1, (size_t)uStreamLength, pParams->fp) != (size_t)uStreamLength)
+					{
+						free(pDictBuf);
+						free(pRaw);
+						retValue = 0;
+						goto uscita_qdf;
+					}
+					pXrefOffsets[objNum] = writer.offset;
+					pInUseFlags[objNum] = 1;
+					QdfWrite(&writer, pDictBuf, dictLen);
+					QdfWrite(&writer, pRaw, (size_t)uStreamLength);
+					QdfWriteStr(&writer, "\nendstream\nendobj\n\n");
 					free(pDictBuf);
 					free(pRaw);
-					retValue = 0;
-					goto uscita_qdf;
+					if (writer.failed)
+					{
+						pParams->bCancelRequested = 1;
+						retValue = 0;
+						goto uscita_qdf;
+					}
+					continue;
 				}
-				pXrefOffsets[objNum] = writer.offset;
-				pInUseFlags[objNum] = 1;
-				QdfWrite(&writer, pDictBuf, dictLen);
-				QdfWrite(&writer, pRaw, (size_t)uStreamLength);
-				QdfWriteStr(&writer, "\nendstream\nendobj\n\n");
-				free(pDictBuf);
-				free(pRaw);
-				if (writer.failed)
-				{
-					pParams->bCancelRequested = 1;
-					retValue = 0;
-					goto uscita_qdf;
-				}
-				continue;
 			}
 		}
 		else
