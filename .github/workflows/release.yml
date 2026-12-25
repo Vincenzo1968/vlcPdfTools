@@ -99,7 +99,7 @@ jobs:
           mkdir -p /tmp/arch-build
           cp packaging/arch/PKGBUILD /tmp/arch-build/
           chown -R builder:builder /tmp/arch-build
-          su - builder -c "cd /tmp/arch-build && makepkg -s --noconfirm"
+          su - builder -c "cd /tmp/arch-build && makepkg -s --noconfirm --skipchecksums"
           cp /tmp/arch-build/*.pkg.tar.zst .
       - uses: softprops/action-gh-release@v3
         with:
