@@ -6386,8 +6386,8 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			fontSpaceWidth = 0.30;
 		// A simple font without a space glyph: half the average of its glyphs overstates the space
 		// when capitals and wide letters dominate, and the words of a proportional font get joined.
-		if (pParams->nCurrentFontSubtype != FONT_SUBTYPE_Type0 && fontSpaceWidth > 0.25 && maxWidth > avgWidth * 1.25)
-			fontSpaceWidth = 0.25;
+		if (pParams->nCurrentFontSubtype != FONT_SUBTYPE_Type0 && fontSpaceWidth > 0.28 && maxWidth > avgWidth * 1.25)
+			fontSpaceWidth = 0.28;
 	}
 	else if (fontSpaceWidth < 0.1)
 		fontSpaceWidth = 0.1;
