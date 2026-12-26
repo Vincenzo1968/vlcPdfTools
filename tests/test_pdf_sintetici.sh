@@ -958,6 +958,56 @@ result "Type0 font with an empty /W array uses /DW" $(echo "$ew" | grep -qF "nam
 nsg=$("$EXE" -e="$WORK/no_space_glyph.pdf" 2>/dev/null)
 result "Word gaps of a font without space glyph" $(echo "$nsg" | grep -qF "Meltdown and Spectre" && echo 1 || echo 0) "out: ${nsg:0:160}"
 
+# Three constructs that used to make the whole page come out empty
+python3 - "$WORK/inline_cidfont.pdf" "$WORK/dw2.pdf" "$WORK/procset.pdf" <<'PYI'
+import sys
+def stream(d, extra=b""):
+    return b"<< %s/Length %d >>\nstream\n" % (extra, len(d)) + d + b"\nendstream"
+def build(path, content, font, res=b"", extra=[]):
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> %s>> /Contents 4 0 R >>" % res,
+            stream(content), font] + extra
+    pdf = b"%PDF-1.6\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(path, "wb").write(pdf)
+tu = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap "
+      b"1 begincodespacerange <0000> <ffff> endcodespacerange "
+      b"1 beginbfrange <0020> <007e> <0020> endbfrange endcmap end end")
+def hexs(t):
+    return b"<" + b"".join(b"%04x" % ord(c) for c in t) + b">"
+info = b"/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500"
+type0 = b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H /DescendantFonts %s /ToUnicode %s 0 R >>"
+show = b"BT /F1 10 Tf 100 700 Td " + hexs("inline dictionary") + b" Tj ET"
+build(sys.argv[1], show,
+      type0 % (b"[<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Test " + info + b" /W [32 [250]] >>]", b"6"),
+      extra=[stream(tu)])
+build(sys.argv[2], b"BT /F1 10 Tf 100 700 Td " + hexs("vertical metrics") + b" Tj ET",
+      type0 % (b"[6 0 R]", b"7"),
+      extra=[b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Test " + info + b" /DW2 [880 -1000] >>", stream(tu)])
+# A Form XObject whose inline /Resources has an indirect /ProcSet
+form = stream(b"BT /F1 10 Tf 100 700 Td (inside the form) Tj ET",
+              b"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> /ProcSet 7 0 R >> ")
+build(sys.argv[3], b"q /X1 Do Q",
+      b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+      res=b"/XObject << /X1 6 0 R >> ", extra=[form, b"[/PDF /Text]"])
+PYI
+for t in "inline_cidfont:inline dictionary:CIDFont dictionary inside /DescendantFonts" \
+         "dw2:vertical metrics:/DW2 in the CIDFont dictionary" \
+         "procset:inside the form:Indirect /ProcSet in a Form XObject"; do
+    IFS=: read -r f expected label <<< "$t"
+    out=$("$EXE" -e="$WORK/$f.pdf" 2>/dev/null)
+    result "$label" $(echo "$out" | grep -qF "$expected" && echo 1 || echo 0) "out: ${out:0:160}"
+done
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

@@ -26,6 +26,7 @@
 #define FLATE_FAST_BITS 9U
 #define FLATE_FAST_SIZE (1U << FLATE_FAST_BITS)
 #define FLATE_MAX_LCODES 286U
+#define FLATE_MAX_SYMBOLS 288U // the fixed literal/length tree has two more codes (286 and 287)
 #define FLATE_MAX_DCODES 30U
 #define FLATE_MAX_CODES (FLATE_MAX_LCODES + FLATE_MAX_DCODES)
 
@@ -62,7 +63,7 @@ typedef struct
 {
 	uint16_t fast[FLATE_FAST_SIZE];
 	uint16_t count[FLATE_MAX_BITS + 1U];
-	uint16_t symbol[FLATE_MAX_LCODES];
+	uint16_t symbol[FLATE_MAX_SYMBOLS];
 	uint16_t first_code[FLATE_MAX_BITS + 1U];
 	uint16_t first_sym[FLATE_MAX_BITS + 1U];
 } flate_huff_t;

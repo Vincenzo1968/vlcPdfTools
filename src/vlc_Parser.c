@@ -18901,6 +18901,10 @@ int resourcesdictionary(Params *pParams)
 	PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
 
+	// An indirect /ProcSet inside /Resources leads here: it is an array, there is nothing to read
+	if (T_QOPAREN == pParams->myToken.Type)
+		return 1;
+
 	if (!match(pParams, T_DICT_BEGIN, "resourcesdictionary"))
 		return 0;
 
@@ -22196,6 +22200,7 @@ int contentfontobj(Params *pParams)
 	pParams->szCIDOrdering[0] = '\0';
 
 	pParams->nDescendantFontRef = 0;
+	pParams->bInlineDescendantFont = 0;
 
 	pParams->dCurrFontSpaceWidth = 0.0;
 	pParams->dCurrFontSpaceWidthScaled = 0.0;
@@ -23480,6 +23485,28 @@ int fontobjcontentkeyarray(Params *pParams)
 		return 0;
 	}
 
+	// The CIDFont dictionary may be written directly inside the array: skip it here.
+	// It is read afterwards, loading the Type0 font object again (see cidfontobj).
+	if (T_DICT_BEGIN == pParams->myToken.Type && strncmp(pParams->szCurrKeyName, "DescendantFonts", 1024) == 0)
+	{
+		int nDepth = 0;
+
+		do
+		{
+			if (T_DICT_BEGIN == pParams->myToken.Type)
+				nDepth++;
+			else if (T_DICT_END == pParams->myToken.Type)
+				nDepth--;
+			else if (T_EOF == pParams->myToken.Type || T_ERROR == pParams->myToken.Type)
+				return 0;
+
+			GetNextToken(pParams);
+		} while (nDepth > 0);
+
+		pParams->bInlineDescendantFont = 1;
+		pParams->nDescendantFontRef = pParams->nCurrentParsingFontObjNum;
+	}
+
 	while (pParams->myToken.Type == T_INT_LITERAL || pParams->myToken.Type == T_REAL_LITERAL)
 	{
 		if (T_INT_LITERAL == pParams->myToken.Type)
@@ -23672,15 +23699,37 @@ int cidfontobj(Params *pParams)
 	if (!match(pParams, T_KW_OBJ, "cidfontobj"))
 		return 0;
 
-	if (!cidfontobjbody(pParams))
-		return 0;
+	if (pParams->bInlineDescendantFont)
+	{
+		// This is the Type0 font object: go to the dictionary inside /DescendantFonts
+		while (!(T_NAME == pParams->myToken.Type && strncmp(pParams->myToken.vString, "DescendantFonts", 16) == 0))
+		{
+			if (T_EOF == pParams->myToken.Type || T_ERROR == pParams->myToken.Type)
+				return 0;
+
+			GetNextToken(pParams);
+		}
+
+		GetNextToken(pParams);
+
+		if (!match(pParams, T_QOPAREN, "cidfontobj"))
+			return 0;
+
+		if (!cidfontobjbody(pParams))
+			return 0;
+	}
+	else
+	{
+		if (!cidfontobjbody(pParams))
+			return 0;
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_FONTOBJ)
-	PrintToken(&(pParams->myToken), ' ', ' ', 1);
+		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
 
-	if (!match(pParams, T_KW_ENDOBJ, "cidfontobj"))
-		return 0;
+		if (!match(pParams, T_KW_ENDOBJ, "cidfontobj"))
+			return 0;
+	}
 
 	switch (pParams->nCurrentCIDFontSubtype)
 	{
@@ -24707,25 +24756,21 @@ int cidfontobjkeyarray(Params *pParams)
 
 		GetNextToken(pParams);
 
-		if (T_INT_LITERAL == pParams->myToken.Type)
-		{
-			dblWidth = (double)pParams->myToken.vInt * 0.001;
-			pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->DW = dblWidth;
-		}
-		else if (T_REAL_LITERAL == pParams->myToken.Type)
-		{
-			dblWidth = pParams->myToken.vDouble * 0.001;
-			pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->DW = dblWidth;
-		}
-		else
+		if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 		{
 			snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL)
-			PrintToken(&(pParams->myToken), ' ', ' ', 1);
-#endif
 			return 0;
 		}
+
+		// The second value is the vertical advance: it replaces /DW only in vertical writing mode
+		if (WRITING_MODE_HORIZONTAL != pParams->nCurrFontWritingMode)
+		{
+			dblWidth = (T_INT_LITERAL == pParams->myToken.Type ? (double)pParams->myToken.vInt : pParams->myToken.vDouble) * 0.001;
+			pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->DW = dblWidth;
+		}
+
+		GetNextToken(pParams);
 	}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_FONTOBJ)

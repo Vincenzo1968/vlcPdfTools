@@ -617,6 +617,7 @@ typedef struct tagParams
 
 	int bInternalDict;
 	int bCidFontArrayInsteadDict;
+	int bInlineDescendantFont; // the CIDFont dictionary is inside the /DescendantFonts array
 
 	uint32_t bPdfHasText;
 
