@@ -17121,6 +17121,13 @@ int pagetree(Params *pParams)
 	if (!pagetreebody(pParams))
 		return 0;
 
+	// Skip any trailing garbage tokens after the closed Page/Pages dictionary before endobj
+	// (e.g., residual bytes at the end of an Adobe InDesign ObjStm slice).
+	while (T_KW_ENDOBJ != pParams->myToken.Type && T_EOF != pParams->myToken.Type)
+	{
+		GetNextToken(pParams);
+	}
+
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_PAGETREEOBJ)
 	PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26212,19 +26219,31 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 		goto uscita;
 	}
 
-	if (1 == pParams->currentObjStm.N)
+	if (pParams->currentObjStm.N >= 1)
 	{
-		pArray[0].StreamLength = pParams->currentObjStm.nDecodedStreamSize - pParams->currentObjStm.First;
-	}
-	else if (pParams->currentObjStm.N > 1)
-	{
-		int i;
-		for (i = 0; i < pParams->currentObjStm.N - 1; i++)
-		{
-			pArray[i].StreamLength = pArray[i + 1].StreamOffset - pArray[i].StreamOffset;
-		}
+		// Compute each compressed object slice length using the nearest following offset,
+		// because PDF 1.7 (7.5.7) does not require ObjStm header offsets to be sorted.
+		size_t baseOffset = (size_t)pParams->currentObjStm.First;
+		size_t dataEnd = (pParams->currentObjStm.nDecodedStreamSize > baseOffset)
+							 ? (pParams->currentObjStm.nDecodedStreamSize - baseOffset)
+							 : 0;
 
-		pArray[i].StreamLength = pParams->currentObjStm.nDecodedStreamSize - pArray[i].StreamOffset - k;
+		for (int i = 0; i < pParams->currentObjStm.N; i++)
+		{
+			size_t startOff = (size_t)pArray[i].StreamOffset;
+			size_t nextOff = dataEnd;
+
+			for (int j = 0; j < pParams->currentObjStm.N; j++)
+			{
+				size_t candOff = (size_t)pArray[j].StreamOffset;
+				if (candOff > startOff && candOff < nextOff)
+				{
+					nextOff = candOff;
+				}
+			}
+
+			pArray[i].StreamLength = (nextOff > startOff) ? (nextOff - startOff) : 0;
+		}
 	}
 
 	for (uint32_t i = 0; i < idx; i++)
@@ -26245,7 +26264,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 				retValue = 0;
 				goto uscita;
 			}
-			memcpy(pParams->myObjsTable[itemNum]->Obj.pszDecodedStream, pParams->currentObjStm.pszDecodedStream + pArray[i].StreamOffset + k, pArray[i].StreamLength);
+			memcpy(pParams->myObjsTable[itemNum]->Obj.pszDecodedStream, pParams->currentObjStm.pszDecodedStream + pParams->currentObjStm.First + pArray[i].StreamOffset, pArray[i].StreamLength);
 		}
 	}
 
