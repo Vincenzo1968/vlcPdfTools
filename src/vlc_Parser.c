@@ -8825,8 +8825,57 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 				wprintf(L"ManageDecodeContent -> NUM STACK: nNumsStackTop = %d; nCTM_StackTop = %d\n\n", nNumsStackTop, pParams->nCTM_StackTop);
 #endif
 
-				// LET'S IGNORE THE OPERATOR BI(Begin Image)
-				goto libera;
+				// Skip the inline image dictionary tokens up to the ID operator (PDF 1.7, 8.9.7).
+				while (T_CONTENT_OP_ID != pParams->myToken.Type && T_EOF != pParams->myToken.Type)
+				{
+					GetNextToken(pParams);
+				}
+
+				if (T_CONTENT_OP_ID == pParams->myToken.Type && NULL != pParams->myBlock)
+				{
+					// Skip the single whitespace delimiter following 'ID' (or CR+LF) before raw image bytes.
+					if (pParams->blockCurPos < pParams->blockLen)
+					{
+						unsigned char cSep = pParams->myBlock[pParams->blockCurPos];
+						if ('\r' == cSep && (pParams->blockCurPos + 1) < pParams->blockLen && '\n' == pParams->myBlock[pParams->blockCurPos + 1])
+						{
+							pParams->blockCurPos += 2;
+						}
+						else if (' ' == cSep || '\n' == cSep || '\r' == cSep || '\t' == cSep || '\f' == cSep || '\0' == cSep)
+						{
+							pParams->blockCurPos += 1;
+						}
+					}
+
+					// Scan raw image bytes until the 'EI' operator delimited by whitespace/PDF delimiters.
+					while ((pParams->blockCurPos + 1) < pParams->blockLen)
+					{
+						if ('E' == pParams->myBlock[pParams->blockCurPos] && 'I' == pParams->myBlock[pParams->blockCurPos + 1])
+						{
+							int bPrevOk = (0 == pParams->blockCurPos);
+							if (!bPrevOk)
+							{
+								unsigned char cPrev = pParams->myBlock[pParams->blockCurPos - 1];
+								bPrevOk = (' ' == cPrev || '\n' == cPrev || '\r' == cPrev || '\t' == cPrev || '\f' == cPrev || '\0' == cPrev);
+							}
+
+							int bNextOk = ((pParams->blockCurPos + 2) == pParams->blockLen);
+							if (!bNextOk)
+							{
+								unsigned char cNext = pParams->myBlock[pParams->blockCurPos + 2];
+								bNextOk = (' ' == cNext || '\n' == cNext || '\r' == cNext || '\t' == cNext || '\f' == cNext || '\0' == cNext ||
+										   '/' == cNext || '<' == cNext || '(' == cNext || '[' == cNext || '%' == cNext);
+							}
+
+							if (bPrevOk && bNextOk)
+							{
+								pParams->blockCurPos += 2;
+								break;
+							}
+						}
+						pParams->blockCurPos++;
+					}
+				}
 			}
 			break;
 			case T_CONTENT_OP_cm:
@@ -8971,21 +9020,19 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			case T_CONTENT_OP_Q:
 			{
 				if (pParams->nCTM_StackTop > 0)
+				{
 					pParams->dsTextState = pParams->dsTextStateStack[pParams->nCTM_StackTop];
-				pParams->nCTM_StackTop--;
+					pParams->nCTM_StackTop--;
+				}
+				else
+				{
+					// Tolerate unmatched 'Q' operators across multi-stream /Contents arrays
+					// (common in prepress engines like OneVision / EidosMedia) without aborting page text.
+					pParams->nCTM_StackTop = 0;
+				}
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_NUMSTACK)
 				wprintf(L"ManageDecodeContent -> NUM STACK: nNumsStackTop = %d; nCTM_StackTop = %d\n\n", nNumsStackTop, pParams->nCTM_StackTop);
 #endif
-				if (pParams->nCTM_StackTop < 0)
-				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: nCTM_StackTop operator 'Q': the stack holds fewer than 1 number.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
-					wprintf(L"ERROR ManageDecodedContent: nCTM_StackTop operator 'Q': the stack holds fewer than 1 number.\n\n");
-#endif
-					retValue = 0;
-					goto uscita;
-				}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_POSITIONING_STRING_OPERATOR)
 				wprintf(L"\nOPERATOR Q:\n");
@@ -9168,8 +9215,6 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 				}
 			}
 		}
-
-	libera:
 
 		if (pParams->pLastRawStringBytes != NULL)
 		{
