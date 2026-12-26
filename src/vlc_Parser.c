@@ -6008,6 +6008,11 @@ double getCurrCharWidth(Params *pParams, wchar_t c, wchar_t cEncoding)
 		}
 	}
 
+	// An empty /W array (/W []) lists no width at all: every CID has the default width
+	if (FONT_SUBTYPE_Type0 == pParams->nCurrentFontSubtype && dblCurrCharWidth <= 0.0 &&
+		pParams->pCurrFontGlyphsWidths->AvgWidth <= 0.0 && pParams->pCurrFontGlyphsWidths->DW > 0.0)
+		dblCurrCharWidth = pParams->pCurrFontGlyphsWidths->DW;
+
 	if (dblCurrCharWidth < 0.0)
 	{
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SINGLE_CHAR_COORD2) || defined(MYDEBUG_PRINT_SINGLE_CHAR_COORD4)
@@ -6379,6 +6384,10 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 		fontSpaceWidth = (avgWidth > 0.0) ? (avgWidth * 0.5) : 0.25;
 		if (avgWidth >= 0.99 && fontSpaceWidth > 0.30)
 			fontSpaceWidth = 0.30;
+		// A simple font without a space glyph: half the average of its glyphs overstates the space
+		// when capitals and wide letters dominate, and the words of a proportional font get joined.
+		if (pParams->nCurrentFontSubtype != FONT_SUBTYPE_Type0 && fontSpaceWidth > 0.25 && maxWidth > avgWidth * 1.25)
+			fontSpaceWidth = 0.25;
 	}
 	else if (fontSpaceWidth < 0.1)
 		fontSpaceWidth = 0.1;

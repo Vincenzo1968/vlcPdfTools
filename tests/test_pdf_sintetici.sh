@@ -918,6 +918,46 @@ result "Type0 widths looked up by CID with an embedded CMap" $(echo "$cidw" | gr
 ctrl=$("$EXE" -e="$WORK/ctrl_blank.pdf" 2>/dev/null)
 result "Blank glyph mapped to a control character separates words" $(echo "$ctrl" | grep -qF "keyboard harmonica" && echo 1 || echo 0) "out: ${ctrl:0:160}"
 
+# Empty /W array, and a simple font that has no space glyph
+python3 - "$WORK/empty_w.pdf" "$WORK/no_space_glyph.pdf" <<'PYW'
+import sys
+def stream(d):
+    return b"<< /Length %d >>\nstream\n" % len(d) + d + b"\nendstream"
+def build(path, content, font, extra=[]):
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            stream(content), font] + extra
+    pdf = b"%PDF-1.6\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(path, "wb").write(pdf)
+tu = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap "
+      b"1 begincodespacerange <0000> <ffff> endcodespacerange "
+      b"1 beginbfrange <0020> <007e> <0020> endbfrange endcmap end end")
+text = b"".join(b"%04x" % ord(c) for c in "name________")
+build(sys.argv[1], b"BT /F1 10 Tf 100 700 Td <" + text + b"> Tj ET",
+      b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 7 0 R >>",
+      [b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Test /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 /W [] >>",
+       stream(tu)])
+# Proportional font starting at code 65 (no space glyph); words separated by 0.152 em
+widths = [1000 if c == 77 else (750 if c < 91 else 650) for c in range(65, 123)]
+build(sys.argv[2], b"BT /F1 9 Tf 100 700 Td [(Meltdown) -152 (and) -152 (Spectre)] TJ ET",
+      b"<< /Type /Font /Subtype /TrueType /BaseFont /Test /Encoding /WinAnsiEncoding /FirstChar 65 /LastChar 122 /Widths [%s] >>"
+      % " ".join(map(str, widths)).encode())
+PYW
+ew=$("$EXE" -e="$WORK/empty_w.pdf" 2>/dev/null)
+result "Type0 font with an empty /W array uses /DW" $(echo "$ew" | grep -qF "name________" && echo 1 || echo 0) "out: ${ew:0:160}"
+nsg=$("$EXE" -e="$WORK/no_space_glyph.pdf" 2>/dev/null)
+result "Word gaps of a font without space glyph" $(echo "$nsg" | grep -qF "Meltdown and Spectre" && echo 1 || echo 0) "out: ${nsg:0:160}"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
