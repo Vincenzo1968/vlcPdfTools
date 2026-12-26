@@ -5054,6 +5054,28 @@ static void RenderLayoutPage(Params *pParams)
 					dy = -dy;
 				if (dy > tol)
 					break;
+
+				// Do not merge vertically stacked lines (e.g. 'EDITION' above 'chinadaily.com.cn')
+				// into the same layout line if their horizontal spans overlap at different Y positions.
+				int bStackedOverlap = 0;
+				for (size_t k = lineStart; k < lineEnd; k++)
+				{
+					if (arr[k].c == L' ')
+						continue;
+					double kdy = arr[k].row - arr[lineEnd].row;
+					if (kdy < 0.0)
+						kdy = -kdy;
+					if (kdy > 1.2 &&
+						arr[lineEnd].col < (arr[k].xCoordNext - 1.0) &&
+						arr[lineEnd].xCoordNext > (arr[k].col + 1.0))
+					{
+						bStackedOverlap = 1;
+						break;
+					}
+				}
+				if (bStackedOverlap)
+					break;
+
 				if (t > maxT)
 					maxT = t;
 				lineEnd++;
@@ -5694,6 +5716,20 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		if (sogliaSpazio < minWesternSpace)
 			sogliaSpazio = minWesternSpace;
 
+		// Faux small-caps / styled initial uppercase letter (e.g. 'W' + 'EATHER', 'S' + 'ATURDAY')
+		// often uses a separate run with positive optical kerning; require a slightly wider gap,
+		// excluding single-letter vowels/articles (A, E, I, O, U, Y and accented forms).
+		if (pMyDataPredecessor != NULL &&
+			pMyDataPredecessor->nStringLen == 1 &&
+			iswupper(prevChar) &&
+			iswupper(pMyData->c) &&
+			NULL == wcschr(L"AEIOUY\u00C0\u00C1\u00C2\u00C3\u00C4\u00C8\u00C9\u00CA\u00CB\u00CC\u00CD\u00CE\u00CF\u00D2\u00D3\u00D4\u00D5\u00D6\u00D9\u00DA\u00DB\u00DC", prevChar))
+		{
+			double initialCapSpace = pMyData->Tfs * 0.115;
+			if (sogliaSpazio < initialCapSpace)
+				sogliaSpazio = initialCapSpace;
+		}
+
 		// Security Margin: a typographical kerning can produce a gap
 		// up to ~1.5x the width of space without being a real word-break.
 		// "real" spaces are L '' characters in the text and are managed
@@ -5718,6 +5754,19 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		double currTfs = pMyData->Tfs;
 		double maxTfs = (prevTfs > currTfs) ? prevTfs : currTfs;
 		double minTfs = (prevTfs < currTfs) ? prevTfs : currTfs;
+
+		// Allow slight optical vertical shifts (e.g., '+' or '-' raised by ~1 pt next to digits)
+		// within the same visual line when glyphs are horizontally adjacent.
+		if (minTfs > 0.0 &&
+			pMyKey->col >= (prevXCoordNext - 1.0) &&
+			(pMyKey->col - prevXCoordNext) < (dFontSpaceWidth * 1.5))
+		{
+			double opticalTol = minTfs * 0.16;
+			if (opticalTol > 1.6)
+				opticalTol = 1.6;
+			if (opticalTol > lineTol)
+				lineTol = opticalTol;
+		}
 
 		/* Vero apice/pedice: o c'e' un salto di font size tipografico (tra 55% e 92%, escludendo
 		   i capilettera/drop-cap dove minTfs <= 0.50 * maxTfs), oppure cambia Trise */
