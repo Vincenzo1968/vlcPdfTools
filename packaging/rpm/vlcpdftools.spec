@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.5.1
+Version:        1.5.2
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,11 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Sat Dec 26 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.5.2-1
+- Fix ObjStm slice length calculation and trailing tokens before endobj
+- Skip inline images (BI..ID..EI) properly instead of aborting content stream
+- Improve optical vertical line tolerance, initial-cap kerning, and stacked lines in --layout
+
 * Thu Dec 24 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.5.1-1
 - Fix outline, annotations and attachments with object streams and encrypted PDFs
 - Fix extraction of compressed embedded files; report extraction errors

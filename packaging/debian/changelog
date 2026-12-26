@@ -1,3 +1,15 @@
+vlcpdftools (1.5.2-1) unstable; urgency=medium
+
+  * Fix /ObjStm slice length calculation and trailing tokens before endobj in
+    pagetree.
+  * Skip inline images (BI..ID..EI) properly and tolerate unmatched Q operators
+    across multi-stream /Contents arrays.
+  * Improve vertical line tolerance for optically aligned symbols, suppress
+    spurious spaces after styled initial capitals, and prevent overlapping
+    stacked lines in --layout mode.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Sat, 26 Dec 2026 20:00:00 +0100
+
 vlcpdftools (1.5.1-1) unstable; urgency=medium
 
   * Fix outline, annotations and attachments with object streams and encrypted
