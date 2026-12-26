@@ -834,6 +834,90 @@ PY
 ntc=$("$EXE" -e="$WORK/neg_tc_words.pdf" 2>/dev/null)
 result "Negative-tracking Tj word separation (Boccaccio racconta / uomo come)" $(echo "$ntc" | grep -q "Boccaccio racconta" && echo "$ntc" | grep -q "uomo come" && echo 1 || echo 0) "out: ${ntc:0:120}"
 
+# Text state restored by Q and at the end of a Form XObject: a Tc set inside must not leak out
+python3 - "$WORK/q_textstate.pdf" "$WORK/form_textstate.pdf" << 'PY'
+import sys
+
+def build(path, content, form=None):
+    res = b"/Font << /F1 4 0 R >>"
+    if form is not None:
+        res += b" /XObject << /X1 6 0 R >>"
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << " + res + b" >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+    ]
+    if form is not None:
+        objs.append(b"<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Length %d >>\nstream\n" % len(form) + form + b"\nendstream")
+    out = b"%PDF-1.4\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for o in offs:
+        out += b"%010d 00000 n \n" % o
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+    open(path, "wb").write(out)
+
+# Each word has its own position; the gap between two words is 0.2 em (1.4 pt at 7 pt)
+line = (b"BT /F1 7 Tf 1 0 0 1 100 700 Tm (Italia) Tj 1 0 0 1 116.18 700 Tm (\\(con) Tj"
+        b" 1 0 0 1 131.2 700 Tm (Donna) Tj ET")
+small = b"BT /F1 7 Tf 0.686 Tc 1 0 0 1 100 500 Tm (90720) Tj ET"
+build(sys.argv[1], b"q " + small + b" Q\n" + line)
+build(sys.argv[2], b"/X1 Do\n" + line, small)
+PY
+qts=$("$EXE" -e="$WORK/q_textstate.pdf" 2>/dev/null)
+result "Text state (Tc) restored by Q" $(echo "$qts" | grep -qF "Italia (con Donna" && echo 1 || echo 0) "out: ${qts:0:160}"
+fts=$("$EXE" -e="$WORK/form_textstate.pdf" 2>/dev/null)
+result "Text state (Tc) restored after a Form XObject" $(echo "$fts" | grep -qF "Italia (con Donna" && echo 1 || echo 0) "out: ${fts:0:160}"
+
+# Type0 font with its own Encoding CMap: the /W array is indexed by CID, not by character code.
+python3 - "$WORK/cid_widths.pdf" "$WORK/ctrl_blank.pdf" <<'PYCID'
+import sys
+def stream(d):
+    return b"<< /Length %d >>\nstream\n" % len(d) + d + b"\nendstream"
+def build(path, content):
+    enc = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T+0 def "
+           b"1 begincodespacerange <0000> <ffff> endcodespacerange "
+           b"2 begincidrange <0100> <017f> 0 <0007> <0007> 200 endcidrange endcmap end end")
+    tu = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap "
+          b"1 begincodespacerange <0000> <ffff> endcodespacerange "
+          b"2 beginbfrange <0120> <017e> <0020> <0007> <0007> <0007> endbfrange endcmap end end")
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            stream(content),
+            b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding 7 0 R /DescendantFonts [6 0 R] /ToUnicode 8 0 R >>",
+            b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Test /CIDSystemInfo << /Registry (Atex) /Ordering (Identity) /Supplement 0 >> /DW 1000 /W [0 127 500 1000 1999 1000] >>",
+            stream(enc), stream(tu)]
+    pdf = b"%PDF-1.6\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(path, "wb").write(pdf)
+def hexs(t):
+    return b"<" + b"".join(b"%04x" % (0x100 + ord(c)) for c in t) + b">"
+# "di" is 10 pt wide, so it ends at x = 110; the next word starts at x = 120.
+# With the widths looked up by code it would seem 20 pt wide and the two words would be glued.
+build(sys.argv[1], b"BT /F1 10 Tf 100 700 Td " + hexs("di") + b" Tj 20 0 Td " + hexs("Vittorio") + b" Tj ET")
+# A glyph mapped to U+0007 is used as the blank between two words
+build(sys.argv[2], b"BT /F1 10 Tf 100 700 Td " + hexs("keyboard")[:-1] + b"0007" + hexs("harmonica")[1:] + b" Tj ET")
+PYCID
+cidw=$("$EXE" -e="$WORK/cid_widths.pdf" 2>/dev/null)
+result "Type0 widths looked up by CID with an embedded CMap" $(echo "$cidw" | grep -qF "di Vittorio" && echo 1 || echo 0) "out: ${cidw:0:160}"
+ctrl=$("$EXE" -e="$WORK/ctrl_blank.pdf" 2>/dev/null)
+result "Blank glyph mapped to a control character separates words" $(echo "$ctrl" | grep -qF "keyboard harmonica" && echo 1 || echo 0) "out: ${ctrl:0:160}"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

@@ -271,6 +271,9 @@ static void ComputeBBoxForRange(Params *pParams, size_t start, size_t end)
 	}
 }
 static void FreeFontCacheEntry(FontCacheEntry *e);
+static void FreeUncachedCodeToCID(Params *pParams);
+static void SetCodeToCID(Params *pParams, uint32_t code, uint32_t cid);
+static void ParseCodeToCIDStream(Params *pParams, const unsigned char *pStream, size_t size);
 static int PdfEncryptHexDigitValue(unsigned char c);
 static int IsPdfEncryptHexWhitespace(unsigned char c);
 static int CopyEncryptTokenToBytes(const Token *pToken, unsigned char **ppBytes, size_t *pBytesLen);
@@ -2598,6 +2601,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 	pParams->bReadingStringsFromDecodedStream = 0;
 
 	pParams->paCustomizedFont_CharSet = NULL;
+	pParams->paCodeToCID = NULL;
 
 	pParams->nCurrentFontCodeSpacesNum = 0;
 	pParams->pCodeSpaceRangeArray = NULL;
@@ -3413,6 +3417,8 @@ uscita:
 		free(pParams->pszDirectGsResourceString);
 		pParams->pszDirectGsResourceString = NULL;
 	}
+
+	FreeUncachedCodeToCID(pParams);
 
 	// 1. Clear the cache (which now holds paCustomizedFont_CharSet and sequences)
 	// The current font's arrays: if they are not in the cache (due to a full cache or a parsing failure), we free them here.	FreeUncachedFontArrays(pParams);
@@ -5957,6 +5963,10 @@ double getCurrCharWidth(Params *pParams, wchar_t c, wchar_t cEncoding)
 	}
 	else
 	{
+		// The /W array is indexed by CID: translate the code if the font has its own CMap
+		if (pParams->paCodeToCID != NULL && (uint32_t)cEncoding <= 0xFFFF)
+			cEncoding = (wchar_t)pParams->paCodeToCID[(uint32_t)cEncoding];
+
 		if (pParams->bWisPresent)
 		{
 			if (cEncoding >= pParams->pCurrFontGlyphsWidths->FirstChar && cEncoding < pParams->pCurrFontGlyphsWidths->LastChar)
@@ -6639,6 +6649,11 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 
 		if (!bActualTextCharUsed)
 			finalChar = KangxiToIdeograph(finalChar);
+
+		// Some fonts map their blank glyph to a control character (BEL, for example):
+		// it takes room on the page, so it separates the words like a space does.
+		if (!bActualTextCharUsed && pParams->nCurrentFontSubtype == FONT_SUBTYPE_Type0 && finalChar > 0 && finalChar < 0x20 && finalChar != L'\t' && finalChar != L'\n' && finalChar != L'\r' && dblCurrCharWidth > 0.0)
+			finalChar = L' ';
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SINGLE_CHAR_ENCODING)
 		if (bUnmappedCID && !pParams->bActualTextActive)
@@ -8480,6 +8495,10 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 									{
 										StreamsStack *pFrame = &(pParams->myStreamsStack[pParams->nStreamsStackTop]);
 										pFrame->bXObjNameValid = 1;
+										// Painting a form is an implicit q ... Q: remember the graphics state.
+										pFrame->dsSavedTextState = pParams->dsTextState;
+										pFrame->nSavedCTMStackTop = pParams->nCTM_StackTop;
+										pFrame->dsSavedCTM = pParams->dCTM_Stack[pParams->nCTM_StackTop];
 										pFrame->nXObjRef = nTemp;
 										snprintf(pFrame->szXObjName, sizeof(pFrame->szXObjName), "%s", szName);
 									}
@@ -8913,6 +8932,9 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 				pParams->dCTM_Stack[pParams->nCTM_StackTop].e = pParams->dCTM_Stack[pParams->nCTM_StackTop - 1].e;
 				pParams->dCTM_Stack[pParams->nCTM_StackTop].f = pParams->dCTM_Stack[pParams->nCTM_StackTop - 1].f;
 
+				// The text state parameters belong to the graphics state too.
+				pParams->dsTextStateStack[pParams->nCTM_StackTop] = pParams->dsTextState;
+
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_POSITIONING_STRING_OPERATOR)
 				wprintf(L"\nOPERATOR q:\n");
 				wprintf(L"\tTextState    -> Tc = %f; Tw = %f; Th = %f; Tl = %f; Tfs = %f; Trise = %f\n",
@@ -8948,6 +8970,8 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			break;
 			case T_CONTENT_OP_Q:
 			{
+				if (pParams->nCTM_StackTop > 0)
+					pParams->dsTextState = pParams->dsTextStateStack[pParams->nCTM_StackTop];
 				pParams->nCTM_StackTop--;
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_NUMSTACK)
 				wprintf(L"ManageDecodeContent -> NUM STACK: nNumsStackTop = %d; nCTM_StackTop = %d\n\n", nNumsStackTop, pParams->nCTM_StackTop);
@@ -9163,6 +9187,13 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 		int nFormToEnableRef = pParams->myStreamsStack[pParams->nStreamsStackTop].nXObjRef;
 		char szFormToEnable[128];
 		snprintf(szFormToEnable, sizeof(szFormToEnable), "%s", pParams->myStreamsStack[pParams->nStreamsStackTop].szXObjName);
+		if (bFormToEnable)
+		{
+			StreamsStack *pFrame = &(pParams->myStreamsStack[pParams->nStreamsStackTop]);
+			pParams->dsTextState = pFrame->dsSavedTextState;
+			pParams->nCTM_StackTop = pFrame->nSavedCTMStackTop;
+			pParams->dCTM_Stack[pParams->nCTM_StackTop] = pFrame->dsSavedCTM;
+		}
 		pParams->myStreamsStack[pParams->nStreamsStackTop].bXObjNameValid = 0;
 		pParams->nStreamsStackTop--;
 
@@ -15543,6 +15574,10 @@ int ParseCMapObject(Params *pParams, int objNum)
 			goto uscita;
 		}
 	}
+	else if (STREAM_TYPE_CODE_TO_CID == pParams->bStreamType)
+	{
+		ParseCodeToCIDStream(pParams, pszDecodedStream, DecodedStreamSize);
+	}
 	else // STREAM_TYPE_CMAP
 	{
 		if (!ParseCMapStream(pParams, objNum, pszDecodedStream, DecodedStreamSize))
@@ -15711,6 +15746,7 @@ static void FreeFontCacheEntry(FontCacheEntry *e)
 			free(e->pCodeSpaceRangeArray);
 		if (e->paCustomizedFont_CharSet)
 			free(e->paCustomizedFont_CharSet);
+		free(e->paCodeToCID);
 		if (e->sequences)
 		{
 			for (int j = 0; j < 0x10000; j++)
@@ -15839,6 +15875,7 @@ void SaveFontCache(Params *pParams, int objNum)
 	}
 	e->paCustomizedFont_CharSet = pParams->paCustomizedFont_CharSet;
 	e->sequences = pParams->sequences;
+	e->paCodeToCID = pParams->paCodeToCID;
 	e->nNonNulLSequences = pParams->nNonNulLSequences;
 
 	e->nLastUse = ++pParams->nFontCacheClock;
@@ -15899,6 +15936,7 @@ void RestoreFontCache(Params *pParams, FontCacheEntry *e)
 	// FIRST, let's reset the pointers (ZERO-COPY)
 	pParams->paCustomizedFont_CharSet = e->paCustomizedFont_CharSet;
 	pParams->sequences = e->sequences;
+	pParams->paCodeToCID = e->paCodeToCID;
 	pParams->nNonNulLSequences = e->nNonNulLSequences;
 
 	// THEN we derive pCurrentEncodingArray (which depends on the pointers that have just been restored)
@@ -15930,8 +15968,127 @@ void RestoreFontCache(Params *pParams, FontCacheEntry *e)
 
 // Free the current font's arrays only if they do NOT belong to the cache
 // (cache full, or parsing failed): those in the cache are freed by FreeFontCache.
+// The map belongs to the font cache once the font has been stored there
+static void FreeUncachedCodeToCID(Params *pParams)
+{
+	for (int i = 0; i < pParams->nFontCacheCount; i++)
+	{
+		if (pParams->myFontCache[i]->paCodeToCID == pParams->paCodeToCID)
+		{
+			pParams->paCodeToCID = NULL;
+			return;
+		}
+	}
+	free(pParams->paCodeToCID);
+	pParams->paCodeToCID = NULL;
+}
+
+static void SetCodeToCID(Params *pParams, uint32_t code, uint32_t cid)
+{
+	if (code > 0xFFFF || cid > 0xFFFF)
+		return;
+
+	if (pParams->paCodeToCID == NULL)
+	{
+		pParams->paCodeToCID = (uint16_t *)malloc(0x10000 * sizeof(uint16_t));
+		if (pParams->paCodeToCID == NULL)
+			return;
+		for (uint32_t i = 0; i < 0x10000; i++)
+			pParams->paCodeToCID[i] = (uint16_t)i;
+	}
+	pParams->paCodeToCID[code] = (uint16_t)cid;
+}
+
+// Read the next integer of a CMap entry: either <hex> or decimal
+static int ReadCMapNumber(const unsigned char **pp, const unsigned char *end, uint32_t *pValue)
+{
+	const unsigned char *p = *pp;
+	uint32_t value = 0;
+	int base = 10;
+	int digits = 0;
+
+	while (p < end && isspace(*p))
+		p++;
+
+	if (p < end && *p == '<')
+	{
+		base = 16;
+		p++;
+	}
+
+	for (; p < end && (base == 16 ? isxdigit(*p) : isdigit(*p)); p++, digits++)
+	{
+		uint32_t d = isdigit(*p) ? (uint32_t)(*p - '0') : (uint32_t)(tolower(*p) - 'a' + 10);
+		value = value * base + d;
+	}
+
+	if (base == 16)
+	{
+		if (p >= end || *p != '>')
+			return 0;
+		p++;
+	}
+
+	*pp = p;
+	*pValue = value;
+
+	return digits > 0 && digits <= 8;
+}
+
+// Build the code -> CID map from the cidrange and cidchar sections of an embedded CMap
+static void ParseCodeToCIDStream(Params *pParams, const unsigned char *pStream, size_t size)
+{
+	const unsigned char *end = pStream + size;
+	int mode = 0; // 1 = cidrange, 2 = cidchar
+
+	for (const unsigned char *p = pStream; p < end; p++)
+	{
+		if (end - p >= 13 && memcmp(p, "begincidrange", 13) == 0)
+		{
+			mode = 1;
+			p += 12;
+		}
+		else if (end - p >= 12 && memcmp(p, "begincidchar", 12) == 0)
+		{
+			mode = 2;
+			p += 11;
+		}
+		else if (mode != 0 && *p == '<')
+		{
+			uint32_t lo = 0;
+			uint32_t hi = 0;
+			uint32_t cid = 0;
+			const unsigned char *q = p;
+
+			if (!ReadCMapNumber(&q, end, &lo))
+				continue;
+
+			hi = lo;
+			if (mode == 1 && !ReadCMapNumber(&q, end, &hi))
+				continue;
+
+			if (!ReadCMapNumber(&q, end, &cid))
+				continue;
+
+			if (hi > 0xFFFF)
+				hi = 0xFFFF;
+
+			for (uint32_t code = lo; code <= hi; code++)
+				SetCodeToCID(pParams, code, cid + (code - lo));
+
+			p = q - 1;
+		}
+		else if (*p == 'e' && end - p >= 6 && memcmp(p, "endcid", 6) == 0)
+		{
+			mode = 0;
+		}
+	}
+}
+
 void FreeUncachedFontArrays(Params *pParams)
 {
+	FreeUncachedCodeToCID(pParams);
+
 	if (NULL == pParams->sequences && NULL == pParams->paCustomizedFont_CharSet)
 		return;
 
@@ -22158,6 +22315,14 @@ int contentfontobj(Params *pParams)
 		wprintf(L"\n\n***** EHI!!! UNKNOWN FONT ***** <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n");
 #endif
 		break;
+	}
+
+	// An embedded Encoding CMap maps the character codes to the CIDs used by the /W array
+	if (FONT_SUBTYPE_Type0 == pParams->nCurrentFontSubtype && pParams->nCurrentEncodingObj > 0)
+	{
+		pParams->bStreamType = STREAM_TYPE_CODE_TO_CID;
+		if (!ParseCMapObject(pParams, pParams->nCurrentEncodingObj))
+			return 0;
 	}
 
 	if (FONT_SUBTYPE_Type0 == pParams->nCurrentFontSubtype && pParams->nToUnicodeStreamObjRef <= 0)
@@ -28870,6 +29035,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 	pParams->nDictionaryType = DICTIONARY_TYPE_GENERIC;
 	pParams->bReadingStringsFromDecodedStream = 0;
 	pParams->paCustomizedFont_CharSet = NULL;
+	pParams->paCodeToCID = NULL;
 	pParams->nCurrentFontCodeSpacesNum = 0;
 	pParams->pCodeSpaceRangeArray = NULL;
 	pParams->myPdfTrailer.pIndexArray = NULL;
@@ -29722,6 +29888,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	pParams->nDictionaryType = DICTIONARY_TYPE_GENERIC;
 	pParams->bReadingStringsFromDecodedStream = 0;
 	pParams->paCustomizedFont_CharSet = NULL;
+	pParams->paCodeToCID = NULL;
 	pParams->nCurrentFontCodeSpacesNum = 0;
 	pParams->pCodeSpaceRangeArray = NULL;
 	pParams->myPdfTrailer.pIndexArray = NULL;
@@ -30955,6 +31122,7 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 	pParams->nDictionaryType = DICTIONARY_TYPE_GENERIC;
 	pParams->bReadingStringsFromDecodedStream = 0;
 	pParams->paCustomizedFont_CharSet = NULL;
+	pParams->paCodeToCID = NULL;
 	pParams->nCurrentFontCodeSpacesNum = 0;
 	pParams->pCodeSpaceRangeArray = NULL;
 	pParams->myPdfTrailer.pIndexArray = NULL;

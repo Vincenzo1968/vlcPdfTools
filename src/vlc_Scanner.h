@@ -91,6 +91,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 
 #define STREAM_TYPE_GENERIC 0
 #define STREAM_TYPE_CMAP 1
+#define STREAM_TYPE_CODE_TO_CID 3
 #define STREAM_TYPE_TOUNICODE 2
 
 #define OBJ_TYPE_FREE 0
@@ -447,6 +448,10 @@ typedef struct tagStreamsStack
 	int bXObjNameValid; // the frame is a Form XObject invoked by 'Do': name and object to re-enable at the end
 	char szXObjName[128];
 	int nXObjRef;
+	// Graphics state of the caller, restored when the Form XObject ends
+	TextState dsSavedTextState;
+	TransMatrix dsSavedCTM;
+	int nSavedCTMStackTop;
 } StreamsStack;
 
 typedef struct tagCodeSpaceRange
@@ -565,6 +570,7 @@ typedef struct tagFontCacheEntry
 	wchar_t **sequences;
 	int nNonNulLSequences;
 	unsigned long nLastUse;
+	uint16_t *paCodeToCID; // embedded Encoding CMap: character code -> CID, NULL if not needed
 } FontCacheEntry;
 
 typedef int (*OnUserPasswordCallback)(void *pUser,
@@ -689,6 +695,7 @@ typedef struct tagParams
 	TransMatrix dsRenderingMatrix;
 	TextState dsTextState;
 	TransMatrix dCTM_Stack[1024];
+	TextState dsTextStateStack[1024]; // saved by q and restored by Q, together with the CTM
 	int nCTM_StackTop;
 
 	char szExtArraySizeCurrKeyName[MAX_STRLEN];
@@ -856,7 +863,8 @@ typedef struct tagParams
 	wchar_t *pArrayUnicode;
 
 	// multi-codepoint sequences for CID (for Hindi, Thai compound, etc.)
-	wchar_t **sequences; // array of 0x10000 pointers; sequences[cid] = NULL or string of 1+ wchar t + '\0'
+	wchar_t **sequences;   // array of 0x10000 pointers; sequences[cid] = NULL or string of 1+ wchar t + '\0'
+	uint16_t *paCodeToCID; // embedded Encoding CMap: character code -> CID, NULL if not needed
 
 	wchar_t *pCurrentEncodingArray;
 
