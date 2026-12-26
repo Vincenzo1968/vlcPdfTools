@@ -7133,6 +7133,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 	pParams->dsTextState.Tfs = 12;
 	pParams->dsTextState.Trise = 0;
 	pParams->dsTextState.Tr = 0;
+	pParams->dsTextState.nFontObjNum = 0;
 
 	pParams->bReadingStringsFromDecodedStream = 1;
 
@@ -7152,6 +7153,34 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 	while (pParams->nStreamsStackTop >= 0)
 	{
 	qui_dopo_push:
+
+		// 'Q' and the end of a Form XObject restore the graphics state, font included:
+		// load that font again if another one has been used in the meantime.
+		if (pParams->dsTextState.nFontObjNum > 0 && pParams->dsTextState.nFontObjNum != pParams->nLastParsedFontObjNum)
+		{
+			// The font parser works on the file buffer. The position in the content stream
+			// is in the streams stack and is taken back from there below.
+			pParams->myBlock = pSavedMyBlock;
+			pParams->nMyBlockSize = nSavedMyBlockSize;
+			pParams->bStreamState = 0;
+			pParams->bStringIsDecoded = 0;
+			pParams->bCurrParsingFontIsCIDFont = 0;
+
+			if (!ParseFontObject(pParams, pParams->dsTextState.nFontObjNum))
+			{
+				snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent ParseFontObject while restoring object %d.\n", pParams->dsTextState.nFontObjNum);
+				myShowErrorMessage(pParams, pParams->szError, 1);
+				retValue = 0;
+				goto uscita;
+			}
+
+			pSavedMyBlock = pParams->myBlock;
+			nSavedMyBlockSize = pParams->nMyBlockSize;
+
+			pParams->nLastParsedFontObjNum = pParams->dsTextState.nFontObjNum;
+			pParams->pCurrFontGlyphsWidths = pParams->myObjsTable[pParams->nLastParsedFontObjNum]->pGlyphsWidths;
+			pParams->dCurrFontSpaceWidth = pParams->pCurrFontGlyphsWidths->dFontSpaceWidth;
+		}
 
 		// PEEK STACK
 		pParams->bStreamState = pParams->myStreamsStack[pParams->nStreamsStackTop].bStreamState;
@@ -8657,6 +8686,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 						if (nTemp == pParams->nLastParsedFontObjNum)
 						{
 							// Same font of the last time: the global state is already correct.
+							pParams->dsTextState.nFontObjNum = nTemp;
 							strncpy(szPrevFontResName, szName, len);
 							break; // Get out of the house without doing anything!
 						}
@@ -8693,6 +8723,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 						pParams->myBlock = pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream;
 
 						pParams->nLastParsedFontObjNum = nTemp;
+						pParams->dsTextState.nFontObjNum = nTemp;
 
 						pParams->pCurrFontGlyphsWidths = pParams->myObjsTable[nTemp]->pGlyphsWidths;
 						pParams->dCurrFontSpaceWidth = pParams->pCurrFontGlyphsWidths->dFontSpaceWidth;
@@ -8817,6 +8848,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 							// also the cache of the last parsoned font (otherwise a next
 							// 'Tf' on the same font last time would be wronged.'
 							pParams->nLastParsedFontObjNum = (int)pParams->nCurrentGsObjFontObjNum;
+							pParams->dsTextState.nFontObjNum = pParams->nLastParsedFontObjNum;
 							pParams->pCurrFontGlyphsWidths = pParams->myObjsTable[pParams->nCurrentGsObjFontObjNum]->pGlyphsWidths;
 							pParams->dCurrFontSpaceWidth = pParams->pCurrFontGlyphsWidths->dFontSpaceWidth;
 
@@ -9123,6 +9155,12 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 						pParams->dsLineMatrix.e,
 						pParams->dsLineMatrix.f);
 #endif
+
+				if (pParams->dsTextState.nFontObjNum > 0 && pParams->dsTextState.nFontObjNum != pParams->nLastParsedFontObjNum)
+				{
+					pParams->myStreamsStack[pParams->nStreamsStackTop].blockCurPos = pParams->blockCurPos;
+					goto qui_dopo_push;
+				}
 			}
 			break;
 			case T_CONTENT_OP_BT:
@@ -18590,8 +18628,14 @@ int lengthobj(Params *pParams)
 
 	GetNextTokenLengthObj(pParams);
 
-	if (!matchLengthObj(pParams, T_KW_ENDOBJ, "lengthobj"))
+	// Nothing is read after 'endobj': it can be followed by the xref table, which is not made of tokens
+	// that this scanner knows.
+	if (T_KW_ENDOBJ != pParams->myTokenLengthObj.Type)
+	{
+		snprintf(pParams->szError, 8192, "ERROR lengthobj -> syntax error: expected 'endobj', found token no. %d\n", pParams->myTokenLengthObj.Type);
+		myShowErrorMessage(pParams, pParams->szError, 1);
 		return 0;
+	}
 
 	return 1;
 }
@@ -18628,8 +18672,14 @@ int integer_obj(Params *pParams)
 
 	GetNextTokenLengthObj(pParams);
 
-	if (!matchLengthObj(pParams, T_KW_ENDOBJ, "integer_obj"))
+	// Nothing is read after 'endobj': it can be followed by the xref table, which is not made of tokens
+	// that this scanner knows.
+	if (T_KW_ENDOBJ != pParams->myTokenLengthObj.Type)
+	{
+		snprintf(pParams->szError, 8192, "ERROR integer_obj -> syntax error: expected 'endobj', found token no. %d\n", pParams->myTokenLengthObj.Type);
+		myShowErrorMessage(pParams, pParams->szError, 1);
 		return 0;
+	}
 
 	return 1;
 }

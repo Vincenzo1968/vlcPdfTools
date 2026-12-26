@@ -395,6 +395,7 @@ typedef struct tagTextState
 	double Tfs;
 	double Trise;
 	int Tr;
+	int nFontObjNum; // font selected by 'Tf' or 'gs' (0 = none): the font is part of the graphics state
 } TextState;
 
 typedef struct tagTJStackItem

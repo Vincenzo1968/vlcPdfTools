@@ -1008,6 +1008,69 @@ for t in "inline_cidfont:inline dictionary:CIDFont dictionary inside /Descendant
     result "$label" $(echo "$out" | grep -qF "$expected" && echo 1 || echo 0) "out: ${out:0:160}"
 done
 
+# The font belongs to the graphics state ('Q' restores it), and reading an indirect /Length
+# must not go past its 'endobj' (here the last object before the xref table).
+python3 - "$WORK" <<'PYQ'
+import sys
+
+def build(path, objs):
+    pdf = b"%PDF-1.5\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(path, "wb").write(pdf)
+
+def stream(data):
+    return b"<< /Length %d >>\nstream\n" % len(data) + data + b"\nendstream"
+
+def page(res):
+    return [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << " + res + b" >> >>"]
+
+helv = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+# In the second font every code means 'X'
+tu = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap "
+      b"1 begincodespacerange <00> <ff> endcodespacerange "
+      b"1 beginbfrange <20> <7e> [" + b" <0058>" * 95 + b"] endbfrange endcmap end end")
+other = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 7 0 R >>"
+
+content = b"/F1 10 Tf q /F2 10 Tf BT 100 700 Td (abc) Tj ET Q BT 100 650 Td (restored) Tj ET"
+build(sys.argv[1] + "/q_font.pdf",
+      page(b"/Font << /F1 5 0 R /F2 6 0 R >>") + [stream(content), helv, other, stream(tu)])
+
+# Same thing at the end of a Form XObject
+fdata = b"BT /F2 10 Tf 9 9 Td (abc) Tj ET"
+form = (b"<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F2 6 0 R >> >> /Length %d >>\n"
+        b"stream\n" % len(fdata) + fdata + b"\nendstream")
+build(sys.argv[1] + "/form_font.pdf",
+      page(b"/Font << /F1 5 0 R >> /XObject << /X1 8 0 R >>")
+      + [stream(b"/F1 10 Tf /X1 Do BT 100 650 Td (restored) Tj ET"), helv, other, stream(tu), form])
+
+# ToUnicode stream with an indirect /Length
+cmap = b"<< /Length 8 0 R >>\nstream\n" + tu + b"\nendstream"
+build(sys.argv[1] + "/length_last.pdf",
+      page(b"/Font << /F2 6 0 R >>")
+      + [stream(b"BT /F2 10 Tf 100 700 Td (abc) Tj ET"), helv, other, cmap, b"%d" % len(tu)])
+PYQ
+for t in "q_font:restored:'Q' restores the font" \
+         "form_font:restored:The end of a Form XObject restores the font"; do
+    IFS=: read -r f expected label <<< "$t"
+    out=$("$EXE" -e="$WORK/$f.pdf" 2>/dev/null)
+    result "$label" $(echo "$out" | grep -qF "$expected" && echo 1 || echo 0) "out: ${out:0:160}"
+done
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+out=$("$EXE" -e="$WORK/length_last.pdf" 2>/dev/null)
+result "Indirect /Length in the last object before xref" \
+    $(echo "$out" | grep -qF "XXX" && [ ! -s "$WORK/AAA_vlcpdftools_parsing_errors.txt" ] && echo 1 || echo 0) \
+    "log: $(cat "$WORK/AAA_vlcpdftools_parsing_errors.txt" 2>/dev/null | head -3)"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
