@@ -17,6 +17,6 @@ pkgbase = vlcpdftools
 	depends = glibc
 	optdepends = python: for Python bindings and examples
 	source = vlcpdftools-1.5.2.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/releases/download/v1.5.2/vlcpdftools-1.5.2.tar.gz
-	sha256sums = e1763a20b9588bca0699dbc3b0429b30c3c8cdbd35fd118bb4c2d16f032d1728
+	sha256sums = 980ccb1e8ec4e6628c341520235aa07bf5772909fa467ee5d844a0eb0e2f3c7e
 
 pkgname = vlcpdftools
