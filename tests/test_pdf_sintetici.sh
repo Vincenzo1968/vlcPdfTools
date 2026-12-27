@@ -1171,6 +1171,42 @@ for t in "bad_font:A font that cannot be read skips only its own text" \
 done
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# A simple font used after a composite (CID) font must not be handled as a CID font
+python3 - "$WORK" <<'PYC'
+import sys
+
+content = (b"BT /F2 10 Tf 100 700 Td <0041> Tj ET "
+           b"BT /F1 10 Tf 100 680 Td 2.9 Tc (\\350F) Tj 0 Tc 14.57 0 Td (rancesco) Tj ET")
+tu = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap "
+      b"1 begincodespacerange <0000> <ffff> endcodespacerange "
+      b"1 beginbfchar <0041> <0041> endbfchar endcmap end end")
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H "
+        b"/DescendantFonts [7 0 R] /ToUnicode 8 0 R >>",
+        b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Test "
+        b"/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 600 >>",
+        b"<< /Length %d >>\nstream\n" % len(tu) + tu + b"\nendstream"]
+pdf = b"%PDF-1.5\n"
+offs = []
+for i, o in enumerate(objs, 1):
+    offs.append(len(pdf))
+    pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+xref = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+for off in offs:
+    pdf += b"%010d 00000 n \n" % off
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+open(sys.argv[1] + "/cid_then_simple.pdf", "wb").write(pdf)
+PYC
+out=$("$EXE" -e="$WORK/cid_then_simple.pdf" 2>/dev/null)
+result "A simple font after a CID font keeps the word gap made with Tc" \
+    $(echo "$out" | grep -qF "è Francesco" && echo 1 || echo 0) "out: ${out: -80}"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

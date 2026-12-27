@@ -538,6 +538,7 @@ typedef struct tagFontCacheEntry
 {
 	int objNum;
 	int nCurrentFontSubtype;
+	int nCurrentCIDFontSubtype;
 	int bEncodigArrayAlreadyInit;
 	int bCurrentFontIdentityH;
 	int bCurrentFontHasDirectEncodingArray;

@@ -14023,7 +14023,8 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 	wprintf(L"SubSection %d -> NumberOfEntries = %d, FirstObjNumber = %d\n", nSubSectionNum, nNumberOfEntries, nObjNum);
 #endif
 
-	for (y = 0; y < DecodedStreamSize; y++)
+	// Only whole entries: a damaged stream can end in the middle of one.
+	for (y = 0; y < DecodedStreamSize && (long long)y + pParams->trailerW1 + pParams->trailerW2 + pParams->trailerW3 <= (long long)DecodedStreamSize; y++)
 	{
 		myDecimalValue1 = getDecimalValue(pParams->nThisMachineEndianness, &(pszDecodedStream[y]), pParams->trailerW1);
 
@@ -14240,7 +14241,8 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 		wprintf(L"SubSection %d -> NumberOfEntries = %d, FirstObjNumber = %d\n", nSubSectionNum, nNumberOfEntries, nObjNum);
 #endif
 
-		for (y = 0; y < DecodedStreamSize; y++)
+		// Only whole entries: a damaged stream can end in the middle of one.
+		for (y = 0; y < DecodedStreamSize && (long long)y + pParams->trailerW1 + pParams->trailerW2 + pParams->trailerW3 <= (long long)DecodedStreamSize; y++)
 		{
 			myDecimalValue1 = getDecimalValue(pParams->nThisMachineEndianness, &(pszDecodedStream[y]), pParams->trailerW1);
 
@@ -16164,6 +16166,7 @@ void SaveFontCache(Params *pParams, int objNum)
 	e->objNum = objNum;
 
 	e->nCurrentFontSubtype = pParams->nCurrentFontSubtype;
+	e->nCurrentCIDFontSubtype = pParams->nCurrentCIDFontSubtype;
 	e->bEncodigArrayAlreadyInit = pParams->bEncodigArrayAlreadyInit;
 	e->bCurrentFontHasDirectEncodingArray = pParams->bCurrentFontHasDirectEncodingArray;
 	e->nCurrentEncodingObj = pParams->nCurrentEncodingObj;
@@ -16195,6 +16198,7 @@ void SaveFontCache(Params *pParams, int objNum)
 	e->bCurrParsingFontIsCIDFont = pParams->bCurrParsingFontIsCIDFont;
 	e->bCurrFontSpaceWidthIsZero = pParams->bCurrFontSpaceWidthIsZero;
 	e->nCurrentFontSubtype = pParams->nCurrentFontSubtype;
+	e->nCurrentCIDFontSubtype = pParams->nCurrentCIDFontSubtype;
 	e->bEncodigArrayAlreadyInit = pParams->bEncodigArrayAlreadyInit;
 	e->bCurrentFontIdentityH = pParams->bCurrentFontIdentityH;
 
@@ -16243,6 +16247,7 @@ void SaveFontCache(Params *pParams, int objNum)
 void RestoreFontCache(Params *pParams, FontCacheEntry *e)
 {
 	pParams->nCurrentFontSubtype = e->nCurrentFontSubtype;
+	pParams->nCurrentCIDFontSubtype = e->nCurrentCIDFontSubtype;
 	pParams->bEncodigArrayAlreadyInit = e->bEncodigArrayAlreadyInit;
 	pParams->bCurrentFontHasDirectEncodingArray = e->bCurrentFontHasDirectEncodingArray;
 	pParams->nCurrentEncodingObj = e->nCurrentEncodingObj;
@@ -16539,6 +16544,9 @@ int ParseFontObject(Params *pParams, int objNum)
 
 	pParams->bCurrentFontIdentityH = 0;
 
+	// Set only for composite fonts (0 = not a CID font): a simple font must not inherit it from the previous one.
+	pParams->nCurrentCIDFontSubtype = 0;
+
 	mynumstacklist_Init(&(pParams->myNumStack));
 
 	mynumstacklist_Init(&(pParams->myCurrFontWidthsStack));
@@ -16549,6 +16557,12 @@ int ParseFontObject(Params *pParams, int objNum)
 	{
 		retValue = 0;
 		goto uscita;
+	}
+
+	// A Type0 font is a CID font even when its descendant does not tell which kind.
+	if (FONT_SUBTYPE_Type0 == pParams->nCurrentFontSubtype && 0 == pParams->nCurrentCIDFontSubtype)
+	{
+		pParams->nCurrentCIDFontSubtype = FONT_SUBTYPE_CIDFontType2;
 	}
 
 uscita:
