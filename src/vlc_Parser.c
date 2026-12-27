@@ -19369,7 +19369,9 @@ int resourcesdictionaryitems(Params *pParams)
 			mynumstacklist_Pop(&(pParams->myNumStack), &dNum);
 			iNum = (int)dNum;
 
-			if (DICTIONARY_TYPE_RESOURCES == pParams->nDictionaryType && pParams->nCurrentPageResources < 0)
+			// Not for the entries of /XObject, /Font and /ExtGState: they are not the resources of the page.
+			if (DICTIONARY_TYPE_RESOURCES == pParams->nDictionaryType && pParams->nCurrentPageResources < 0 &&
+				!(pParams->bXObjectKeys || pParams->bFontsKeys || pParams->bGsKeys))
 			{
 				pParams->nCurrentPageResources = iNum;
 				pParams->bXObjectKeys = 0;
