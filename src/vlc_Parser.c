@@ -4535,6 +4535,180 @@ static double GlyphRowTolerance(const vlrbtData_t *d)
 	return 0.1;
 }
 
+// ---------------------------------------------------------------------------------------------
+// MeasureLineSpacing
+//
+// A gap between two glyphs cannot be judged alone: it has to be compared with the other gaps of the
+// same run of text (same line, font and size).
+//  - When the letters are all spaced out (or all tightened) by about the same amount, that amount is
+//    the letter spacing: it is removed from every gap before looking for word boundaries.
+//  - When the letters are set tight and the other gaps are clearly wider (justified lines with
+//    narrow spaces), the word-gap threshold is lowered.
+// ---------------------------------------------------------------------------------------------
+#define SPACING_MIN_GAPS 8
+#define SPACING_MAX_GAPS 512
+
+static int CompareDoubles(const void *pA, const void *pB)
+{
+	double a = *(const double *)pA;
+	double b = *(const double *)pB;
+
+	return (a > b) - (a < b);
+}
+
+static int IsDashChar(wchar_t c)
+{
+	return (c >= 0x2012 && c <= 0x2015) || c == 0x2212;
+}
+
+static int IsSpacingCandidate(const vlrbtData_t *d)
+{
+	return !d->bFromActualText && !d->bWordGapViaTc && d->widthScaled > 0.0 &&
+		   !IsRtlGlyphChar(d->c) && !IS_CJK(d->c) &&
+		   !(d->c >= 0xAC00 && d->c <= 0xD7AF) && !(d->c >= 0x1100 && d->c <= 0x11FF);
+}
+
+static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps, double space)
+{
+	double sorted[SPACING_MAX_GAPS];
+	double median;
+	double tracking = 0.0;
+	double gapScale = 0.0;
+	size_t i;
+	size_t nNear = 0;
+	size_t nTight = 0;
+	size_t nNarrow = 0;
+	size_t nWide = 0;
+	int bAmbiguous = 0;
+	int bHasSpaces = 0;
+
+	if (nGaps < SPACING_MIN_GAPS || space <= 0.0)
+		return;
+
+	memcpy(sorted, gaps, nGaps * sizeof(double));
+	qsort(sorted, nGaps, sizeof(double), CompareDoubles);
+	median = sorted[nGaps / 2];
+
+	for (i = 0; i < nGaps; i++)
+	{
+		if (fabs(gaps[i] - median) <= space * 0.15)
+			nNear++;
+		if (fabs(gaps[i] - median) <= space * 0.08)
+			nTight++;
+	}
+
+	// Letter spacing. A value close to a whole space is not letter spacing: the glyphs are really
+	// apart from each other (e.g. a row of column headers made of single characters).
+	if ((median < -0.12 * space || (median > 0.25 * space && median < 0.75 * space)) &&
+		nNear * 10 >= nGaps * 6)
+	{
+		tracking = median;
+	}
+
+	// Narrow word spaces: the letters are set solid and no gap falls between them and the spaces.
+	if (fabs(median - tracking) <= space * 0.08 && nTight * 100 >= nGaps * 65)
+	{
+		for (i = 0; i < nGaps; i++)
+		{
+			double g = gaps[i] - median;
+
+			if (g > space * 0.20 && g <= space * 0.36)
+				bAmbiguous = 1;
+			else if (g > space * 0.36 && g <= space * 0.55)
+				nNarrow++;
+			else if (g > space * 0.55)
+				nWide++;
+			if (run[i]->c == L' ')
+				bHasSpaces = 1;
+		}
+		// Narrow spaces are the rule of their run: a slightly wider gap among many normal spaces
+		// is a kerning (e.g. inside a logo or around a dash).
+		if (!bAmbiguous && !bHasSpaces && nNarrow >= nWide)
+			gapScale = 0.72; // from half a space to 0.36 spaces
+	}
+
+	// run[i + 1] is the glyph that follows gaps[i]
+	for (i = 0; i < nGaps; i++)
+	{
+		run[i + 1]->fTracking = (float)tracking;
+		run[i + 1]->fGapScale = (IsDashChar(run[i]->c) || IsDashChar(run[i + 1]->c)) ? 0.0f : (float)gapScale;
+	}
+}
+
+static void MeasureLineSpacing(Params *pParams)
+{
+	size_t n = (size_t)pParams->myRedBlackTree.count;
+	size_t i;
+	size_t nGaps = 0;
+	double space = 0.0;
+	double gaps[SPACING_MAX_GAPS];
+	vlrbtData_t *run[SPACING_MAX_GAPS + 1];
+	vlrbtKey_t *pPrevKey = NULL;
+	vlrbtData_t *pPrev = NULL;
+
+	if (n <= SPACING_MIN_GAPS || n > 4000000)
+		return;
+
+	vlrbtTreeNode **nodes = (vlrbtTreeNode **)malloc(n * sizeof(vlrbtTreeNode *));
+	if (NULL == nodes)
+		return;
+
+	pParams->pGlyphNodes = nodes;
+	pParams->nGlyphNodes = 0;
+	pfnVlRbtOnTraverse savedFunc = pParams->myRedBlackTree.pOnTraverseFunc;
+	vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), VlRbtCollectGlyphNode);
+	vlrbtTraverseInOrder(&(pParams->myRedBlackTree));
+	vlrbtSetOnTraverseFunc(&(pParams->myRedBlackTree), savedFunc);
+	n = pParams->nGlyphNodes;
+	pParams->pGlyphNodes = NULL;
+	pParams->nGlyphNodes = 0;
+
+	for (i = 0; i < n; i++)
+	{
+		vlrbtKey_t *k = (vlrbtKey_t *)nodes[i]->pKey;
+		vlrbtData_t *d = (vlrbtData_t *)nodes[i]->pData;
+		double sp = fabs(d->currFontSpaceWidthScaled) * ((d->spaceScaleX > 0.0) ? d->spaceScaleX : 1.0);
+		double gap = 0.0;
+		int bContinues = 0;
+
+		if (d->bSkip)
+			continue;
+
+		if (NULL != pPrev && IsSpacingCandidate(d) && nGaps < SPACING_MAX_GAPS &&
+			fabs(k->row - pPrevKey->row) < 0.5 && k->col >= pPrevKey->col &&
+			d->Tfs == pPrev->Tfs && d->Tc == pPrev->Tc && d->currFontObjRef == pPrev->currFontObjRef)
+		{
+			gap = k->col - pPrev->xCoordNext;
+			// a much wider gap separates two columns or two cells
+			bContinues = (space > 0.0 && gap > -space && gap < space * 6.0);
+		}
+
+		if (bContinues)
+		{
+			gaps[nGaps++] = gap;
+			run[nGaps] = d;
+		}
+		else
+		{
+			ApplyLineSpacing(run, gaps, nGaps, space);
+			nGaps = 0;
+			run[0] = d;
+			space = sp;
+		}
+
+		if (IsSpacingCandidate(d))
+		{
+			pPrev = d;
+			pPrevKey = k;
+		}
+		else
+			pPrev = NULL;
+	}
+	ApplyLineSpacing(run, gaps, nGaps, space);
+
+	free(nodes);
+}
+
 static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 {
 	size_t n = (size_t)pParams->myRedBlackTree.count;
@@ -5743,6 +5917,10 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	if (pMyData->spaceScaleX > 0.0)
 		sogliaSpazio *= pMyData->spaceScaleX;
 
+	// see MeasureLineSpacing
+	if (pMyData->fGapScale > 0.0f)
+		sogliaSpazio *= pMyData->fGapScale;
+
 	double rowDiff = pMyKey->row - prevRow;
 	if (rowDiff < 0)
 		rowDiff = -rowDiff;
@@ -5844,6 +6022,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 						xDiff = sogliaSpazio * 1.01;
 				}
 			}
+
+			xDiff -= pMyData->fTracking;
 		}
 	}
 	else
@@ -6946,6 +7126,8 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeData.Tc = pParams->dsTextState.Tc;
 			pParams->myRedBlackTreeData.bWordGapViaTc = 0;
 			pParams->myRedBlackTreeData.bSkip = 0;
+			pParams->myRedBlackTreeData.fTracking = 0.0f;
+			pParams->myRedBlackTreeData.fGapScale = 0.0f;
 			pParams->myRedBlackTreeData.bFirstGlyphOfString = (0 == i && 3 != pParams->dsTextState.Tr && 0 == strcmp(szOpName, "Tj") && NULL == wmemchr(pszString, L' ', lenString)) ? 1 : 0;
 			pParams->myRedBlackTreeData.nStringLen = (lenString > 255) ? 255 : (uint8_t)lenString;
 			if (i >= 1 && lenString >= 2 && lenString <= 4 && 0 == pParams->nCurrentCIDFontSubtype && 0 == strcmp(szOpName, "Tj") &&
@@ -10091,6 +10273,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 		}
 
 		NormalizeGlyphOrder(pParams, (SORT_GLYPHS_BY_ROW != pParams->nSortGlyphs && !pParams->bLayout) ? 1 : 0);
+		MeasureLineSpacing(pParams);
 		vlrbtTraverseInOrder(&(pParams->myRedBlackTree));
 		if (pParams->bLayout && NULL != pParams->pLayoutGlyphs)
 		{

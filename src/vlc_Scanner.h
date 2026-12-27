@@ -528,6 +528,8 @@ typedef struct tag_vlrbtData
 	uint8_t bSkip; // glyph discarded by NormalizeGlyphOrder (blank placeholder covered by another glyph)
 	uint8_t bFirstGlyphOfString;
 	uint8_t nStringLen;
+	float fTracking; // letter spacing of the run of text this glyph belongs to (device units, 0 = none)
+	float fGapScale; // factor for the word-gap threshold (0 = unchanged)
 } vlrbtData_t;
 
 typedef struct tagFontCacheEntry

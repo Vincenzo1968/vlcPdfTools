@@ -1071,6 +1071,55 @@ result "Indirect /Length in the last object before xref" \
     $(echo "$out" | grep -qF "XXX" && [ ! -s "$WORK/AAA_vlcpdftools_parsing_errors.txt" ] && echo 1 || echo 0) \
     "log: $(cat "$WORK/AAA_vlcpdftools_parsing_errors.txt" 2>/dev/null | head -3)"
 
+# Word gaps are judged against the other gaps of the same line (narrow spaces, letter spacing)
+python3 - "$WORK" <<'PYS'
+import sys
+
+def build(path, content):
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
+    pdf = b"%PDF-1.5\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(path, "wb").write(pdf)
+
+def line(tc, parts):
+    return b"BT /F1 10 Tf %s Tc 100 700 Td [%s] TJ ET" % (tc, parts)
+
+def spread(words, inside, between):
+    return (b" %d " % between).join((b" %d " % inside).join(b"(%c)" % ch for ch in w) for w in words)
+
+build(sys.argv[1] + "/gap_narrow.pdf",
+      line(b"0", b"(Buongiorno,) -120 (Vergine!) -120 (La) -120 (prima)"))
+build(sys.argv[1] + "/gap_tight.pdf",
+      line(b"0", spread([b"Buongiorno", b"Vergine"], 90, -60)))
+build(sys.argv[1] + "/gap_loose.pdf",
+      line(b"0", spread([b"Satire", b"sendung"], -160, -500)))
+build(sys.argv[1] + "/gap_kern.pdf",
+      line(b"0", b"(The) -300 (idea) -300 (of) -300 (pdf) -120 (TeX) -300 (users)"))
+build(sys.argv[1] + "/gap_cells.pdf",
+      line(b"0", spread([b"ABCDEFGHIJ"], -278, -278)))
+PYS
+for t in "gap_narrow:Buongiorno, Vergine! La prima:Narrow word spaces on a justified line" \
+         "gap_tight:Buongiorno Vergine:Word spaces with tightened letters" \
+         "gap_loose:Satire sendung:Spaced-out letters stay in their words" \
+         "gap_kern:of pdfTeX users:A single kerning gap does not split a word" \
+         "gap_cells:A B C D E F G H I J:Single characters set apart are not letter spacing"; do
+    IFS=: read -r f expected label <<< "$t"
+    out=$("$EXE" -e="$WORK/$f.pdf" 2>/dev/null)
+    result "$label" $(echo "$out" | grep -qF "$expected" && echo 1 || echo 0) "out: ${out: -80}"
+done
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
