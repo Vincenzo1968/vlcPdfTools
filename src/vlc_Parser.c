@@ -6072,9 +6072,9 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SINGLE_CHAR_COORD3)
-	wprintf(L"[%lc](row = %f; col = %f; ord = %d); width = [%f Scaled %f]; nextXCoord = %f\n", pMyData->c, pMyKey->row, pMyKey->col, pMyKey->ord, pMyData->width, pMyData->widthScaled, pMyKey->col + pMyData->widthScaled);
+	wprintf(L"[%lc](row = %f; col = %f; ord = %d); widthScaled = %f; nextXCoord = %f\n", pMyData->c, pMyKey->row, pMyKey->col, pMyKey->ord, pMyData->widthScaled, pMyKey->col + pMyData->widthScaled);
 	wprintf(L"\tdFontSpaceWidth = [%f; Scaled = %f]; currFontSpaceWidth = %f; prevFontSpaceWidth = %f; FontSize = %f\n", dFontSpaceWidth, dFontSpaceWidthScaled, dFontSpaceWidthCurr, dFontSpaceWidthPrev, pMyData->Tfs);
-	wprintf(L"\tAverage Width =[%f Scaled %f]; MaxWidth = [%f Scaled %f]; 'm' Width = [%f Scaled %f]; 'M' Width = [%f Scaled %f]\n", pMyData->avgWidth, pMyData->avgWidthScaled, pMyData->maxWidth, pMyData->maxWidthScaled, pMyData->currFontLmWidth, pMyData->currFontLmWidthScaled, pMyData->currFontUmWidth, pMyData->currFontUmWidthScaled);
+	wprintf(L"\tAverage Width (scaled) = %f; 'M' Width (scaled) = %f\n", pMyData->avgWidthScaled, pMyData->currFontUmWidthScaled);
 	wprintf(L"\txDiff = %f; pMyKey->col = %f; prevXCoordNext = %f\n", xDiff, pMyKey->col, prevXCoordNext);
 #endif
 
@@ -6403,9 +6403,8 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 	double dblCurrCharWidth;
 
 	double avgWidth, avgWidthScaled;
-	double maxWidth, maxWidthScaled;
+	double maxWidth;
 	double fontSpaceWidth, fontSpaceWidthScaled;
-	double fontLmWidth, fontLmWidthScaled;
 	double fontUmWidth, fontUmWidthScaled;
 
 	size_t i = 0;
@@ -6620,7 +6619,6 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 	avgWidth = pParams->pCurrFontGlyphsWidths->AvgWidth;
 	maxWidth = pParams->pCurrFontGlyphsWidths->MaxWidth;
 	fontSpaceWidth = pParams->pCurrFontGlyphsWidths->dFontSpaceWidth;
-	fontLmWidth = pParams->pCurrFontGlyphsWidths->dFontLmWidth;
 	fontUmWidth = pParams->pCurrFontGlyphsWidths->dFontUmWidth;
 
 	if (fontSpaceWidth <= 0.0)
@@ -6969,9 +6967,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 		if (pParams->dsTextState.Tfs != 1.0)
 		{
 			avgWidthScaled = (avgWidth * pParams->dsTextState.Tfs + pParams->dsTextState.Tc + pParams->dsTextState.Tw) * pParams->dsTextState.Th;
-			maxWidthScaled = (maxWidth * pParams->dsTextState.Tfs + pParams->dsTextState.Tc + pParams->dsTextState.Tw) * pParams->dsTextState.Th;
 			fontSpaceWidthScaled = (fontSpaceWidth * pParams->dsTextState.Tfs + pParams->dsTextState.Tc + pParams->dsTextState.Tw) * pParams->dsTextState.Th;
-			fontLmWidthScaled = (fontLmWidth * pParams->dsTextState.Tfs + pParams->dsTextState.Tc + pParams->dsTextState.Tw) * pParams->dsTextState.Th;
 			fontUmWidthScaled = (fontUmWidth * pParams->dsTextState.Tfs + pParams->dsTextState.Tc + pParams->dsTextState.Tw) * pParams->dsTextState.Th;
 
 			{
@@ -6988,9 +6984,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 		else
 		{
 			avgWidthScaled = avgWidth * pParams->dsRenderingMatrix.a;
-			maxWidthScaled = maxWidth * pParams->dsRenderingMatrix.a;
 			fontSpaceWidthScaled = fontSpaceWidth * pParams->dsRenderingMatrix.a;
-			fontLmWidthScaled = fontLmWidth * pParams->dsRenderingMatrix.a;
 			fontUmWidthScaled = fontUmWidth * pParams->dsRenderingMatrix.a;
 
 			xCoordNext = pParams->dsRenderingMatrix.e + (Tx * pParams->dsRenderingMatrix.a);
@@ -7056,7 +7050,6 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			double keyRow = yCoordCurrent;
 			double keyCol = xCoordCurrent;
 			double keyNextCol = xCoordNext;
-			double keyNextRow = yCoordNext;
 
 			/* Text running vertically (rotated by 90 or 270 degrees: side credits, barcodes, margin notes).
 			 * The glyphs are put in the tree in the frame of the text itself: the position along the line
@@ -7084,7 +7077,6 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 						keyRow = -10000.0 + xCoordCurrent;
 					}
 					keyNextCol = keyCol + devAdvance;
-					keyNextRow = keyRow;
 					pParams->myRedBlackTreeData.widthScaled = devAdvance;
 				}
 				else if (rb != 0.0 && fabs(rb) > 0.02 * fabs(ra) && thTfs != 0.0)
@@ -7096,7 +7088,6 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 					keyCol = (ra * xCoordCurrent + rb * yCoordCurrent) / lenR;
 					keyRow = -10000.0 + (-rb * xCoordCurrent + ra * yCoordCurrent) / lenR;
 					keyNextCol = keyCol + devAdvance;
-					keyNextRow = keyRow;
 					pParams->myRedBlackTreeData.widthScaled = devAdvance;
 				}
 			}
@@ -7106,9 +7097,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			pParams->myRedBlackTreeKey.ord++;
 			pParams->myRedBlackTreeData.c = finalChar;
 			pParams->myRedBlackTreeData.bFromActualText = bActualTextCharUsed ? 1 : 0;
-			pParams->myRedBlackTreeData.currFontSpaceWidth = fontSpaceWidth;
 			pParams->myRedBlackTreeData.currFontSpaceWidthScaled = fontSpaceWidthScaled;
-			pParams->myRedBlackTreeData.width = dblCurrCharWidth;
 			if (keyCol == xCoordCurrent && keyRow == yCoordCurrent)
 			{
 				double thTfs = fabs(pParams->dsTextState.Tfs * pParams->dsTextState.Th);
@@ -7127,16 +7116,9 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 			}
 			pParams->myRedBlackTreeData.fEmSize = (float)hypot(pParams->dsRenderingMatrix.c, pParams->dsRenderingMatrix.d);
 			pParams->myRedBlackTreeData.xCoordNext = keyNextCol;
-			pParams->myRedBlackTreeData.yCoordNext = keyNextRow;
 			pParams->myRedBlackTreeData.nCurrentFontSubtype = pParams->nCurrentFontSubtype;
 			pParams->myRedBlackTreeData.nCurrentCIDFontSubtype = pParams->nCurrentCIDFontSubtype;
-			pParams->myRedBlackTreeData.avgWidth = avgWidth;
 			pParams->myRedBlackTreeData.avgWidthScaled = avgWidthScaled;
-			pParams->myRedBlackTreeData.maxWidth = maxWidth;
-			pParams->myRedBlackTreeData.maxWidthScaled = maxWidthScaled;
-			pParams->myRedBlackTreeData.currFontLmWidth = fontLmWidth;
-			pParams->myRedBlackTreeData.currFontLmWidthScaled = fontLmWidthScaled;
-			pParams->myRedBlackTreeData.currFontUmWidth = fontUmWidth;
 			pParams->myRedBlackTreeData.currFontUmWidthScaled = fontUmWidthScaled;
 			pParams->myRedBlackTreeData.currFontObjRef = pParams->nCurrentParsingFontObjNum;
 			pParams->myRedBlackTreeData.Tc = pParams->dsTextState.Tc;
@@ -7154,9 +7136,6 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 				   ((pszString[0] == L'a' || pszString[0] == L'A' || pszString[0] == L'e' || pszString[0] == L'E' || pszString[0] == L'D') &&
 					((pszString[1] >= L'0' && pszString[1] <= L'9') || (pszString[1] >= L'A' && pszString[1] <= L'Z')))))))
 				pParams->myRedBlackTreeData.bWordGapViaTc = (2 == lenString) ? 1 : 2; // 2: strings of 3-4 glyphs, not between two capitals (I R A N)
-			pParams->myRedBlackTreeData.Tw = pParams->dsTextState.Tw;
-			pParams->myRedBlackTreeData.Th = pParams->dsTextState.Th;
-			pParams->myRedBlackTreeData.Tl = pParams->dsTextState.Tl;
 			pParams->myRedBlackTreeData.Tfs = pParams->dsTextState.Tfs;
 			pParams->myRedBlackTreeData.Trise = pParams->dsTextState.Trise;
 
@@ -10232,8 +10211,6 @@ int ManageContent(Params *pParams, int nPageNumber)
 
 	pParams->cLastChar = L' ';
 	pParams->cLastCharEncoding = 0;
-
-	pParams->myRedBlackTreeData.pCurrentNode = NULL;
 
 	pParams->myRedBlackTreeKey.ord = 0;
 

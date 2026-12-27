@@ -419,11 +419,11 @@ typedef struct tagPdfObjsTableItem
 										   // which contain content(stream) of the page.
 	// Only for font objects:
 	GlyphsWidths *pGlyphsWidths;
-	uint8_t bFontUnreadable; // the font object could not be read: do not try again
 	unsigned char *pszDirectFontResourceString;
 	uint32_t lenDirectFontResourceString;
 	unsigned char *pszDirectGsResourceString;
 	uint32_t lenDirectGsResourceString;
+	uint8_t bFontUnreadable; // the font object could not be read: do not try again (last: fits in the padding)
 } PdfObjsTableItem;
 
 typedef struct tagPage
@@ -490,38 +490,27 @@ typedef struct tag_vlrbtKey
 
 typedef struct tag_vlrbtData
 {
+	// One of these is kept for every glyph of a page: only what is read later belongs here.
+	// Fields are ordered by size to avoid padding.
 	ParametersPtr pParams;
-	vlrbtTreeNode *pCurrentNode;
 
 	double xCoordNext;
-	double yCoordNext;
 
 	wchar_t c;
 	uint32_t currFontObjRef;
 
-	float width;
 	float widthScaled;
-	float currFontSpaceWidth;
 	float currFontSpaceWidthScaled;
-
-	float avgWidth;
 	float avgWidthScaled;
-	float maxWidth;
-	float maxWidthScaled;
-
-	float currFontLmWidth;
-	float currFontLmWidthScaled;
-	float currFontUmWidth;
 	float currFontUmWidthScaled;
-	double spaceScaleX; /* device units per text-space unit when Tfs != 1 (1.0 otherwise): scales the word-gap thresholds */
+	float spaceScaleX; /* device units per text-space unit when Tfs != 1 (1.0 otherwise): scales the word-gap thresholds */
 
 	float Tc;
-	float Tw;
-	float Th;
-	float Tl;
 	float Tfs;
 	float Trise;
-	float fEmSize; // font size on the page (Tfs scaled by the text and transformation matrices)
+	float fEmSize;	 // font size on the page (Tfs scaled by the text and transformation matrices)
+	float fTracking; // letter spacing of the run of text this glyph belongs to (device units, 0 = none)
+	float fGapScale; // factor for the word-gap threshold (0 = unchanged)
 
 	int16_t nCurrentFontSubtype;
 	int16_t nCurrentCIDFontSubtype;
@@ -530,8 +519,6 @@ typedef struct tag_vlrbtData
 	uint8_t bSkip; // glyph discarded by NormalizeGlyphOrder (blank placeholder covered by another glyph)
 	uint8_t bFirstGlyphOfString;
 	uint8_t nStringLen;
-	float fTracking; // letter spacing of the run of text this glyph belongs to (device units, 0 = none)
-	float fGapScale; // factor for the word-gap threshold (0 = unchanged)
 } vlrbtData_t;
 
 typedef struct tagFontCacheEntry
