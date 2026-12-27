@@ -1125,6 +1125,52 @@ for t in "gap_narrow:Buongiorno, Vergine! La prima:Narrow word spaces on a justi
     result "$label" $(echo "$out" | grep -qF "$expected" && echo 1 || echo 0) "out: ${out: -80}"
 done
 
+# A font object that cannot be read skips only its own text, not the whole page
+python3 - "$WORK" <<'PYF'
+import sys
+
+def build(path, content, badfont):
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources "
+            b"<< /Font << /F1 5 0 R /F2 6 0 R >> /ExtGState << /G1 7 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            badfont,
+            b"<< /Type /ExtGState /Font [6 0 R 10] >>"]
+    pdf = b"%PDF-1.5\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(path, "wb").write(pdf)
+
+bad = b"<< /Type /Font /Subtype ] ) >>"
+
+def text(y, font, words):
+    return b"BT /%s 10 Tf 100 %d Td (%s) Tj ET " % (font, y, words)
+
+build(sys.argv[1] + "/bad_font.pdf",
+      text(700, b"F1", b"before") + text(680, b"F2", b"hidden") + text(660, b"F1", b"between")
+      + text(640, b"F2", b"hidden") + text(620, b"F1", b"after"), bad)
+# same font selected by 'gs', and restored by 'Q'
+build(sys.argv[1] + "/bad_font_gs.pdf",
+      text(700, b"F1", b"before") + b"/F1 10 Tf q /G1 gs BT 100 680 Td (hidden) Tj ET Q "
+      + b"BT 100 660 Td (between) Tj ET " + text(620, b"F1", b"after"), bad)
+PYF
+for t in "bad_font:A font that cannot be read skips only its own text" \
+         "bad_font_gs:Same with the font selected by 'gs'"; do
+    IFS=: read -r f label <<< "$t"
+    out=$("$EXE" -e="$WORK/$f.pdf" 2>/dev/null)
+    result "$label" $(echo "$out" | grep -qF "before" && echo "$out" | grep -qF "between" && echo "$out" | grep -qF "after" && ! echo "$out" | grep -qF "hidden" && echo 1 || echo 0) "out: ${out: -80}"
+done
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

@@ -419,6 +419,7 @@ typedef struct tagPdfObjsTableItem
 										   // which contain content(stream) of the page.
 	// Only for font objects:
 	GlyphsWidths *pGlyphsWidths;
+	uint8_t bFontUnreadable; // the font object could not be read: do not try again
 	unsigned char *pszDirectFontResourceString;
 	uint32_t lenDirectFontResourceString;
 	unsigned char *pszDirectGsResourceString;

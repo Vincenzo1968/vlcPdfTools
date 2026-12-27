@@ -2318,6 +2318,7 @@ calcoli:
 		myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
 		myintqueuelist_Init(&(pParams->myObjsTable[k]->queueContentsObjRefs));
 		pParams->myObjsTable[k]->pGlyphsWidths = NULL;
+		pParams->myObjsTable[k]->bFontUnreadable = 0;
 		pParams->myObjsTable[k]->pszDirectFontResourceString = NULL;
 		pParams->myObjsTable[k]->lenDirectFontResourceString = 0;
 		pParams->myObjsTable[k]->pszDirectGsResourceString = NULL;
@@ -2968,6 +2969,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 				myobjreflist_Init(&(pParams->myObjsTable[k]->myGsRefList));
 
 				pParams->myObjsTable[k]->pGlyphsWidths = NULL;
+				pParams->myObjsTable[k]->bFontUnreadable = 0;
 				pParams->myObjsTable[k]->pszDirectFontResourceString = NULL;
 				pParams->myObjsTable[k]->lenDirectFontResourceString = 0;
 				pParams->myObjsTable[k]->pszDirectGsResourceString = NULL;
@@ -7217,6 +7219,53 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 	return 1;
 }
 
+// ---------------------------------------------------------------------------------------------
+// LoadContentFont
+//
+// Makes objNum the font of the text that follows. A font object that cannot be read does not stop
+// the page: the warning is given once, the object is remembered and pCurrFontGlyphsWidths stays NULL,
+// so that only the text shown with that font is skipped.
+// Returns 0 only when the work cannot go on (no more memory for the file buffer).
+// ---------------------------------------------------------------------------------------------
+static int LoadContentFont(Params *pParams, int objNum)
+{
+	PdfObjsTableItem *pItem = NULL;
+
+	pParams->pCurrFontGlyphsWidths = NULL;
+	pParams->dCurrFontSpaceWidth = 0.0;
+
+	if (objNum > 0 && objNum < pParams->myPdfTrailer.Size)
+	{
+		pItem = pParams->myObjsTable[objNum];
+	}
+
+	if (NULL != pItem && pItem->bFontUnreadable)
+	{
+		return 1;
+	}
+
+	pParams->bCurrParsingFontIsCIDFont = 0;
+
+	if (ParseFontObject(pParams, objNum) && NULL != pItem && NULL != pItem->pGlyphsWidths)
+	{
+		pParams->pCurrFontGlyphsWidths = pItem->pGlyphsWidths;
+		pParams->dCurrFontSpaceWidth = pItem->pGlyphsWidths->dFontSpaceWidth;
+		return 1;
+	}
+
+	pParams->bParsingFontObj = 0; // still set when the object could not even be loaded
+
+	if (NULL != pItem)
+	{
+		pItem->bFontUnreadable = 1;
+	}
+
+	myReportWarning(pParams, "WARNING: page %d: font object %d 0 R cannot be read, the text that uses it is skipped.\n",
+					pParams->nCurrentPageNum, objNum);
+
+	return (NULL != pParams->myBlock);
+}
+
 int ManageDecodedContentText(Params *pParams, int nPageNumber)
 {
 	typedef struct tagActualTextMarkedContentFrame
@@ -7360,12 +7409,9 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			pParams->nMyBlockSize = nSavedMyBlockSize;
 			pParams->bStreamState = 0;
 			pParams->bStringIsDecoded = 0;
-			pParams->bCurrParsingFontIsCIDFont = 0;
 
-			if (!ParseFontObject(pParams, pParams->dsTextState.nFontObjNum))
+			if (!LoadContentFont(pParams, pParams->dsTextState.nFontObjNum))
 			{
-				snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent ParseFontObject while restoring object %d.\n", pParams->dsTextState.nFontObjNum);
-				myShowErrorMessage(pParams, pParams->szError, 1);
 				retValue = 0;
 				goto uscita;
 			}
@@ -7374,8 +7420,6 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			nSavedMyBlockSize = pParams->nMyBlockSize;
 
 			pParams->nLastParsedFontObjNum = pParams->dsTextState.nFontObjNum;
-			pParams->pCurrFontGlyphsWidths = pParams->myObjsTable[pParams->nLastParsedFontObjNum]->pGlyphsWidths;
-			pParams->dCurrFontSpaceWidth = pParams->pCurrFontGlyphsWidths->dFontSpaceWidth;
 		}
 
 		// PEEK STACK
@@ -8894,22 +8938,8 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 						pParams->myBlock = pSavedMyBlock;
 						pParams->nMyBlockSize = nSavedMyBlockSize;
 
-						pParams->bCurrParsingFontIsCIDFont = 0;
-
-						if (!ParseFontObject(pParams, nTemp))
+						if (!LoadContentFont(pParams, nTemp))
 						{
-							snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent ParseFontObject.\n");
-							myShowErrorMessage(pParams, pParams->szError, 1);
-
-							snprintf(pParams->szError, 8192, "\n***** HERE IS THE WRONG OBJECT:\n");
-							myShowErrorMessage(pParams, pParams->szError, 1);
-
-							{
-								if (NULL != pParams->fpErrors)
-									PrintThisObject(pParams, nTemp, 0, 0, pParams->fpErrors);
-							}
-							snprintf(pParams->szError, 8192, "\n***** END OF WRONG OBJECT:\n");
-							myShowErrorMessage(pParams, pParams->szError, 1);
 							retValue = 0;
 							goto uscita;
 						}
@@ -8921,9 +8951,6 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 						pParams->nLastParsedFontObjNum = nTemp;
 						pParams->dsTextState.nFontObjNum = nTemp;
 
-						pParams->pCurrFontGlyphsWidths = pParams->myObjsTable[nTemp]->pGlyphsWidths;
-						pParams->dCurrFontSpaceWidth = pParams->pCurrFontGlyphsWidths->dFontSpaceWidth;
-
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ManageContent_FN) || defined(MYDEBUG_PRINT_ON_ManageContent_FN_ShowFontSelected) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 						wprintf(L"\tFONT %d 0 R -> dCurrFontSpaceWidth -> %f; FontSize = %f\n", nTemp, pParams->dCurrFontSpaceWidth, pParams->dsTextState.Tfs);
 						wprintf(L"\tTextState      -> Tc = %f; Tw = %f; Th = %f; Tl = %f; Tfs = %f; Trise = %f\n",
@@ -8934,14 +8961,17 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 								pParams->dsTextState.Tfs,
 								pParams->dsTextState.Trise);
 
-						wprintf(L"\tFirstChar = %d; LastChar = %d; WidthsArraySize = %d; MissingWidth = %f; AvgWidth = %f; MaxWidth = %f; DW = %f\n\n",
-								pParams->pCurrFontGlyphsWidths->FirstChar,
-								pParams->pCurrFontGlyphsWidths->LastChar,
-								pParams->pCurrFontGlyphsWidths->WidthsArraySize,
-								pParams->pCurrFontGlyphsWidths->MissingWidth,
-								pParams->pCurrFontGlyphsWidths->AvgWidth,
-								pParams->pCurrFontGlyphsWidths->MaxWidth,
-								pParams->pCurrFontGlyphsWidths->DW);
+						if (NULL != pParams->pCurrFontGlyphsWidths)
+						{
+							wprintf(L"\tFirstChar = %d; LastChar = %d; WidthsArraySize = %d; MissingWidth = %f; AvgWidth = %f; MaxWidth = %f; DW = %f\n\n",
+									pParams->pCurrFontGlyphsWidths->FirstChar,
+									pParams->pCurrFontGlyphsWidths->LastChar,
+									pParams->pCurrFontGlyphsWidths->WidthsArraySize,
+									pParams->pCurrFontGlyphsWidths->MissingWidth,
+									pParams->pCurrFontGlyphsWidths->AvgWidth,
+									pParams->pCurrFontGlyphsWidths->MaxWidth,
+									pParams->pCurrFontGlyphsWidths->DW);
+						}
 #endif
 
 						pParams->bStreamState = pParams->myStreamsStack[pParams->nStreamsStackTop].bStreamState;
@@ -9020,21 +9050,8 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 						{
 							pParams->dsTextState.Tfs = pParams->dCurrentGsObjFontSize;
 
-							pParams->bCurrParsingFontIsCIDFont = 0;
-							if (!ParseFontObject(pParams, pParams->nCurrentGsObjFontObjNum))
+							if (!LoadContentFont(pParams, (int)pParams->nCurrentGsObjFontObjNum))
 							{
-								snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent ParseFontObject.\n");
-								myShowErrorMessage(pParams, pParams->szError, 1);
-
-								snprintf(pParams->szError, 8192, "\n***** HERE IS THE WRONG OBJECT:\n");
-								myShowErrorMessage(pParams, pParams->szError, 1);
-
-								{
-									if (NULL != pParams->fpErrors)
-										PrintThisObject(pParams, nTemp, 0, 0, pParams->fpErrors);
-								}
-								snprintf(pParams->szError, 8192, "\n***** END OF WRONG OBJECT:\n");
-								myShowErrorMessage(pParams, pParams->szError, 1);
 								retValue = 0;
 								goto uscita;
 							}
@@ -9045,8 +9062,6 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 							// 'Tf' on the same font last time would be wronged.'
 							pParams->nLastParsedFontObjNum = (int)pParams->nCurrentGsObjFontObjNum;
 							pParams->dsTextState.nFontObjNum = pParams->nLastParsedFontObjNum;
-							pParams->pCurrFontGlyphsWidths = pParams->myObjsTable[pParams->nCurrentGsObjFontObjNum]->pGlyphsWidths;
-							pParams->dCurrFontSpaceWidth = pParams->pCurrFontGlyphsWidths->dFontSpaceWidth;
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ManageContent_FN) || defined(MYDEBUG_PRINT_ON_ManageContent_FN_ShowGsSelected) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 							wprintf(L"\tFONT %d 0 R -> dCurrFontSpaceWidth -> %f; FontSize = %f\n", (int)pParams->nCurrentGsObjFontObjNum, pParams->dCurrFontSpaceWidth, pParams->dsTextState.Tfs);
@@ -9057,14 +9072,17 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 									pParams->dsTextState.Tl,
 									pParams->dsTextState.Tfs,
 									pParams->dsTextState.Trise);
-							wprintf(L"\tFirstChar = %d; LastChar = %d; WidthsArraySize = %d; MissingWidth = %f; AvgWidth = %f; MaxWidth = %f; DW = %f\n\n",
-									pParams->pCurrFontGlyphsWidths->FirstChar,
-									pParams->pCurrFontGlyphsWidths->LastChar,
-									pParams->pCurrFontGlyphsWidths->WidthsArraySize,
-									pParams->pCurrFontGlyphsWidths->MissingWidth,
-									pParams->pCurrFontGlyphsWidths->AvgWidth,
-									pParams->pCurrFontGlyphsWidths->MaxWidth,
-									pParams->pCurrFontGlyphsWidths->DW);
+							if (NULL != pParams->pCurrFontGlyphsWidths)
+							{
+								wprintf(L"\tFirstChar = %d; LastChar = %d; WidthsArraySize = %d; MissingWidth = %f; AvgWidth = %f; MaxWidth = %f; DW = %f\n\n",
+										pParams->pCurrFontGlyphsWidths->FirstChar,
+										pParams->pCurrFontGlyphsWidths->LastChar,
+										pParams->pCurrFontGlyphsWidths->WidthsArraySize,
+										pParams->pCurrFontGlyphsWidths->MissingWidth,
+										pParams->pCurrFontGlyphsWidths->AvgWidth,
+										pParams->pCurrFontGlyphsWidths->MaxWidth,
+										pParams->pCurrFontGlyphsWidths->DW);
+							}
 #endif
 						}
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ManageContent_FN) || defined(MYDEBUG_PRINT_ON_ManageContent_FN_ShowGsSelected) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
