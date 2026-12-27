@@ -520,6 +520,7 @@ typedef struct tag_vlrbtData
 	float Tl;
 	float Tfs;
 	float Trise;
+	float fEmSize; // font size on the page (Tfs scaled by the text and transformation matrices)
 
 	int16_t nCurrentFontSubtype;
 	int16_t nCurrentCIDFontSubtype;

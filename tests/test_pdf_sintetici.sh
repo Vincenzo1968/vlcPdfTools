@@ -1109,12 +1109,17 @@ build(sys.argv[1] + "/gap_kern.pdf",
       line(b"0", b"(The) -300 (idea) -300 (of) -300 (pdf) -120 (TeX) -300 (users)"))
 build(sys.argv[1] + "/gap_cells.pdf",
       line(b"0", spread([b"ABCDEFGHIJ"], -278, -278)))
+# Font size set in the text matrix ("1 Tf"): superscripts stay on their line
+build(sys.argv[1] + "/sup_matrix.pdf",
+      b"BT /F1 1 Tf 10 0 0 10 100 700 Tm (Protocol n) Tj 6.5 0 0 6.5 145.02 703 Tm (o) Tj "
+      b"10 0 0 10 148.63 700 Tm ( 14) Tj 10 0 0 10 100 688 Tm (next line) Tj ET")
 PYS
 for t in "gap_narrow:Buongiorno, Vergine! La prima:Narrow word spaces on a justified line" \
          "gap_tight:Buongiorno Vergine:Word spaces with tightened letters" \
          "gap_loose:Satire sendung:Spaced-out letters stay in their words" \
          "gap_kern:of pdfTeX users:A single kerning gap does not split a word" \
-         "gap_cells:A B C D E F G H I J:Single characters set apart are not letter spacing"; do
+         "gap_cells:A B C D E F G H I J:Single characters set apart are not letter spacing" \
+         "sup_matrix:Protocol no 14:Superscript with the font size in the text matrix"; do
     IFS=: read -r f expected label <<< "$t"
     out=$("$EXE" -e="$WORK/$f.pdf" 2>/dev/null)
     result "$label" $(echo "$out" | grep -qF "$expected" && echo 1 || echo 0) "out: ${out: -80}"

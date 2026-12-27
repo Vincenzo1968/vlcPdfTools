@@ -5949,13 +5949,26 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		/* Vero apice/pedice: o c'e' un salto di font size tipografico (tra 55% e 92%, escludendo
 		   i capilettera/drop-cap dove minTfs <= 0.50 * maxTfs), oppure cambia Trise */
 		int bIsScriptSize = (maxTfs > 0.0 && minTfs > (maxTfs * 0.501) && minTfs <= (maxTfs * 0.92));
+
+		// Many producers write "/F1 1 Tf" and put the real size in the text matrix, so Tfs is the same
+		// for the base text and for the superscript: compare the sizes on the page as well.
+		double prevEm = pMyDataPredecessor->fEmSize;
+		double currEm = pMyData->fEmSize;
+		double maxEm = (prevEm > currEm) ? prevEm : currEm;
+		double minEm = (prevEm < currEm) ? prevEm : currEm;
+
+		if (maxEm > 0.0 && minEm > (maxEm * 0.501) && minEm <= (maxEm * 0.92))
+		{
+			bIsScriptSize = 1;
+		}
+
 		int bHasTriseShift = (pMyData->Trise != pMyDataPredecessor->Trise);
 
 		if ((bIsScriptSize || bHasTriseShift) &&
 			pMyKey->col >= (prevXCoordNext - 1.0) &&
 			(pMyKey->col - prevXCoordNext) < (dFontSpaceWidth * 1.5))
 		{
-			double subSupTol = maxTfs * 0.55;
+			double subSupTol = ((maxEm > maxTfs) ? maxEm : maxTfs) * 0.55;
 			if (subSupTol > lineTol)
 				lineTol = subSupTol;
 		}
@@ -7110,6 +7123,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 					sS = 1.0;
 				pParams->myRedBlackTreeData.spaceScaleX = (sS > 0.0) ? sS : 1.0;
 			}
+			pParams->myRedBlackTreeData.fEmSize = (float)hypot(pParams->dsRenderingMatrix.c, pParams->dsRenderingMatrix.d);
 			pParams->myRedBlackTreeData.xCoordNext = keyNextCol;
 			pParams->myRedBlackTreeData.yCoordNext = keyNextRow;
 			pParams->myRedBlackTreeData.nCurrentFontSubtype = pParams->nCurrentFontSubtype;
