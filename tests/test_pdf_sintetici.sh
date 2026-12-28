@@ -1242,6 +1242,69 @@ result "Forms nested through an indirect /Resources dictionary are read" \
     $(echo "$out" | grep -qF "nested form text" && echo 1 || echo 0) "out: ${out: -80}"
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# Word space made by a large Tc on a two-glyph string, in a CID font (Irish Examiner)
+python3 - "$WORK" <<'PYN'
+import sys
+
+def stream(data):
+    return b"<< /Length %d >>\nstream\n" % len(data) + data + b"\nendstream"
+
+def hexs(t):
+    return "".join("%04X" % ord(c) for c in t)
+
+content = ("BT /F1 10 Tf 100 700 Td <%s> Tj 10 0 Td 2.2 Tc <%s> Tj 12.2 0 Td 0 Tc <%s> Tj ET\n"
+           "BT /F1 10 Tf 100 680 Td <%s> Tj 5 0 Td 1.4 Tc <%s> Tj ET\n"
+           "BT /F1 10 Tf 60 660 Td <%s> Tj ET\n") % (hexs("th"), hexs("el"), hexs("ife"), hexs("C"), hexs("OM"), hexs("next"))
+cmap = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap "
+        b"1 begincodespacerange <0000> <FFFF> endcodespacerange "
+        b"1 beginbfrange <0020> <007E> <0020> endbfrange "
+        b"endcmap end end")
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        stream(content.encode()),
+        b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 7 0 R >>",
+        b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Test /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500 >>",
+        stream(cmap)]
+pdf = b"%PDF-1.5\n"
+offs = []
+for i, o in enumerate(objs, 1):
+    offs.append(len(pdf))
+    pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+xref = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+for off in offs:
+    pdf += b"%010d 00000 n \n" % off
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+open(sys.argv[1] + "/cid_tc_space.pdf", "wb").write(pdf)
+
+content = "BT /F1 10 Tf 100 700 Td (i) Tj 6 0 Td 3 Tc (l6) Tj ET\nBT /F1 10 Tf 60 680 Td 0 Tc (agosto) Tj ET\n"
+objs[3] = stream(content.encode())
+objs[4] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"
+objs = objs[:5]
+pdf = b"%PDF-1.5\n"
+offs = []
+for i, o in enumerate(objs, 1):
+    offs.append(len(pdf))
+    pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+xref = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+for off in offs:
+    pdf += b"%010d 00000 n \n" % off
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+open(sys.argv[1] + "/tc_space_eol.pdf", "wb").write(pdf)
+PYN
+out=$("$EXE" -e="$WORK/cid_tc_space.pdf" 2>/dev/null)
+result "CID font: the large Tc of a two-glyph string is a word space" \
+    $(echo "$out" | grep -qF "the life" && echo 1 || echo 0) "out: ${out: -80}"
+result "CID font: no space added inside a word at the end of a line" \
+    $(echo "$out" | grep -qF "COM" && echo 1 || echo 0) "out: ${out: -80}"
+out=$("$EXE" -e="$WORK/tc_space_eol.pdf" 2>/dev/null)
+result "Simple font: the Tc word space is kept at the end of a line" \
+    $(echo "$out" | grep -qF "il 6" && echo 1 || echo 0) "out: ${out: -80}"
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
