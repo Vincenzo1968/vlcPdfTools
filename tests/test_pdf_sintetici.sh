@@ -1401,6 +1401,46 @@ result "Short Hebrew glyph names (/lamed /tav /qof)" \
     $(echo "$out" | grep -qF "ל" && echo "$out" | grep -qF "ת" && echo "$out" | grep -qF "ק" && echo 1 || echo 0) "out: ${out: -40}"
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# Baseline-shifted glyphs: snapped into a line only when the line has a hole for them
+python3 - "$WORK" <<'PYN'
+import sys
+
+def save(name, content):
+    widths = b" ".join(b"500" for c in range(32, 125))
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+            b"<< /Type /Font /Subtype /TrueType /BaseFont /Test /Encoding /WinAnsiEncoding "
+            b"/FirstChar 32 /LastChar 124 /Widths [" + widths + b"] >>"]
+    pdf = b"%PDF-1.5\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(sys.argv[1] + "/" + name, "wb").write(pdf)
+
+# "TEX" logo: the lowered E fills a hole between T and X
+save("snap_logo.pdf", b"BT /F1 10 Tf 1 0 0 1 100 700 Tm (The T) Tj "
+     b"1 0 0 1 123.5 697.8 Tm (E) Tj 1 0 0 1 127.5 700 Tm (X logo) Tj ET")
+# the bar ends the first line; the second one, just below, runs under it
+save("snap_bar.pdf", b"BT /F1 10 Tf 1 0 0 1 100 700 Tm (FIRST TITLE) Tj "
+     b"1 0 0 1 160 700.4 Tm (|) Tj 1 0 0 1 100 698.6 Tm (second line of small text) Tj ET")
+PYN
+out=$("$EXE" -e="$WORK/snap_logo.pdf" 2>/dev/null)
+result "Lowered glyph fills its hole (TeX logo)" \
+    $(echo "$out" | grep -qF "The TEX logo" && echo 1 || echo 0) "out: ${out: -60}"
+out=$("$EXE" -e="$WORK/snap_bar.pdf" 2>/dev/null)
+result "Glyph is not moved into a line without a hole" \
+    $(echo "$out" | grep -qF "FIRST TITLE |" && echo 1 || echo 0) "out: ${out: -80}"
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

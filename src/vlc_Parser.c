@@ -4780,6 +4780,61 @@ static double GetGlyphEmSize(const vlrbtData_t *d)
 	return em;
 }
 
+// True when every group of adjacent glyphs of the band [first, last) fills a hole of the host line:
+// a neighbour close on each side and no glyph of the line under it.
+static int FillHolesOfLine(const GlyphRef *refs, size_t first, size_t last, size_t hostFirst, size_t hostLast, double hostEm)
+{
+	size_t s = first;
+	while (s < last)
+	{
+		double minX = refs[s].k->col;
+		double maxX = minX + refs[s].d->widthScaled;
+		size_t e = s + 1;
+		int bLeft = 0;
+		int bRight = 0;
+
+		while (e < last && refs[e].k->col <= maxX + 0.25 * hostEm)
+		{
+			if (refs[e].k->col + refs[e].d->widthScaled > maxX)
+				maxX = refs[e].k->col + refs[e].d->widthScaled;
+			e++;
+		}
+
+		// Only western glyphs are checked: blanks and the marks of other scripts often sit far
+		// from their neighbours or over them.
+		int bCheck = 0;
+		for (size_t i = s; i < e; i++)
+		{
+			wint_t c = (wint_t)refs[i].d->c;
+			if (!iswspace(c) && (c < 0x0590 || (c >= 0x2000 && c <= 0x20CF) || (c >= 0xFB00 && c <= 0xFB06)))
+				bCheck = 1;
+		}
+		if (!bCheck)
+		{
+			s = e;
+			continue;
+		}
+
+		for (size_t i = hostFirst; i < hostLast; i++)
+		{
+			double x0 = refs[i].k->col;
+			double x1 = x0 + refs[i].d->widthScaled;
+			double common = ((x1 < maxX) ? x1 : maxX) - ((x0 > minX) ? x0 : minX);
+			double smaller = (refs[i].d->widthScaled < maxX - minX) ? refs[i].d->widthScaled : maxX - minX;
+			if (common > 0.7 * smaller)
+				return 0;
+			if (x0 < minX && x1 >= minX - hostEm)
+				bLeft = 1;
+			if (x1 > maxX && x0 <= maxX + hostEm)
+				bRight = 1;
+		}
+		if (!bLeft || !bRight)
+			return 0;
+		s = e;
+	}
+	return 1;
+}
+
 // Realigns isolated glyphs/short runs (e.g. a styled ampersand with a shifted baseline)
 // that vertically overlap a contiguous line and fall horizontally inside its span.
 static int SnapInterleavedGlyphsToLines(vlrbtTreeNode **nodes, size_t n)
@@ -4910,7 +4965,9 @@ static int SnapInterleavedGlyphsToLines(vlrbtTreeNode **nodes, size_t n)
 			double overlap = ovTop - ovBot;
 			double minEm = (isoEm < hostEm) ? isoEm : hostEm;
 
-			if (minEm > 0.0 && overlap >= 0.50 * minEm)
+			// otherwise the glyphs belong to another line
+			if (minEm > 0.0 && overlap >= 0.50 * minEm &&
+				FillHolesOfLine(refs, bStart[b], bEnd[b], bStart[h], bEnd[h], hostEm))
 			{
 				for (i = bStart[b]; i < bEnd[b]; i++)
 				{
