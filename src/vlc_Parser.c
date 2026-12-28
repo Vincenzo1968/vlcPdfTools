@@ -4757,6 +4757,176 @@ static void MeasureLineSpacing(Params *pParams)
 	free(nodes);
 }
 
+static int CmpGlyphRefRowDesc(const void *pA, const void *pB)
+{
+	const GlyphRef *a = (const GlyphRef *)pA;
+	const GlyphRef *b = (const GlyphRef *)pB;
+	if (a->k->row > b->k->row)
+		return -1;
+	if (a->k->row < b->k->row)
+		return 1;
+	return CmpGlyphRefCol(pA, pB);
+}
+
+static double GetGlyphEmSize(const vlrbtData_t *d)
+{
+	double em = (double)d->fEmSize;
+	if (em <= 1.0)
+		em = (double)d->Tfs;
+	if (em <= 1.0 && d->currFontUmWidthScaled > 0.0)
+		em = (double)d->currFontUmWidthScaled * 1.25;
+	if (em <= 1.0)
+		em = 10.0;
+	return em;
+}
+
+// Realigns isolated glyphs/short runs (e.g. a styled ampersand with a shifted baseline)
+// that vertically overlap a contiguous line and fall horizontally inside its span.
+static int SnapInterleavedGlyphsToLines(vlrbtTreeNode **nodes, size_t n)
+{
+	size_t i;
+	int bAnySnapped = 0;
+	GlyphRef *refs = (GlyphRef *)malloc(n * sizeof(GlyphRef));
+	if (NULL == refs)
+		return 0;
+
+	size_t nRefs = 0;
+	for (i = 0; i < n; i++)
+	{
+		vlrbtKey_t *k = (vlrbtKey_t *)nodes[i]->pKey;
+		vlrbtData_t *d = (vlrbtData_t *)nodes[i]->pData;
+		if (k->row <= -5000.0 || d->bSkip || d->bFromActualText || IsRtlGlyphChar(d->c))
+			continue;
+		refs[nRefs].k = k;
+		refs[nRefs].d = d;
+		refs[nRefs].seq = i;
+		nRefs++;
+	}
+
+	if (nRefs < 3)
+	{
+		free(refs);
+		return 0;
+	}
+
+	qsort(refs, nRefs, sizeof(GlyphRef), CmpGlyphRefRowDesc);
+
+	size_t bStart[512];
+	size_t bEnd[512];
+	size_t nBands = 0;
+	size_t g0 = 0;
+	while (g0 < nRefs && nBands < 512)
+	{
+		size_t g1 = g0 + 1;
+		while (g1 < nRefs && fabs(refs[g1].k->row - refs[g0].k->row) <= 0.15)
+			g1++;
+		bStart[nBands] = g0;
+		bEnd[nBands] = g1;
+		nBands++;
+		g0 = g1;
+	}
+
+	for (size_t b = 0; b < nBands; b++)
+	{
+		size_t cnt = bEnd[b] - bStart[b];
+		if (cnt == 0 || cnt > 2)
+			continue;
+
+		// Do not snap isolated CJK punctuation/characters
+		int bSkipIso = 0;
+		for (i = bStart[b]; i < bEnd[b]; i++)
+		{
+			wchar_t ch = refs[i].d->c;
+			if (IS_CJK(ch) || (ch >= 0xAC00 && ch <= 0xD7AF) || (ch >= 0x3000 && ch <= 0x303F) || (ch >= 0xFF00 && ch <= 0xFFEF))
+				bSkipIso = 1;
+		}
+		if (bSkipIso)
+			continue;
+
+		double isoMinX = refs[bStart[b]].k->col;
+		double isoMaxX = refs[bStart[b]].k->col + refs[bStart[b]].d->widthScaled;
+		double isoRow = refs[bStart[b]].k->row;
+		double isoEm = GetGlyphEmSize(refs[bStart[b]].d);
+		for (i = bStart[b] + 1; i < bEnd[b]; i++)
+		{
+			double x0 = refs[i].k->col;
+			double x1 = x0 + refs[i].d->widthScaled;
+			double em = GetGlyphEmSize(refs[i].d);
+			if (x0 < isoMinX)
+				isoMinX = x0;
+			if (x1 > isoMaxX)
+				isoMaxX = x1;
+			if (em > isoEm)
+				isoEm = em;
+		}
+
+		size_t lo = (b >= 2) ? (b - 2) : 0;
+		size_t hi = (b + 2 < nBands) ? (b + 2) : (nBands - 1);
+		for (size_t h = lo; h <= hi; h++)
+		{
+			if (h == b || (bEnd[h] - bStart[h]) < 4)
+				continue;
+
+			double hostRow = refs[bStart[h]].k->row;
+			double hostEm = GetGlyphEmSize(refs[bStart[h]].d);
+			double hostMinX = refs[bStart[h]].k->col;
+			double hostMaxX = hostMinX + refs[bStart[h]].d->widthScaled;
+			int bHasColumnGap = 0;
+
+			for (i = bStart[h] + 1; i < bEnd[h]; i++)
+			{
+				double prevEnd = refs[i - 1].k->col + refs[i - 1].d->widthScaled;
+				double x0 = refs[i].k->col;
+				double x1 = x0 + refs[i].d->widthScaled;
+				double em = GetGlyphEmSize(refs[i].d);
+				if (x0 - prevEnd > 3.0 * hostEm)
+					bHasColumnGap = 1;
+				if (x0 < hostMinX)
+					hostMinX = x0;
+				if (x1 > hostMaxX)
+					hostMaxX = x1;
+				if (em > hostEm)
+					hostEm = em;
+			}
+
+			// Ignore multi-column bands spanning across column gutters
+			if (bHasColumnGap)
+				continue;
+
+			// Must fall strictly inside the horizontal span of the host line
+			if (isoMinX <= hostMinX || isoMaxX >= hostMaxX)
+				continue;
+
+			double maxEm = (isoEm > hostEm) ? isoEm : hostEm;
+			if (fabs(hostRow - isoRow) > 0.65 * maxEm)
+				continue;
+
+			double yMin1 = isoRow - 0.2 * isoEm;
+			double yMax1 = isoRow + 0.8 * isoEm;
+			double yMin2 = hostRow - 0.2 * hostEm;
+			double yMax2 = hostRow + 0.8 * hostEm;
+			double ovTop = (yMax1 < yMax2) ? yMax1 : yMax2;
+			double ovBot = (yMin1 > yMin2) ? yMin1 : yMin2;
+			double overlap = ovTop - ovBot;
+			double minEm = (isoEm < hostEm) ? isoEm : hostEm;
+
+			if (minEm > 0.0 && overlap >= 0.50 * minEm)
+			{
+				for (i = bStart[b]; i < bEnd[b]; i++)
+				{
+					refs[i].k->row = hostRow;
+					refs[i].d->fGapScale = -1.0f; // marker: snapped into host line
+				}
+				bAnySnapped = 1;
+				break;
+			}
+		}
+	}
+
+	free(refs);
+	return bAnySnapped;
+}
+
 static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 {
 	size_t n = (size_t)pParams->myRedBlackTree.count;
@@ -4828,6 +4998,9 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 		i = last;
 	}
 
+	// ---- 1b) snap isolated baseline-shifted glyphs (e.g. styled ampersands) into host lines
+	int bSnappedToLine = SnapInterleavedGlyphsToLines(nodes, n);
+
 	// ---- 2) scattered lines
 	if (bReorder)
 	{
@@ -4877,9 +5050,20 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 						if (kp->col - kc->col > 2.0 * w)
 							nBackJumps++;
 					}
+					int bRowHasSnapped = 0;
+					for (i = s; i < e; i++)
+					{
+						vlrbtData_t *di = (vlrbtData_t *)nodes[i]->pData;
+						if (di->fGapScale < 0.0f)
+						{
+							di->fGapScale = 0.0f;
+							bRowHasSnapped = 1;
+						}
+					}
+
 					// A single backward move is the end of a line (hyphen, page number...) written after the
 					// text; a scattered line, written out of order, has more of them.
-					if (nBackJumps >= 2)
+					if (nBackJumps >= 2 || (bRowHasSnapped && nBackJumps >= 1))
 						bScattered = 1;
 
 					if (bScattered)
@@ -4927,6 +5111,27 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 					}
 				}
 				s = e;
+			}
+			free(run);
+		}
+	}
+
+	else if (bSnappedToLine)
+	{
+		GlyphRef *run = (GlyphRef *)malloc(n * sizeof(GlyphRef));
+		if (NULL != run)
+		{
+			for (i = 0; i < n; i++)
+			{
+				run[i].k = (vlrbtKey_t *)nodes[i]->pKey;
+				run[i].d = (vlrbtData_t *)nodes[i]->pData;
+				run[i].seq = i;
+			}
+			qsort(run, n, sizeof(GlyphRef), CmpGlyphRefRowDesc);
+			for (i = 0; i < n; i++)
+			{
+				nodes[i]->pKey = run[i].k;
+				nodes[i]->pData = run[i].d;
 			}
 			free(run);
 		}
@@ -6166,6 +6371,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			pMyData->pParams->TextLength++;
 		}
 		else if ((xDiff > sogliaSpazio ||
+				  (pMyData->c == L'&' && iswalnum((wint_t)prevChar) && xDiff > GetGlyphEmSize(pMyData) * 0.08) ||
 				  ((prevChar == 0x25CF || prevChar == 0x2022 || prevChar == 0x25A0 || prevChar == 0x25AA ||
 					prevChar == 0x25B6 || prevChar == 0x25B8 || prevChar == 0x25C6) &&
 				   xDiff >= pMyData->Tfs * 0.07) ||
