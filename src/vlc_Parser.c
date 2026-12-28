@@ -4570,7 +4570,7 @@ static int IsSpacingCandidate(const vlrbtData_t *d)
 		   !(d->c >= 0xAC00 && d->c <= 0xD7AF) && !(d->c >= 0x1100 && d->c <= 0x11FF);
 }
 
-static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps, double space)
+static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps, double space, int bHadOverlap)
 {
 	double sorted[SPACING_MAX_GAPS];
 	double median;
@@ -4584,12 +4584,44 @@ static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps
 	int bAmbiguous = 0;
 	int bHasSpaces = 0;
 
-	if (nGaps < SPACING_MIN_GAPS || space <= 0.0)
+	if (nGaps < SPACING_MIN_GAPS)
+		return;
+
+	double effSpace = (space > 0.0) ? space : (run[0]->fEmSize * 0.25);
+	if (effSpace <= 0.0)
 		return;
 
 	memcpy(sorted, gaps, nGaps * sizeof(double));
 	qsort(sorted, nGaps, sizeof(double), CompareDoubles);
 	median = sorted[nGaps / 2];
+
+	double maxGap = sorted[nGaps - 1];
+	double wideTracking = 0.0;
+	if (nGaps >= 8 && median >= 0.65 * effSpace && median < 3.5 * effSpace && maxGap > median + 0.55 * effSpace)
+	{
+		double iqr = sorted[(nGaps * 3) / 4] - sorted[nGaps / 4];
+		int bAllAlpha = 1;
+		for (i = 0; i <= nGaps; i++)
+		{
+			if (!iswalpha((wint_t)run[i]->c))
+			{
+				bAllAlpha = 0;
+				break;
+			}
+		}
+		if (bAllAlpha && iqr <= 0.75 * effSpace && maxGap > sorted[(nGaps * 3) / 4] + 0.45 * effSpace)
+			wideTracking = sorted[(nGaps * 3) / 4];
+	}
+
+	if (space <= 0.0 || bHadOverlap)
+	{
+		if (wideTracking > 0.0)
+		{
+			for (i = 0; i < nGaps; i++)
+				run[i + 1]->fTracking = (float)wideTracking;
+		}
+		return;
+	}
 
 	for (i = 0; i < nGaps; i++)
 	{
@@ -4599,12 +4631,14 @@ static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps
 			nTight++;
 	}
 
-	double maxGap = sorted[nGaps - 1];
 	// Letter spacing. A value close to a whole space is not letter spacing unless a long run
-	// of tracked letters is also broken by a noticeably wider word space (e.g. W A T E R F R O N T  R E T R E A T).
-	if ((median < -0.12 * space ||
-		 (median > 0.25 * space && (median < 0.75 * space || (nGaps >= 8 && median < 1.35 * space && maxGap > median + 0.45 * space)))) &&
-		nNear * 10 >= nGaps * 6)
+	// of tracked alphabetic letters is also broken by a wider word space (e.g. W A T E R F R O N T  R E T R E A T).
+	if (wideTracking > 0.0)
+	{
+		tracking = wideTracking;
+	}
+	else if (run[0]->currFontSpaceWidthScaled != 0.0 &&
+			 (median < -0.12 * space || (median > 0.25 * space && median < 0.75 * space)) && nNear * 10 >= nGaps * 6)
 	{
 		tracking = median;
 	}
@@ -4644,6 +4678,7 @@ static void MeasureLineSpacing(Params *pParams)
 	size_t n = (size_t)pParams->myRedBlackTree.count;
 	size_t i;
 	size_t nGaps = 0;
+	int bHadOverlap = 0;
 	double space = 0.0;
 	double gaps[SPACING_MAX_GAPS];
 	vlrbtData_t *run[SPACING_MAX_GAPS + 1];
@@ -4678,15 +4713,23 @@ static void MeasureLineSpacing(Params *pParams)
 		if (d->bSkip)
 			continue;
 
+		// Skip duplicate glyphs drawn at the exact same position (e.g. faux-bold fill + stroke)
+		if (NULL != pPrev && d->c == pPrev->c &&
+			fabs(k->row - pPrevKey->row) < 1e-3 && fabs(k->col - pPrevKey->col) < 1e-3)
+		{
+			bHadOverlap = 1;
+			continue;
+		}
+
 		if (NULL != pPrev && IsSpacingCandidate(d) && nGaps < SPACING_MAX_GAPS &&
 			fabs(k->row - pPrevKey->row) < 0.5 && k->col >= pPrevKey->col &&
 			d->Tfs == pPrev->Tfs && d->Tc == pPrev->Tc && d->currFontObjRef == pPrev->currFontObjRef)
 		{
+			double effSpace = (space > 0.0) ? space : (d->fEmSize * 0.25);
 			gap = k->col - pPrev->xCoordNext;
 			// a much wider gap separates two columns or two cells
-			bContinues = (space > 0.0 && gap > -space && gap < space * 6.0);
+			bContinues = (effSpace > 0.0 && gap > -effSpace && gap < effSpace * 6.0);
 		}
-
 		if (bContinues)
 		{
 			gaps[nGaps++] = gap;
@@ -4694,8 +4737,9 @@ static void MeasureLineSpacing(Params *pParams)
 		}
 		else
 		{
-			ApplyLineSpacing(run, gaps, nGaps, space);
+			ApplyLineSpacing(run, gaps, nGaps, space, bHadOverlap);
 			nGaps = 0;
+			bHadOverlap = 0;
 			run[0] = d;
 			space = sp;
 		}
@@ -4708,7 +4752,7 @@ static void MeasureLineSpacing(Params *pParams)
 		else
 			pPrev = NULL;
 	}
-	ApplyLineSpacing(run, gaps, nGaps, space);
+	ApplyLineSpacing(run, gaps, nGaps, space, bHadOverlap);
 
 	free(nodes);
 }
