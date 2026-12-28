@@ -5891,7 +5891,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		// Guard against subset fonts declaring an abnormally tiny space glyph width
 		// (e.g. 60/1000 em), which otherwise causes narrow-column justification tracking
 		// to split words into fragments.
-		double minWesternSpace = pMyData->Tfs * 0.055;
+		// A space under 0.05 em (tight negative Tc included) is no measure: ask a little more of a gap.
+		double minWesternSpace = pMyData->Tfs * ((dFontSpaceWidth > 0.0 && dFontSpaceWidth < pMyData->Tfs * 0.05) ? 0.07 : 0.055);
 		if (sogliaSpazio < minWesternSpace)
 			sogliaSpazio = minWesternSpace;
 
