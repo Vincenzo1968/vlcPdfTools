@@ -1305,6 +1305,42 @@ result "Simple font: the Tc word space is kept at the end of a line" \
     $(echo "$out" | grep -qF "il 6" && echo 1 || echo 0) "out: ${out: -80}"
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# Blank glyph (CID 3) left out of the ToUnicode CMap of a subset font (Folha de S.Paulo)
+python3 - "$WORK" <<'PYN'
+import sys
+
+def stream(data):
+    return b"<< /Length %d >>\nstream\n" % len(data) + data + b"\nendstream"
+
+cmap = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap "
+        b"1 begincodespacerange <0000> <FFFF> endcodespacerange "
+        b"2 beginbfchar <0010> <0055> <0011> <004D> endbfchar "
+        b"endcmap end end")
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        stream(b"BT /F1 10 Tf 100 700 Td <001000110003001000110003> Tj <00100011> Tj ET"),
+        b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 7 0 R >>",
+        b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Test /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 600 /W [3 [200]] >>",
+        stream(cmap)]
+pdf = b"%PDF-1.5\n"
+offs = []
+for i, o in enumerate(objs, 1):
+    offs.append(len(pdf))
+    pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+xref = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+for off in offs:
+    pdf += b"%010d 00000 n \n" % off
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+open(sys.argv[1] + "/cid_blank.pdf", "wb").write(pdf)
+PYN
+out=$("$EXE" -e="$WORK/cid_blank.pdf" 2>/dev/null)
+result "CID font: an unmapped narrow CID 3 is a space" \
+    $(echo "$out" | grep -qF "UM UM UM" && echo 1 || echo 0) "out: ${out: -80}"
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

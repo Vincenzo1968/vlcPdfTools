@@ -4752,8 +4752,8 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 			vlrbtData_t *dl = (vlrbtData_t *)nodes[last]->pData;
 			vlrbtKey_t *kn = (vlrbtKey_t *)nodes[last + 1]->pKey;
 			double tc = (dl->Tc < 0.0) ? -dl->Tc : dl->Tc;
-			// In a CID font, at the end of a line the column of the next glyph says nothing: keep
-			// the space only before a one-letter lowercase word, not inside "A3" or "COM".
+			// At the end of a line the column of the next glyph says nothing: a simple font keeps the
+			// space; a CID font only before a one-letter lowercase word, not inside "A3" or "COM".
 			int bOtherLine = fabs(kn->row - kl->row) > 0.5 * dl->fEmSize;
 			if (bOtherLine ? (0 == dl->nCurrentCIDFontSubtype || iswlower((wint_t)dl->c)) : kn->col - (kl->col + dl->widthScaled) < -0.5 * tc)
 				bKeep = 1;
@@ -6907,6 +6907,11 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 		// Some fonts map their blank glyph to a control character (BEL, for example):
 		// it takes room on the page, so it separates the words like a space does.
 		if (!bActualTextCharUsed && pParams->nCurrentFontSubtype == FONT_SUBTYPE_Type0 && finalChar > 0 && finalChar < 0x20 && finalChar != L'\t' && finalChar != L'\n' && finalChar != L'\r' && dblCurrCharWidth > 0.0)
+			finalChar = L' ';
+
+		// Subset fonts often leave their blank glyph out of the ToUnicode CMap. CID 3 is the space
+		// of the standard TrueType glyph order: unmapped and narrow, it separates the words.
+		if (!bActualTextCharUsed && pParams->nCurrentFontSubtype == FONT_SUBTYPE_Type0 && finalChar == (wchar_t)0xFFFD && cEncoding == 3 && dblCurrCharWidth > 0.0 && dblCurrCharWidth <= 0.35)
 			finalChar = L' ';
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SINGLE_CHAR_ENCODING)
