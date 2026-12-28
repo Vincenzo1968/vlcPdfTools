@@ -1441,6 +1441,54 @@ result "Glyph is not moved into a line without a hole" \
     $(echo "$out" | grep -qF "FIRST TITLE |" && echo 1 || echo 0) "out: ${out: -80}"
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# Type0 font: a CID that /W does not list has the width /DW, not the average width
+python3 - "$WORK" <<'PYN'
+import sys
+
+def save(name, content, dw, w=b"20 [200 200 200]"):
+    chars = "Experts9 1"
+    cmap = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n"
+            b"1 begincodespacerange <0000> <FFFF> endcodespacerange\n"
+            b"8 beginbfchar\n"
+            + b"".join(b"<%04X> <%04X>\n" % (i + 1, ord(c)) for i, c in enumerate("Experts9"))
+            + b"endbfchar\nendcmap end end")
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H "
+            b"/DescendantFonts [6 0 R] /ToUnicode 7 0 R >>",
+            b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Test /DW %d /W [%s] "
+            b"/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> >>" % (dw, w),
+            b"<< /Length %d >>\nstream\n" % len(cmap) + cmap + b"\nendstream"]
+    pdf = b"%PDF-1.5\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offs:
+        pdf += b"%010d 00000 n \n" % off
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(sys.argv[1] + "/" + name, "wb").write(pdf)
+
+# "E" and "xperts" are shown apart, "xperts" right where the default width of "E" ends
+save("cid_dw.pdf", b"BT /F1 10 Tf 1 0 0 1 100 700 Tm <0001> Tj "
+     b"1 0 0 1 106 700 Tm <000200030004000500060007> Tj ET", 600)
+# a glyph without Unicode value shown by itself between two digits keeps them apart
+save("cid_lone.pdf", b"BT /F1 10 Tf 1 0 0 1 100 700 Tm <0008> Tj <00FF> Tj 1 0 0 1 110 700 Tm <0008> Tj ET", 1000,
+     b"8 [500] 20 [200 200 200]")
+PYN
+out=$("$EXE" -e="$WORK/cid_dw.pdf" 2>/dev/null)
+result "CID font: a CID not listed in /W has the default width" \
+    $(echo "$out" | grep -qF "Experts" && echo 1 || echo 0) "out: ${out: -40}"
+out=$("$EXE" -e="$WORK/cid_lone.pdf" 2>/dev/null)
+result "CID font: a lone unmapped glyph still separates its neighbours" \
+    $(echo "$out" | grep -qF "9 9" && echo 1 || echo 0) "out: ${out: -40}"
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

@@ -6493,9 +6493,19 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	return 1;
 }
 
+// True if /W gives no width to the CID
+static int IsUnlistedCID(const Params *pParams, wchar_t cEncoding)
+{
+	int idx = (int)cEncoding - (int)pParams->pCurrFontGlyphsWidths->FirstChar;
+
+	return NULL == pParams->pCurrFontGlyphsWidths->pWidths || idx < 0 || idx >= (int)pParams->pCurrFontGlyphsWidths->WidthsPhysSize ||
+		   pParams->pCurrFontGlyphsWidths->pWidths[idx] < 0.0;
+}
+
 double getCurrCharWidth(Params *pParams, wchar_t c, wchar_t cEncoding)
 {
 	double dblCurrCharWidth = -1.0;
+	(void)c; // used by the debug output only
 
 	if (FONT_SUBTYPE_Type0 != pParams->nCurrentFontSubtype)
 	{
@@ -6553,8 +6563,8 @@ double getCurrCharWidth(Params *pParams, wchar_t c, wchar_t cEncoding)
 					wprintf(L"\ngetCurrCharWidth 04 -> c = '%lc': width = %f\n", c, dblCurrCharWidth);
 				else
 					wprintf(L"\ngetCurrCharWidth 04 -> c = '\\n'; width = %f\n", dblCurrCharWidth);
-#endif
 				wprintf(L"\tc = %d; cEncoding = %f; FirstChar = %d; LastChar = %d\n", c, cEncoding, pParams->pCurrFontGlyphsWidths->FirstChar, pParams->pCurrFontGlyphsWidths->LastChar);
+#endif
 			}
 		}
 		else
@@ -6571,9 +6581,12 @@ double getCurrCharWidth(Params *pParams, wchar_t c, wchar_t cEncoding)
 		}
 	}
 
-	// An empty /W array (/W []) lists no width at all: every CID has the default width
-	if (FONT_SUBTYPE_Type0 == pParams->nCurrentFontSubtype && dblCurrCharWidth <= 0.0 &&
-		pParams->pCurrFontGlyphsWidths->AvgWidth <= 0.0 && pParams->pCurrFontGlyphsWidths->DW > 0.0)
+	// A CID that /W does not list has the default width (-1 marks it); with an empty /W array
+	// (/W []) that is true of every CID.
+	// Not in layout mode: its word detection relies on the room left by the narrower average width.
+	if (FONT_SUBTYPE_Type0 == pParams->nCurrentFontSubtype && pParams->pCurrFontGlyphsWidths->DW > 0.0 &&
+		!pParams->bLayout &&
+		(dblCurrCharWidth < 0.0 || (dblCurrCharWidth == 0.0 && pParams->pCurrFontGlyphsWidths->AvgWidth <= 0.0)))
 		dblCurrCharWidth = pParams->pCurrFontGlyphsWidths->DW;
 
 	if (dblCurrCharWidth < 0.0)
@@ -7219,6 +7232,13 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 
 		if (!bActualTextCharUsed)
 			finalChar = KangxiToIdeograph(finalChar);
+
+		// A glyph with no Unicode value shown by itself gives no character to the text: it is often a
+		// blank or a bullet. If /W does not list it, don't give it the default width (often a whole em),
+		// which could cover the gap between its neighbours: the average width is a safer guess.
+		if (!bActualTextCharUsed && pParams->nCurrentFontSubtype == FONT_SUBTYPE_Type0 && finalChar == (wchar_t)0xFFFD && 1 == lenString &&
+			pParams->pCurrFontGlyphsWidths->AvgWidth > 0.0 && IsUnlistedCID(pParams, cEncoding))
+			dblCurrCharWidth = pParams->pCurrFontGlyphsWidths->AvgWidth;
 
 		// Some fonts map their blank glyph to a control character (BEL, for example):
 		// it takes room on the page, so it separates the words like a space does.
