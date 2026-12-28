@@ -29820,6 +29820,83 @@ int InitializeCharSetHashTable(Params *pParams)
 	nData = 0x05D5;
 	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
 
+	// Short Hebrew glyph names, not in the Adobe Glyph List (fonts of Yedioth Ahronoth)
+
+	strcpy(szKey, "alef");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05D0;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "bet");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05D1;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "gimel");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05D2;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "zayin");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05D6;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "het");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05D7;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "lamed");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05DC;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "samekh");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05E1;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "ayin");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05E2;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "pe");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05E4;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "tsadi");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05E6;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "qof");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05E7;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "resh");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05E8;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "shin");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05E9;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "tav");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05EA;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
+	strcpy(szKey, "maqaf");
+	sizekey = strlen(szKey) + sizeof(char);
+	nData = 0x05BE;
+	htInsert(&(pParams->myCharSetHashTable), szKey, sizekey, &nData, sizeof(nData), 0);
+
 	strcpy(szKey, "vavdagesh65");
 	sizekey = strlen(szKey) + sizeof(char);
 	nData = 0xFB35;

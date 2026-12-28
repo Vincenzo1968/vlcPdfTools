@@ -1372,6 +1372,35 @@ result "Tight tracking does not split words" \
     $(echo "$out" | grep -qF "peuvent varier" && echo 1 || echo 0) "out: ${out: -80}"
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# Short Hebrew glyph names in /Differences, without ToUnicode (Yedioth Ahronoth)
+python3 - "$WORK" <<'PYN'
+import sys
+
+content = b"BT /F1 10 Tf 100 700 Td (ABC) Tj ET"
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Test /Encoding << /Type /Encoding "
+        b"/BaseEncoding /WinAnsiEncoding /Differences [65 /lamed /tav /qof] >> >>"]
+pdf = b"%PDF-1.5\n"
+offs = []
+for i, o in enumerate(objs, 1):
+    offs.append(len(pdf))
+    pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+xref = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+for off in offs:
+    pdf += b"%010d 00000 n \n" % off
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+open(sys.argv[1] + "/hebrew_names.pdf", "wb").write(pdf)
+PYN
+out=$("$EXE" -e="$WORK/hebrew_names.pdf" 2>/dev/null)
+result "Short Hebrew glyph names (/lamed /tav /qof)" \
+    $(echo "$out" | grep -qF "ל" && echo "$out" | grep -qF "ת" && echo "$out" | grep -qF "ק" && echo 1 || echo 0) "out: ${out: -40}"
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
