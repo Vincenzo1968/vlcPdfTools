@@ -4599,9 +4599,11 @@ static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps
 			nTight++;
 	}
 
-	// Letter spacing. A value close to a whole space is not letter spacing: the glyphs are really
-	// apart from each other (e.g. a row of column headers made of single characters).
-	if ((median < -0.12 * space || (median > 0.25 * space && median < 0.75 * space)) &&
+	double maxGap = sorted[nGaps - 1];
+	// Letter spacing. A value close to a whole space is not letter spacing unless a long run
+	// of tracked letters is also broken by a noticeably wider word space (e.g. W A T E R F R O N T  R E T R E A T).
+	if ((median < -0.12 * space ||
+		 (median > 0.25 * space && (median < 0.75 * space || (nGaps >= 8 && median < 1.35 * space && maxGap > median + 0.45 * space)))) &&
 		nNear * 10 >= nGaps * 6)
 	{
 		tracking = median;
@@ -4751,11 +4753,14 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 			vlrbtKey_t *kl = (vlrbtKey_t *)nodes[last]->pKey;
 			vlrbtData_t *dl = (vlrbtData_t *)nodes[last]->pData;
 			vlrbtKey_t *kn = (vlrbtKey_t *)nodes[last + 1]->pKey;
+			vlrbtData_t *dn = (vlrbtData_t *)nodes[last + 1]->pData;
 			double tc = (dl->Tc < 0.0) ? -dl->Tc : dl->Tc;
 			// At the end of a line the column of the next glyph says nothing: a simple font keeps the
 			// space; a CID font only before a one-letter lowercase word, not inside "A3" or "COM".
 			int bOtherLine = fabs(kn->row - kl->row) > 0.5 * dl->fEmSize;
-			if (bOtherLine ? (0 == dl->nCurrentCIDFontSubtype || iswlower((wint_t)dl->c)) : kn->col - (kl->col + dl->widthScaled) < -0.5 * tc)
+			double nextGap = kn->col - (kl->col + dl->widthScaled);
+			if (bOtherLine ? (0 == dl->nCurrentCIDFontSubtype || iswlower((wint_t)dl->c))
+						   : (nextGap < -0.5 * tc || (fabs(nextGap) < 1e-3 && dn->Tc < 0.5 * dl->Tc)))
 				bKeep = 1;
 			else if (last == i && i > 0 && 0 == dl->nCurrentCIDFontSubtype)
 			{
@@ -6018,7 +6023,10 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 					}
 					else
 					{
+						double rawGap = xDiff;
 						xDiff += (TcPrev - TcCurr);
+						if (NULL != pMyDataPredecessor && pMyDataPredecessor->bWordGapViaTc && fabs(rawGap) < 1e-3 && xDiff <= sogliaSpazio)
+							xDiff = sogliaSpazio * 1.01;
 					}
 				}
 				else if (pMyData->bWordGapViaTc &&
