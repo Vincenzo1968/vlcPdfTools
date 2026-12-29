@@ -2,24 +2,95 @@
 //
 //   dotnet run -- <file.pdf | folder> [words]
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using VlcPdfTools;
 
-if (args.Length < 1 || args.Length > 4)
+static bool TryParsePosInt(string arg, string prefix, out int val)
 {
-    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images]");
+    val = 0;
+    string sub = arg.Substring(prefix.Length);
+    return sub.Length > 0 && int.TryParse(sub, out val) && val >= 1;
+}
+
+static (int CharLen, int DispWidth) MeasureWord(string w)
+{
+    int charLen = new StringInfo(w).LengthInTextElements;
+    int width = 0;
+    foreach (var rune in w.EnumerateRunes())
+    {
+        int cp = rune.Value;
+        var cat = Rune.GetUnicodeCategory(rune);
+        if (cat == UnicodeCategory.NonSpacingMark || cat == UnicodeCategory.EnclosingMark || cat == UnicodeCategory.Format)
+            continue;
+        if ((cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) ||
+            (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+            (cp >= 0xFE10 && cp <= 0xFE6F) || (cp >= 0xFF00 && cp <= 0xFF60) ||
+            (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x20000 && cp <= 0x2FA1F))
+            width += 2;
+        else
+            width += 1;
+    }
+    return (charLen, width);
+}
+
+int minCount = 0;
+int minLength = 0;
+WordOrder wordOrder = WordOrder.Freq;
+var posArgs = new List<string>();
+
+foreach (string a in args)
+{
+    if (a.StartsWith("-c=", StringComparison.Ordinal) || a.StartsWith("--min-count=", StringComparison.Ordinal))
+    {
+        string pfx = a.StartsWith("-c=", StringComparison.Ordinal) ? "-c=" : "--min-count=";
+        if (!TryParsePosInt(a, pfx, out minCount))
+        {
+            Console.Error.WriteLine($"Error: option '{pfx.TrimEnd('=')}' requires '=N' (positive integer >= 1)");
+            return 1;
+        }
+    }
+    else if (a.StartsWith("-l=", StringComparison.Ordinal) || a.StartsWith("--min-length=", StringComparison.Ordinal))
+    {
+        string pfx = a.StartsWith("-l=", StringComparison.Ordinal) ? "-l=" : "--min-length=";
+        if (!TryParsePosInt(a, pfx, out minLength))
+        {
+            Console.Error.WriteLine($"Error: option '{pfx.TrimEnd('=')}' requires '=N' (positive integer >= 1)");
+            return 1;
+        }
+    }
+    else if (a == "--word-order=freq")
+        wordOrder = WordOrder.Freq;
+    else if (a == "--word-order=alpha")
+        wordOrder = WordOrder.Alpha;
+    else
+        posArgs.Add(a);
+}
+
+if (posArgs.Count < 1 || posArgs.Count > 4)
+{
+    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]");
     return 1;
 }
 
 Console.OutputEncoding = new UTF8Encoding(false);
-string path = args[0];
-string arg2 = args.Length == 2 ? args[1] : "";
+string path = posArgs[0];
+string arg2 = posArgs.Count == 2 ? posArgs[1] : "";
 bool isShowObj = arg2.StartsWith("--show-object=", StringComparison.Ordinal);
 bool isQdf = arg2 == "--qdf";
 bool isInfo = arg2 == "--info";
 bool isListImgs = arg2 == "--list-images";
-string words = (!isShowObj && !isQdf && !isInfo && !isListImgs) ? arg2 : "";
+bool isExtractWords = arg2 == "--extractwordsfrom";
+string words = (!isShowObj && !isQdf && !isInfo && !isListImgs && !isExtractWords) ? arg2 : "";
+
+if ((minCount > 0 || minLength > 0) && !isExtractWords)
+{
+    Console.Error.WriteLine("Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'");
+    return 1;
+}
 
 using var lib = new Library();      // vlcpdf_Init / vlcpdf_Shutdown
 using var ctx = new Context();
@@ -63,6 +134,37 @@ else if (isListImgs)
         Console.WriteLine($"page={info.PageNumber} idx={info.ImageIndex} {info.Width}x{info.Height} color={info.ColorSpace} enc={info.Encoding} obj={info.ObjNum}");
         return true;
     });
+}
+else if (isExtractWords)
+{
+    var rows = new List<(string Word, uint Count, int DispWidth)>();
+    int maxWordW = 15;
+    int maxCountW = 6;
+    st = ctx.ExtractWords(path, wordOrder, (file, w, cnt) => {
+        if (minCount > 0 && cnt < (uint)minCount)
+            return true;
+        var (charLen, dispW) = MeasureWord(w);
+        if (minLength > 0 && charLen < minLength)
+            return true;
+        if (dispW > maxWordW) maxWordW = dispW;
+        int cntW = cnt.ToString().Length;
+        if (cntW > maxCountW) maxCountW = cntW;
+        rows.Add((w, cnt, dispW));
+        return true;
+    });
+    if (st == Status.Ok || st == Status.FileErrors)
+    {
+        int tableW = maxWordW + 3 + maxCountW + 2;
+        int bannerW = Math.Max(tableW, 22 + path.Length);
+        Console.WriteLine(new string('=', bannerW));
+        Console.WriteLine($"EXTRACTED WORDS FROM: {path}");
+        Console.WriteLine(new string('=', bannerW));
+        Console.WriteLine($"{"WORD".PadRight(maxWordW)} | {"COUNT".PadLeft(maxCountW)} |");
+        Console.WriteLine(new string('-', tableW));
+        foreach (var r in rows)
+            Console.WriteLine($"{r.Word}{new string(' ', maxWordW - r.DispWidth)} | {r.Count.ToString().PadLeft(maxCountW)} |");
+        Console.WriteLine(new string('=', tableW));
+    }
 }
 else
 {

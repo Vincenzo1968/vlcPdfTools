@@ -115,7 +115,7 @@ You can customize the build by passing optional flags to `./configure`:
 
 | Flag | Description |
 | :--- | :--- |
-| `--enable-examples` | Also build the optional GUI and C++ examples (GTK4 and C++). The basic C console example is always built. |
+| `--enable-examples` | Also build and install the optional examples (GTK4, C++, Python, and C#). The main CLI tool (`vlcpdftools`) is always built and installed. |
 | `--enable-debug` | Build with debugging symbols (`-g`) and without compiler optimizations. |
 | `--enable-mytime` | Enable `MYTIME` execution-time instrumentation. |
 | `--enable-shared` / `--enable-static` | Control whether shared (`.so`) or static (`.a`) libraries are built (both enabled by default). |
@@ -194,13 +194,20 @@ vlcpdftools --path="/path/to/pdf-directory" --sentence="this is a complete sente
 vlcpdftools --path="/path/to/document.pdf" --sentence="exact   spacing" --exact-spaces
 ```
 
-### Extract unique words and frequency counts (`--extractwordsfrom`, `--word-order`)
+### Extract unique words and frequency counts (`--extractwordsfrom`, `--word-order`, `-c`, `-l`)
 
-Extract all unique words from a PDF with their occurrence counts, sorted by descending frequency (`--word-order=freq`, default) or alphabetically (`--word-order=alpha`), optionally writing to `--outputfile`:
+Extract all unique words from a PDF in an aligned two-column table with right-justified occurrence counts, sorted by descending frequency (`--word-order=freq`, default) or alphabetically (`--word-order=alpha`), optionally writing to `--outputfile`:
 
 ```sh
 vlcpdftools --extractwordsfrom="/path/to/document.pdf" --word-order=freq
 vlcpdftools --extractwordsfrom="/path/to/document.pdf" --word-order=alpha --outputfile="words.txt"
+```
+
+Filter extracted words with `-c` / `--min-count=N` (minimum number of occurrences) and `-l` / `--min-length=N` (minimum character length):
+
+```sh
+vlcpdftools --extractwordsfrom="/path/to/document.pdf" -c=2 -l=5
+vlcpdftools --extractwordsfrom="/path/to/document.pdf" --min-count=3 --min-length=6
 ```
 
 Add `--by-page` to output per-page word counts along with 0-based token positions (ideal for building an external Inverted Index):

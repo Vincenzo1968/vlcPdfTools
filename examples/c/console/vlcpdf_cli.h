@@ -71,6 +71,8 @@ typedef struct tagCliOptions
 	char szExtractWordsPdf[CLI_MAX_PATH]; // --extractwordsfrom
 	int nWordOrder;						  // --word-order=freq|alpha (0 = freq, 1 = alpha)
 	int bByPage;						  // --by-page (with --extractwordsfrom)
+	int minWordCount;					  // -c, --min-count=N (0 = disabled, >= 1 = min occurrences)
+	int minWordLength;					  // -l, --min-length=N (0 = disabled, >= 1 = min char length)
 	int bShowBBox;						  // --bbox (with --words / --sentence)
 	int bShowOutline;					  // --outline
 	int bShowAnnotations;				  // --annotations
@@ -108,6 +110,7 @@ typedef struct tagCliOutput
 	const char *pszImgFilter; // filtro immagine trovato nel dizionario (lo stream non viene decodificato)
 	size_t hexOffset;		  // offset corrente del dump esadecimale
 	int bWriteError;		  // set when an output file cannot be written
+	void *pWordTable;		  // buffered rows for formatted --extractwordsfrom output
 } CliOutput;
 
 void VLCPDF_CALL CliOnMessage(void *pUser, vlcpdf_MessageLevel level, const char *pszFile, const char *pszMessage);

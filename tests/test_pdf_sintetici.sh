@@ -712,12 +712,21 @@ w_cnt=$("$EXE" -p="$WORK/sentence_words.pdf" -w="alpha" 2>/dev/null)
 result "-w: per-page occurrence count" $(echo "$w_cnt" | grep -q "Key 'alpha' found on page 1 (3 occurrences)" && echo 1 || echo 0) "out: ${w_cnt:0:200}"
 
 "$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" --word-order=freq -o="$WORK/words_freq.txt" >/dev/null 2>&1
-first_freq=$(sed '1s/^\xef\xbb\xbf//' "$WORK/words_freq.txt" | grep -v '^File:' | sed '/^$/d' | head -n1 | tr -d '\r')
-result "--extractwordsfrom --word-order=freq + -o" $([ "$first_freq" = "$(printf 'alpha\t3')" ] && echo 1 || echo 0) "first: '$first_freq'"
+first_freq=$(sed '1s/^\xef\xbb\xbf//' "$WORK/words_freq.txt" | grep -E '^[a-zA-Z0-9]' | grep -v -E '^(EXTRACTED|WORD)' | head -n1 | tr -d '\r')
+result "--extractwordsfrom --word-order=freq + -o" $(echo "$first_freq" | grep -qE '^alpha[[:space:]]+\|[[:space:]]+3 \|$' && echo 1 || echo 0) "first: '$first_freq'"
 
 ew_alpha=$("$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" --word-order=alpha 2>/dev/null)
-first_alpha=$(echo "$ew_alpha" | grep -v '^File:' | sed '/^$/d' | head -n1 | tr -d '\r')
-result "--extractwordsfrom --word-order=alpha" $([ "$first_alpha" = "$(printf 'alpha\t3')" ] && echo 1 || echo 0) "first: '$first_alpha'"
+first_alpha=$(echo "$ew_alpha" | grep -E '^[a-zA-Z0-9]' | grep -v -E '^(EXTRACTED|WORD)' | head -n1 | tr -d '\r')
+result "--extractwordsfrom --word-order=alpha" $(echo "$first_alpha" | grep -qE '^alpha[[:space:]]+\|[[:space:]]+3 \|$' && echo 1 || echo 0) "first: '$first_alpha'"
+
+ew_filt=$("$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" -c=3 -l=5 2>/dev/null)
+result "--extractwordsfrom -c=3 -l=5: filtered table" $(echo "$ew_filt" | grep -qE '^alpha[[:space:]]+\|[[:space:]]+3 \|$' && echo 1 || echo 0) "out: ${ew_filt:0:200}"
+
+if "$EXE" -e="$WORK/sentence_words.pdf" --min-count=2 >/dev/null 2>&1; then
+	result "--min-count without --extractwordsfrom fails" 0 "unexpected success"
+else
+	result "--min-count without --extractwordsfrom fails" 1 ""
+fi
 
 ew_warn=$("$EXE" --extractwordsfrom="$WORK/multilang.pdf" 2>&1 >/dev/null || true)
 result "--extractwordsfrom: multilingual warning" $(echo "$ew_warn" | grep -q "WARNING" && echo 1 || echo 0) "stderr: ${ew_warn:0:200}"
@@ -726,7 +735,7 @@ result "--extractwordsfrom: multilingual warning" $(echo "$ew_warn" | grep -q "W
 
 # Per-page word positions (--by-page), --bbox, --outline, --annotations, and --list-attachments/--extract-attachments
 by_pg=$("$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" --by-page 2>/dev/null)
-result "--extractwordsfrom --by-page: page + positions" $(echo "$by_pg" | grep -q "^1	alpha	3	" && echo 1 || echo 0) "out: ${by_pg:0:200}"
+result "--extractwordsfrom --by-page: page + positions" $(echo "$by_pg" | grep -qE '^[[:space:]]*1 \| alpha[[:space:]]+\|[[:space:]]+3 \|' && echo 1 || echo 0) "out: ${by_pg:0:200}"
 
 bb_out=$("$EXE" -p="$WORK/sentence_words.pdf" -w="alpha" --bbox 2>/dev/null)
 result "-w --bbox: coordinates printed" $(echo "$bb_out" | grep -q "\[x=.*y=.*w=.*h=.*\]" && echo 1 || echo 0) "out: ${bb_out:0:200}"

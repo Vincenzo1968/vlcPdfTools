@@ -101,6 +101,10 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'--by-page' (optional)                With '--extractwordsfrom', output per-page word counts and 0-based token positions\n");
 	wprintf(L"\n");
+	wprintf(L"'-c, --min-count=N' (optional)        With '--extractwordsfrom', show only words occurring at least N times (N >= 1)\n");
+	wprintf(L"\n");
+	wprintf(L"'-l, --min-length=N' (optional)       With '--extractwordsfrom', show only words with at least N characters (N >= 1)\n");
+	wprintf(L"\n");
 	wprintf(L"'--bbox' (optional)                   With '-w/--words' or '--sentence', print bounding box coordinates [x, y, w, h] of the match\n");
 	wprintf(L"\n");
 	wprintf(L"'--outline' (optional)                With '-e/--extracttextfrom', print document bookmarks / table of contents\n");
@@ -365,6 +369,64 @@ readlongname:
 		else if (wcsncmp(szName, L"by-page", CLI_MAX_STR) == 0)
 		{
 			pParams->bByPage = 1;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"min-count", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"min-count");
+			int val = 0;
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--min-count' requires '=N' (positive integer)\n\n");
+				goto uscita;
+			}
+			for (size_t k = idxEq + 1; pwszOption[k] != L'\0'; k++)
+			{
+				if (pwszOption[k] < L'0' || pwszOption[k] > L'9')
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: invalid integer value in '%s'\n\n", pszOption);
+					goto uscita;
+				}
+				val = val * 10 + (pwszOption[k] - L'0');
+			}
+			if (val < 1)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: value in '--min-count' must be >= 1\n\n");
+				goto uscita;
+			}
+			pParams->minWordCount = val;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"min-length", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"min-length");
+			int val = 0;
+			if (pwszOption[idxEq] != L'=' || pwszOption[idxEq + 1] == L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--min-length' requires '=N' (positive integer)\n\n");
+				goto uscita;
+			}
+			for (size_t k = idxEq + 1; pwszOption[k] != L'\0'; k++)
+			{
+				if (pwszOption[k] < L'0' || pwszOption[k] > L'9')
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: invalid integer value in '%s'\n\n", pszOption);
+					goto uscita;
+				}
+				val = val * 10 + (pwszOption[k] - L'0');
+			}
+			if (val < 1)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: value in '--min-length' must be >= 1\n\n");
+				goto uscita;
+			}
+			pParams->minWordLength = val;
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"bbox", CLI_MAX_STR) == 0)
@@ -783,6 +845,72 @@ readvalue:
 		}
 		pParams->szOutputFile[y] = '\0';
 		break;
+	case L'c': // min-count
+		n = 0;
+		bEqualCharFound = 0;
+		c = pwszOption[x];
+		while (c != L'\0')
+		{
+			if (c >= L'0' && c <= L'9')
+			{
+				n = n * 10 + (c - L'0');
+				x++;
+				c = pwszOption[x];
+			}
+			else if (c == L'=' && !bEqualCharFound)
+			{
+				bEqualCharFound = 1;
+				x++;
+				c = pwszOption[x];
+			}
+			else
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid option value -> '%s'. Must be a positive integer\n\n", pszOption);
+				goto uscita;
+			}
+		}
+		if (!bEqualCharFound || n < 1)
+		{
+			retValue = 0;
+			wprintf(L"\n\nError: option '-c' requires '=N' (positive integer >= 1)\n\n");
+			goto uscita;
+		}
+		pParams->minWordCount = n;
+		break;
+	case L'l': // min-length
+		n = 0;
+		bEqualCharFound = 0;
+		c = pwszOption[x];
+		while (c != L'\0')
+		{
+			if (c >= L'0' && c <= L'9')
+			{
+				n = n * 10 + (c - L'0');
+				x++;
+				c = pwszOption[x];
+			}
+			else if (c == L'=' && !bEqualCharFound)
+			{
+				bEqualCharFound = 1;
+				x++;
+				c = pwszOption[x];
+			}
+			else
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid option value -> '%s'. Must be a positive integer\n\n", pszOption);
+				goto uscita;
+			}
+		}
+		if (!bEqualCharFound || n < 1)
+		{
+			retValue = 0;
+			wprintf(L"\n\nError: option '-l' requires '=N' (positive integer >= 1)\n\n");
+			goto uscita;
+		}
+		pParams->minWordLength = n;
+		break;
 	default:
 		retValue = 0;
 		wprintf(L"\n\nError: unrecognized option '%s'\n\n", pszOption);
@@ -875,6 +1003,18 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 	if (!(pParams->bOptVersionOrHelp) && pParams->bByPage && pParams->szExtractWordsPdf[0] == '\0')
 	{
 		wprintf(L"\n\nError: '--by-page' can only be used together with '--extractwordsfrom'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->minWordCount > 0 && pParams->szExtractWordsPdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '-c (--min-count)' can only be used together with '--extractwordsfrom'\n\n");
+		return 0;
+	}
+
+	if (!(pParams->bOptVersionOrHelp) && pParams->minWordLength > 0 && pParams->szExtractWordsPdf[0] == '\0')
+	{
+		wprintf(L"\n\nError: '-l (--min-length)' can only be used together with '--extractwordsfrom'\n\n");
 		return 0;
 	}
 

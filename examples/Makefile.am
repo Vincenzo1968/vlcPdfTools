@@ -16,6 +16,7 @@ endif
 
 DIST_SUBDIRS = c/console c/gtk4 cpp/console
 
+if ENABLE_EXAMPLES
 exampledir = $(docdir)/examples
 nobase_dist_example_DATA = \
     README.md \
@@ -24,3 +25,4 @@ nobase_dist_example_DATA = \
     csharp/VlcPdfTools.cs \
     csharp/Program.cs \
     csharp/VlcPdfToolsExample.csproj
+endif

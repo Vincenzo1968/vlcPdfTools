@@ -100,6 +100,12 @@ With \fB\-\-extractwordsfrom\fR: \fBfreq\fR (default) or \fBalpha\fR.
 .B \-\-by\-page
 With \fB\-\-extractwordsfrom\fR, report words and token positions page by page.
 .TP
+.BI \-c= N ", " \-\-min\-count= N
+With \fB\-\-extractwordsfrom\fR, show only words occurring at least \fIN\fR times (\fIN\fR >= 1).
+.TP
+.BI \-l= N ", " \-\-min\-length= N
+With \fB\-\-extractwordsfrom\fR, show only words with at least \fIN\fR characters (\fIN\fR >= 1).
+.TP
 .B \-\-outline
 With \fB\-e\fR, print the document bookmarks.
 .TP

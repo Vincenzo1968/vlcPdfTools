@@ -5,12 +5,69 @@
 // Without 'words' prints the text of every page; with 'words' (separated by spaces) prints where they
 // are found. Standalone build with the installed library:
 //   c++ -std=c++17 main.cpp $(pkg-config --cflags --libs vlcpdftools) -o vlcpdftools-cpp
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cwchar>
+#include <iomanip>
 #include <iostream>
+#include <string>
 #include <sys/stat.h>
+#include <utility>
+#include <vector>
 
 #include "vlcpdftools.hpp"
+
+// Computes character count and terminal display width for a UTF-8 word.
+static void measureUtf8Word(const std::string &word, std::size_t &charLen, std::size_t &dispWidth)
+{
+	std::vector<wchar_t> wide(word.size() + 1, L'\0');
+	std::size_t conv = std::mbstowcs(wide.data(), word.c_str(), wide.size());
+	if (conv != static_cast<std::size_t>(-1))
+	{
+		charLen = conv;
+#if !defined(_WIN64) && !defined(_WIN32)
+		int w = ::wcswidth(wide.data(), conv);
+		dispWidth = (w >= 0) ? static_cast<std::size_t>(w) : conv;
+#else
+		dispWidth = 0;
+		for (std::size_t i = 0; i < conv; ++i)
+		{
+			wchar_t ch = wide[i];
+			if ((ch >= 0x1100 && ch <= 0x115F) || (ch >= 0x2E80 && ch <= 0xA4CF) ||
+				(ch >= 0xAC00 && ch <= 0xD7A3) || (ch >= 0xF900 && ch <= 0xFAFF) ||
+				(ch >= 0xFE10 && ch <= 0xFE6F) || (ch >= 0xFF00 && ch <= 0xFF60) ||
+				(ch >= 0xFFE0 && ch <= 0xFFE6))
+				dispWidth += 2;
+			else
+				dispWidth += 1;
+		}
+#endif
+	}
+	else
+	{
+		charLen = word.size();
+		dispWidth = word.size();
+	}
+}
+
+static bool parsePositiveIntOpt(const std::string &arg, const std::string &prefix, int &outVal)
+{
+	std::string numStr = arg.substr(prefix.size());
+	if (numStr.empty())
+		return false;
+	int val = 0;
+	for (char c : numStr)
+	{
+		if (c < '0' || c > '9')
+			return false;
+		val = val * 10 + (c - '0');
+	}
+	if (val < 1)
+		return false;
+	outVal = val;
+	return true;
+}
 
 static bool isDirectory(const std::string &path)
 {
@@ -20,19 +77,82 @@ static bool isDirectory(const std::string &path)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2 || argc > 5)
+	std::setlocale(LC_ALL, "C.UTF-8");
+
+	int minCount = 0;
+	int minLength = 0;
+	vlcpdf_WordOrder wordOrder = VLCPDF_WORD_ORDER_FREQ;
+	std::vector<std::string> posArgs;
+
+	for (int i = 1; i < argc; ++i)
 	{
-		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images]\n";
+		std::string arg = argv[i];
+		if (arg.rfind("-c=", 0) == 0)
+		{
+			if (!parsePositiveIntOpt(arg, "-c=", minCount))
+			{
+				std::cerr << "Error: option '-c' requires '=N' (positive integer >= 1)\n";
+				return EXIT_FAILURE;
+			}
+		}
+		else if (arg.rfind("--min-count=", 0) == 0)
+		{
+			if (!parsePositiveIntOpt(arg, "--min-count=", minCount))
+			{
+				std::cerr << "Error: option '--min-count' requires '=N' (positive integer >= 1)\n";
+				return EXIT_FAILURE;
+			}
+		}
+		else if (arg.rfind("-l=", 0) == 0)
+		{
+			if (!parsePositiveIntOpt(arg, "-l=", minLength))
+			{
+				std::cerr << "Error: option '-l' requires '=N' (positive integer >= 1)\n";
+				return EXIT_FAILURE;
+			}
+		}
+		else if (arg.rfind("--min-length=", 0) == 0)
+		{
+			if (!parsePositiveIntOpt(arg, "--min-length=", minLength))
+			{
+				std::cerr << "Error: option '--min-length' requires '=N' (positive integer >= 1)\n";
+				return EXIT_FAILURE;
+			}
+		}
+		else if (arg == "--word-order=freq")
+		{
+			wordOrder = VLCPDF_WORD_ORDER_FREQ;
+		}
+		else if (arg == "--word-order=alpha")
+		{
+			wordOrder = VLCPDF_WORD_ORDER_ALPHA;
+		}
+		else
+		{
+			posArgs.push_back(arg);
+		}
+	}
+
+	if (posArgs.empty() || posArgs.size() > 4)
+	{
+		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]\n";
 		return EXIT_FAILURE;
 	}
 
-	const std::string path = argv[1];
-	const std::string arg2 = (argc == 3) ? argv[2] : "";
+	const std::string path = posArgs[0];
+	const std::string arg2 = (posArgs.size() == 2) ? posArgs[1] : "";
 	const bool isShowObj = (arg2.rfind("--show-object=", 0) == 0);
 	const bool isQdf = (arg2 == "--qdf");
 	const bool isInfo = (arg2 == "--info");
 	const bool isListImgs = (arg2 == "--list-images");
-	const std::string words = (!isShowObj && !isQdf && !isInfo && !isListImgs) ? arg2 : "";
+	const bool isExtractWords = (arg2 == "--extractwordsfrom");
+	const std::string words = (!isShowObj && !isQdf && !isInfo && !isListImgs && !isExtractWords) ? arg2 : "";
+
+	if ((minCount > 0 || minLength > 0) && !isExtractWords)
+	{
+		std::cerr << "Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'\n";
+		return EXIT_FAILURE;
+	}
 
 	try
 	{
@@ -97,6 +217,46 @@ int main(int argc, char **argv)
 				          << " color=" << info.color_space << " enc=" << info.encoding << " obj=" << info.obj_num << "\n";
 				return true;
 			});
+		}
+		else if (isExtractWords)
+		{
+			struct WordRow { std::string word; std::uint32_t count; std::size_t dispWidth; };
+			std::vector<WordRow> rows;
+			std::size_t maxWordW = 15;
+			std::size_t maxCountW = 6;
+
+			st = ctx.extractWords(path, wordOrder, [&](const std::string &, const std::string &w, std::uint32_t cnt) {
+				if (minCount > 0 && cnt < static_cast<std::uint32_t>(minCount))
+					return true;
+				std::size_t charLen = 0, dispW = 0;
+				measureUtf8Word(w, charLen, dispW);
+				if (minLength > 0 && charLen < static_cast<std::size_t>(minLength))
+					return true;
+				maxWordW = std::max(maxWordW, dispW);
+				maxCountW = std::max(maxCountW, std::to_string(cnt).size());
+				rows.push_back({w, cnt, dispW});
+				return true;
+			});
+
+			if (st == VLCPDF_OK || st == VLCPDF_ERR_FILE_ERRORS)
+			{
+				std::size_t tableW = maxWordW + 3 + maxCountW + 2;
+				std::size_t titleLen = 22 + path.size();
+				std::size_t bannerW = std::max(tableW, titleLen);
+				std::cout << std::string(bannerW, '=') << "\n";
+				std::cout << "EXTRACTED WORDS FROM: " << path << "\n";
+				std::cout << std::string(bannerW, '=') << "\n";
+				std::cout << std::left << std::setw(static_cast<int>(maxWordW)) << "WORD"
+				          << " | " << std::right << std::setw(static_cast<int>(maxCountW)) << "COUNT" << " |\n";
+				std::cout << std::string(tableW, '-') << "\n";
+				for (const auto &r : rows)
+				{
+					std::size_t pad = (maxWordW > r.dispWidth) ? (maxWordW - r.dispWidth) : 0;
+					std::cout << r.word << std::string(pad, ' ')
+					          << " | " << std::right << std::setw(static_cast<int>(maxCountW)) << r.count << " |\n";
+				}
+				std::cout << std::string(tableW, '=') << "\n";
+			}
 		}
 		else
 		{

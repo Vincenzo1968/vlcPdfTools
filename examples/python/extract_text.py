@@ -10,6 +10,7 @@
 """
 import os
 import sys
+import unicodedata
 
 import vlcpdftools as mp
 
@@ -17,13 +18,56 @@ import vlcpdftools as mp
 MODES = {"--prefix": mp.MATCH_PREFIX, "--suffix": mp.MATCH_SUFFIX, "--contains": mp.MATCH_CONTAINS}
 
 
+def _display_width(text):
+    w = 0
+    for ch in text:
+        if unicodedata.combining(ch):
+            continue
+        w += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    return w
+
+
+def _parse_pos_int(arg, prefix):
+    val_str = arg[len(prefix):]
+    if not val_str.isdigit() or int(val_str) < 1:
+        return None
+    return int(val_str)
+
+
 def main(argv):
+    min_count = 0
+    min_length = 0
+    word_order = mp.WORD_ORDER_FREQ
+    filtered_args = []
+    for a in argv[1:]:
+        if a.startswith(("-c=", "--min-count=")):
+            pfx = "-c=" if a.startswith("-c=") else "--min-count="
+            v = _parse_pos_int(a, pfx)
+            if v is None:
+                print("Error: option '%s' requires '=N' (positive integer >= 1)" % pfx[:-1], file=sys.stderr)
+                return 1
+            min_count = v
+        elif a.startswith(("-l=", "--min-length=")):
+            pfx = "-l=" if a.startswith("-l=") else "--min-length="
+            v = _parse_pos_int(a, pfx)
+            if v is None:
+                print("Error: option '%s' requires '=N' (positive integer >= 1)" % pfx[:-1], file=sys.stderr)
+                return 1
+            min_length = v
+        elif a == "--word-order=freq":
+            word_order = mp.WORD_ORDER_FREQ
+        elif a == "--word-order=alpha":
+            word_order = mp.WORD_ORDER_ALPHA
+        else:
+            filtered_args.append(a)
+    argv = [argv[0]] + filtered_args
+
     use_layout = "--layout" in argv[1:]
     argv = [argv[0]] + [a for a in argv[1:] if a != "--layout"]
     flags = [a for a in argv[1:] if a in MODES]
     argv = [argv[0]] + [a for a in argv[1:] if a not in MODES]
     if len(argv) < 2 or len(argv) > 5 or len(flags) > 1 or (flags and len(argv) < 3):
-        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images]" % argv[0], file=sys.stderr)
+        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]" % argv[0], file=sys.stderr)
         return 1
     path = argv[1]
     arg2 = argv[2] if len(argv) == 3 else ""
@@ -31,7 +75,12 @@ def main(argv):
     is_qdf = (arg2 == "--qdf")
     is_info = (arg2 == "--info")
     is_list_imgs = (arg2 == "--list-images")
-    words = arg2 if (not is_show_obj and not is_qdf and not is_info and not is_list_imgs) else ""
+    is_extract_words = (arg2 == "--extractwordsfrom")
+    words = arg2 if (not is_show_obj and not is_qdf and not is_info and not is_list_imgs and not is_extract_words) else ""
+
+    if (min_count > 0 or min_length > 0) and not is_extract_words:
+        print("Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'", file=sys.stderr)
+        return 1
 
     with mp.Context() as ctx:
         print("libvlcpdftools", mp.version(), file=sys.stderr)
@@ -51,6 +100,33 @@ def main(argv):
         if is_list_imgs:
             ctx.extract_images(path, fmt=mp.IMG_FMT_LIST, on_image=lambda f, info, _: print(
                 "page=%d idx=%d %dx%d color=%s enc=%s obj=%d" % (info.page_number, info.image_index, info.width, info.height, info.color_space, info.encoding, info.obj_num)))
+            return 0
+        if is_extract_words:
+            items = ctx.extract_words(path, order=word_order)
+            rows = []
+            max_word_w = 15
+            max_count_w = 6
+            for w, cnt in items:
+                if min_count > 0 and cnt < min_count:
+                    continue
+                if min_length > 0 and len(w) < min_length:
+                    continue
+                dw = _display_width(w)
+                if dw > max_word_w:
+                    max_word_w = dw
+                if len(str(cnt)) > max_count_w:
+                    max_count_w = len(str(cnt))
+                rows.append((w, cnt, dw))
+            table_w = max_word_w + 3 + max_count_w + 2
+            banner_w = max(table_w, 22 + len(path))
+            print("=" * banner_w)
+            print("EXTRACTED WORDS FROM: %s" % path)
+            print("=" * banner_w)
+            print("%s | %s |" % ("WORD".ljust(max_word_w), "COUNT".rjust(max_count_w)))
+            print("-" * table_w)
+            for w, cnt, dw in rows:
+                print("%s%s | %s |" % (w, " " * (max_word_w - dw), str(cnt).rjust(max_count_w)))
+            print("=" * table_w)
             return 0
         if use_layout:
             ctx.set_layout(True)

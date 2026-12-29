@@ -93,6 +93,7 @@ AS_IF([test "x$have_gtk4" = "xyes" && test "x$GCC" = "xyes"], [
   esac; done; GTK4_CFLAGS="${_vlcpdf_c# }"
 ])
 
+AM_CONDITIONAL([ENABLE_EXAMPLES], [test "x$enable_examples" = "xyes"])
 AM_CONDITIONAL([BUILD_EXAMPLE_GTK4], [test "x$have_gtk4" = "xyes"])
 AM_CONDITIONAL([BUILD_EXAMPLE_CPP], [test "x$have_cxx" = "xyes"])
 

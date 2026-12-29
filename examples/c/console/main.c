@@ -295,36 +295,364 @@ static int VLCPDF_CALL CliOnObjectData(void *user_data,
 	return 1;
 }
 
+typedef struct tagWordTableRow
+{
+	char *pszWord;
+	uint32_t count;
+	size_t displayWidth;
+	int32_t pageNumber;
+	char *pszPositions;
+	size_t posDisplayWidth;
+} WordTableRow;
+
+typedef struct tagWordTable
+{
+	WordTableRow *pRows;
+	size_t count;
+	size_t capacity;
+	size_t maxWordWidth;
+	size_t maxCountWidth;
+	size_t maxPageWidth;
+	size_t maxPosWidth;
+} WordTable;
+
+static size_t CliCountDigits(uint32_t val)
+{
+	size_t digits = 1;
+	while (val >= 10)
+	{
+		val /= 10;
+		digits++;
+	}
+	return digits;
+}
+
+// Computes character count and terminal display width for a UTF-8 word (handles CJK wide glyphs and combining marks).
+static void CliMeasureUtf8Word(const char *pszWord, size_t *pCharLen, size_t *pDisplayWidth)
+{
+	size_t byteLen = strlen(pszWord);
+	wchar_t *pWide = (wchar_t *)calloc(byteLen + 1, sizeof(wchar_t));
+	size_t charLen = 0;
+	size_t dispWidth = 0;
+
+	if (NULL != pWide)
+	{
+		size_t conv = mbstowcs(pWide, pszWord, byteLen + 1);
+		if (conv != (size_t)-1)
+		{
+			charLen = conv;
+#if !defined(_WIN64) && !defined(_WIN32)
+			int w = wcswidth(pWide, conv);
+			dispWidth = (w >= 0) ? (size_t)w : conv;
+#else
+			for (size_t i = 0; i < conv; i++)
+			{
+				wchar_t ch = pWide[i];
+				if ((ch >= 0x1100 && ch <= 0x115F) || (ch >= 0x2E80 && ch <= 0xA4CF) ||
+					(ch >= 0xAC00 && ch <= 0xD7A3) || (ch >= 0xF900 && ch <= 0xFAFF) ||
+					(ch >= 0xFE10 && ch <= 0xFE6F) || (ch >= 0xFF00 && ch <= 0xFF60) ||
+					(ch >= 0xFFE0 && ch <= 0xFFE6))
+					dispWidth += 2;
+				else
+					dispWidth += 1;
+			}
+#endif
+		}
+		else
+		{
+			charLen = byteLen;
+			dispWidth = byteLen;
+		}
+		free(pWide);
+	}
+	else
+	{
+		charLen = byteLen;
+		dispWidth = byteLen;
+	}
+
+	if (NULL != pCharLen)
+		*pCharLen = charLen;
+	if (NULL != pDisplayWidth)
+		*pDisplayWidth = dispWidth;
+}
+
+static void CliFreeWordTable(WordTable *pTable)
+{
+	if (NULL == pTable)
+		return;
+	for (size_t i = 0; i < pTable->count; i++)
+	{
+		free(pTable->pRows[i].pszWord);
+		free(pTable->pRows[i].pszPositions);
+	}
+	free(pTable->pRows);
+	free(pTable);
+}
+
+static int CliAppendWordTableRow(WordTable *pTable, const char *word, uint32_t count,
+								 size_t dispWidth, int32_t pageNumber, const char *positions)
+{
+	if (pTable->count == pTable->capacity)
+	{
+		size_t newCap = (pTable->capacity > 0) ? (pTable->capacity * 2) : 256;
+		WordTableRow *pNew = (WordTableRow *)realloc(pTable->pRows, newCap * sizeof(WordTableRow));
+		if (NULL == pNew)
+			return 0;
+		pTable->pRows = pNew;
+		pTable->capacity = newCap;
+	}
+
+	WordTableRow *pRow = &pTable->pRows[pTable->count];
+	memset(pRow, 0, sizeof(*pRow));
+
+	pRow->pszWord = strdup(word);
+	if (NULL == pRow->pszWord)
+		return 0;
+
+	if (NULL != positions)
+	{
+		pRow->pszPositions = strdup(positions);
+		if (NULL == pRow->pszPositions)
+		{
+			free(pRow->pszWord);
+			return 0;
+		}
+		pRow->posDisplayWidth = strlen(positions);
+		if (pRow->posDisplayWidth > pTable->maxPosWidth)
+			pTable->maxPosWidth = pRow->posDisplayWidth;
+	}
+
+	pRow->count = count;
+	pRow->displayWidth = dispWidth;
+	pRow->pageNumber = pageNumber;
+
+	if (dispWidth > pTable->maxWordWidth)
+		pTable->maxWordWidth = dispWidth;
+
+	size_t cntWidth = CliCountDigits(count);
+	if (cntWidth > pTable->maxCountWidth)
+		pTable->maxCountWidth = cntWidth;
+
+	if (pageNumber > 0)
+	{
+		size_t pgWidth = CliCountDigits((uint32_t)pageNumber);
+		if (pgWidth > pTable->maxPageWidth)
+			pTable->maxPageWidth = pgWidth;
+	}
+
+	pTable->count++;
+	return 1;
+}
+
 static int VLCPDF_CALL CliOnExtractedWord(void *user_data,
 										  const char *file_path,
 										  const char *word,
 										  uint32_t count)
 {
 	CliOutput *pOut = (CliOutput *)user_data;
-	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
+	WordTable *pTable = (NULL != pOut) ? (WordTable *)pOut->pWordTable : NULL;
+	int minCount = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordCount : 0;
+	int minLen = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordLength : 0;
+	size_t charLen = 0;
+	size_t dispWidth = 0;
 
 	CLI_UNUSED(file_path);
 
-	if (NULL != fp)
-		fwprintf(fp, L"%s\t%u\n", word, (unsigned)count);
-	else
-		wprintf(L"%s\t%u\n", word, (unsigned)count);
+	if (minCount > 0 && count < (uint32_t)minCount)
+		return 0;
 
-	return 0;
+	CliMeasureUtf8Word(word, &charLen, &dispWidth);
+
+	if (minLen > 0 && charLen < (size_t)minLen)
+		return 0;
+
+	if (NULL == pTable)
+		return 1;
+
+	return CliAppendWordTableRow(pTable, word, count, dispWidth, 0, NULL) ? 0 : 1;
 }
 
 static int VLCPDF_CALL CliOnPageWordPos(void *user_data, const char *file_path, int32_t page_number,
 										const char *word, uint32_t count, const uint32_t *positions, size_t pos_count)
 {
 	CliOutput *pOut = (CliOutput *)user_data;
-	FILE *dest = (NULL != pOut && NULL != pOut->fpOutput) ? pOut->fpOutput : stdout;
-	size_t i;
+	WordTable *pTable = (NULL != pOut) ? (WordTable *)pOut->pWordTable : NULL;
+	int minCount = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordCount : 0;
+	int minLen = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordLength : 0;
+	size_t charLen = 0;
+	size_t dispWidth = 0;
+	char *pszPos = NULL;
+
 	CLI_UNUSED(file_path);
-	fwprintf(dest, L"%d\t%s\t%u\t", (int)page_number, word, (unsigned)count);
-	for (i = 0; i < pos_count; i++)
-		fwprintf(dest, L"%s%u", (i > 0) ? "," : "", (unsigned)positions[i]);
-	fwprintf(dest, L"\n");
-	return 0;
+
+	if (minCount > 0 && count < (uint32_t)minCount)
+		return 0;
+
+	CliMeasureUtf8Word(word, &charLen, &dispWidth);
+
+	if (minLen > 0 && charLen < (size_t)minLen)
+		return 0;
+
+	if (NULL == pTable)
+		return 1;
+
+	if (pos_count > 0 && NULL != positions)
+	{
+		size_t bufCap = pos_count * 12 + 1;
+		pszPos = (char *)malloc(bufCap);
+		if (NULL == pszPos)
+			return 1;
+		size_t off = 0;
+		for (size_t i = 0; i < pos_count; i++)
+		{
+			int written = snprintf(pszPos + off, bufCap - off, "%s%u", (i > 0) ? "," : "", (unsigned)positions[i]);
+			if (written > 0)
+				off += (size_t)written;
+		}
+	}
+
+	int ok = CliAppendWordTableRow(pTable, word, count, dispWidth, page_number, (NULL != pszPos) ? pszPos : "");
+	free(pszPos);
+	return ok ? 0 : 1;
+}
+
+static void CliPrintRepeatChar(FILE *fp, wchar_t ch, size_t count)
+{
+	for (size_t i = 0; i < count; i++)
+	{
+		if (NULL != fp)
+			fputwc(ch, fp);
+		else
+			putwchar(ch);
+	}
+}
+
+static void CliPrintWordTable(CliOutput *pOut, const char *pszPdfPath, int bByPage)
+{
+	WordTable *pTable = (NULL != pOut) ? (WordTable *)pOut->pWordTable : NULL;
+	FILE *fp = (NULL != pOut) ? pOut->fpOutput : NULL;
+	char resolvedPath[PATH_MAX];
+	const char *displayPath = pszPdfPath;
+
+	if (NULL == pTable)
+		return;
+
+#if !defined(_WIN64) && !defined(_WIN32)
+	if (NULL != realpath(pszPdfPath, resolvedPath))
+		displayPath = resolvedPath;
+#else
+	if (NULL != _fullpath(resolvedPath, pszPdfPath, PATH_MAX))
+		displayPath = resolvedPath;
+#endif
+
+	size_t wordColWidth = (pTable->maxWordWidth > 15) ? pTable->maxWordWidth : 15;
+	size_t countColWidth = (pTable->maxCountWidth > 6) ? pTable->maxCountWidth : 6;
+	size_t pageColWidth = (pTable->maxPageWidth > 6) ? pTable->maxPageWidth : 6;
+	size_t posColWidth = (pTable->maxPosWidth > 9) ? pTable->maxPosWidth : 9;
+
+	size_t tableWidth = 0;
+	if (bByPage)
+		tableWidth = pageColWidth + 3 + wordColWidth + 3 + countColWidth + 3 + posColWidth + 2;
+	else
+		tableWidth = wordColWidth + 3 + countColWidth + 2;
+
+	size_t titleDispLen = 0;
+	CliMeasureUtf8Word(displayPath, NULL, &titleDispLen);
+	titleDispLen += 22; // "EXTRACTED WORDS FROM: "
+
+	size_t bannerWidth = (titleDispLen > tableWidth) ? titleDispLen : tableWidth;
+
+	CliPrintRepeatChar(fp, L'=', bannerWidth);
+	if (NULL != fp)
+		fwprintf(fp, L"\nEXTRACTED WORDS FROM: %s\n", displayPath);
+	else
+		wprintf(L"\nEXTRACTED WORDS FROM: %s\n", displayPath);
+	CliPrintRepeatChar(fp, L'=', bannerWidth);
+	if (NULL != fp)
+		fwprintf(fp, L"\n");
+	else
+		wprintf(L"\n");
+
+	if (bByPage)
+	{
+		if (NULL != fp)
+			fwprintf(fp, L"%*ls | %-*ls | %*ls | %-*ls |\n",
+					 (int)pageColWidth, L"PAGE",
+					 (int)wordColWidth, L"WORD",
+					 (int)countColWidth, L"COUNT",
+					 (int)posColWidth, L"POSITIONS");
+		else
+			wprintf(L"%*ls | %-*ls | %*ls | %-*ls |\n",
+					(int)pageColWidth, L"PAGE",
+					(int)wordColWidth, L"WORD",
+					(int)countColWidth, L"COUNT",
+					(int)posColWidth, L"POSITIONS");
+	}
+	else
+	{
+		if (NULL != fp)
+			fwprintf(fp, L"%-*ls | %*ls |\n",
+					 (int)wordColWidth, L"WORD",
+					 (int)countColWidth, L"COUNT");
+		else
+			wprintf(L"%-*ls | %*ls |\n",
+					(int)wordColWidth, L"WORD",
+					(int)countColWidth, L"COUNT");
+	}
+
+	CliPrintRepeatChar(fp, L'-', tableWidth);
+	if (NULL != fp)
+		fwprintf(fp, L"\n");
+	else
+		wprintf(L"\n");
+
+	for (size_t i = 0; i < pTable->count; i++)
+	{
+		const WordTableRow *r = &pTable->pRows[i];
+		size_t pad = (wordColWidth > r->displayWidth) ? (wordColWidth - r->displayWidth) : 0;
+
+		if (bByPage)
+		{
+			if (NULL != fp)
+			{
+				fwprintf(fp, L"%*d | %s", (int)pageColWidth, (int)r->pageNumber, r->pszWord);
+				CliPrintRepeatChar(fp, L' ', pad);
+				fwprintf(fp, L" | %*u | %-*s |\n",
+						 (int)countColWidth, (unsigned)r->count,
+						 (int)posColWidth, (NULL != r->pszPositions) ? r->pszPositions : "");
+			}
+			else
+			{
+				wprintf(L"%*d | %s", (int)pageColWidth, (int)r->pageNumber, r->pszWord);
+				CliPrintRepeatChar(NULL, L' ', pad);
+				wprintf(L" | %*u | %-*s |\n",
+						(int)countColWidth, (unsigned)r->count,
+						(int)posColWidth, (NULL != r->pszPositions) ? r->pszPositions : "");
+			}
+		}
+		else
+		{
+			if (NULL != fp)
+			{
+				fwprintf(fp, L"%s", r->pszWord);
+				CliPrintRepeatChar(fp, L' ', pad);
+				fwprintf(fp, L" | %*u |\n", (int)countColWidth, (unsigned)r->count);
+			}
+			else
+			{
+				wprintf(L"%s", r->pszWord);
+				CliPrintRepeatChar(NULL, L' ', pad);
+				wprintf(L" | %*u |\n", (int)countColWidth, (unsigned)r->count);
+			}
+		}
+	}
+
+	CliPrintRepeatChar(fp, L'=', tableWidth);
+	if (NULL != fp)
+		fwprintf(fp, L"\n");
+	else
+		wprintf(L"\n");
 }
 
 static int VLCPDF_CALL CliOnOutlineItem(void *user_data, const char *file_path, int32_t level, int32_t page_number, const char *title)
@@ -558,7 +886,8 @@ int main(int argc, char **argv)
 	// Callback: messaggi sempre; password; uscita: -e (estrazione del testo) -> testo delle pagine; -p (ricerca) -> parole trovate.
 	vlcpdf_SetMessageCallback(ctx, CliOnMessage, &cliOutput);
 	vlcpdf_SetPasswordCallback(ctx, MyConsolePasswordCallback, NULL);
-	vlcpdf_SetFileStartCallback(ctx, CliOnFileStart, &cliOutput);
+	if (cliOptions.szExtractWordsPdf[0] == '\0')
+		vlcpdf_SetFileStartCallback(ctx, CliOnFileStart, &cliOutput);
 	if (cliOptions.szFilePdf[0] != '\0' && !cliOptions.bListImages && !cliOptions.bExtractImages)
 	{
 		vlcpdf_SetPageStartCallback(ctx, CliOnPageStart, &cliOutput);
@@ -626,11 +955,26 @@ int main(int argc, char **argv)
 	}
 	else if (cliOptions.szExtractWordsPdf[0] != '\0')
 	{
+		WordTable *pTable = (WordTable *)calloc(1, sizeof(WordTable));
+		if (NULL == pTable)
+		{
+			fprintf(stderr, "ERROR: out of memory.\n");
+			retValue = EXIT_FAILURE;
+			goto uscita;
+		}
+		cliOutput.pWordTable = pTable;
+
 		wprintf(L"\n");
 		if (cliOptions.bByPage)
 			status = vlcpdf_ExtractPageWords(ctx, cliOptions.szExtractWordsPdf, (vlcpdf_WordOrder)cliOptions.nWordOrder, CliOnPageWordPos, &cliOutput);
 		else
 			status = vlcpdf_ExtractWords(ctx, cliOptions.szExtractWordsPdf, (vlcpdf_WordOrder)cliOptions.nWordOrder, CliOnExtractedWord, &cliOutput);
+
+		if (VLCPDF_OK == status || VLCPDF_ERR_FILE_ERRORS == status)
+			CliPrintWordTable(&cliOutput, cliOptions.szExtractWordsPdf, cliOptions.bByPage);
+
+		CliFreeWordTable(pTable);
+		cliOutput.pWordTable = NULL;
 	}
 	else
 	{
@@ -674,6 +1018,9 @@ int main(int argc, char **argv)
 	}
 
 uscita:
+
+	CliFreeWordTable((WordTable *)cliOutput.pWordTable);
+	cliOutput.pWordTable = NULL;
 
 	vlcpdf_DestroyContext(ctx);
 
