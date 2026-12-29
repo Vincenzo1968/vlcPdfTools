@@ -498,23 +498,16 @@ In addition to the individual language tests, two documents exercise several wri
 
 #### `test_multilingua_all.pdf`
 
-This document contains examples in 16 language/script groups:
+This document contains 25 language sections:
 
-- Italian and Spanish
-- Japanese
-- Simplified and Traditional Chinese
-- Korean
+- Italian, Spanish, French, German, Portuguese, Polish, Turkish and Romanian
+- Russian (Cyrillic) and Modern Greek
 - Arabic and Hebrew
-- Hindi (Devanagari)
-- Bengali
-- Thai
-- Russian (Cyrillic)
-- Modern Greek
-- Amharic / Ge'ez
-- Georgian
-- Armenian
+- Hindi (Devanagari), Bengali, Tamil, Telugu, Kannada and Thai
+- Japanese, Simplified and Traditional Chinese, Korean
+- Amharic / Ge'ez, Georgian and Armenian
 
-VlcPdfTools extracts text from both pages, including the scripts listed above. The test is useful for checking that different font encodings and writing systems can coexist within the same document. The output is not reproduced here in full.
+A second group of tests covers Arabic and Hebrew mixed with Latin text and numbers, Arabic vowel marks (tashkeel), Hebrew vowel points (niqqud), Latin ligatures, a footnote and text in two columns. Arabic vowel marks are not yet reconstructed correctly, and extra spaces can appear around Hebrew vowel points. The output is not reproduced here in full.
 
 #### `test_multilingua.pdf`
 
@@ -524,7 +517,7 @@ These aggregate tests demonstrate the range of scripts covered by the current te
 
 #### `lua_test.pdf` and `xe_test.pdf` (25-language engine comparison)
 
-Two extended test documents (`tests/latex/lua_test.tex` and `tests/latex/xe_test.tex`) exercise **25 languages and writing systems** across both LuaLaTeX and XeLaTeX engines, adding European diacritics and ligatures (French, German, Portuguese, Polish, Turkish, Romanian) as well as Tamil, Telugu, and Kannada alongside the scripts in `test_multilingua_all.pdf`.
+Two extended test documents (`tests/latex/lua_test.tex` and `tests/latex/xe_test.tex`) exercise **25 languages and writing systems** across both LuaLaTeX and XeLaTeX engines, covering the same 25 language sections as `test_multilingua_all.pdf`.
 
 - **`lua_test.pdf` (LuaLaTeX):** VlcPdfTools extracts all 25 language sections cleanly, including complex Indic vowel signs and bidirectional RTL text.
 - **`xe_test.pdf` (XeLaTeX):** VlcPdfTools accurately reconstructs RTL ordering, Korean Hangul spacing, Tamil vowel composition, and Georgian/Armenian punctuation, even where `xdvipdfmx` emits incomplete `ToUnicode` mappings for complex Indic conjuncts.

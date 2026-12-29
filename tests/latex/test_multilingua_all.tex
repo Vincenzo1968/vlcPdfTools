@@ -4,18 +4,19 @@
 \usepackage{geometry}
 \geometry{margin=2cm}
 \usepackage{fontspec}
+\usepackage{multicol}
 
-% Imposta HarfBuzz come motore di rendering OpenType moderno in LuaLaTeX
 \defaultfontfeatures{Renderer=HarfBuzz}
 
-% Font di base
 \setmainfont{Noto Sans}
 
-% Font specifici per scritture del mondo
 \newfontfamily\arabicfont[Script=Arabic]{Noto Sans Arabic}
 \newfontfamily\hebrewfont[Script=Hebrew]{Noto Sans Hebrew}
 \newfontfamily\devanagarifont[Script=Devanagari]{Noto Sans Devanagari}
 \newfontfamily\bengalifont[Script=Bengali]{Noto Sans Bengali}
+\newfontfamily\tamilfont[Script=Tamil]{Noto Sans Tamil}
+\newfontfamily\telugufont[Script=Telugu]{Noto Sans Telugu}
+\newfontfamily\kannadafont[Script=Kannada]{Noto Sans Kannada}
 \newfontfamily\thaifont[Script=Thai]{Noto Sans Thai}
 \newfontfamily\japanesefont{Noto Sans CJK JP}
 \newfontfamily\chinesesimplifiedfont{Noto Sans CJK SC}
@@ -25,60 +26,125 @@
 \newfontfamily\georgianfont[Script=Georgian]{Noto Sans Georgian}
 \newfontfamily\armenianfont[Script=Armenian]{Noto Sans Armenian}
 
-% Comandi per la direzione nativa Right-to-Left in LuaTeX
 \newcommand{\textarabicrtl}[1]{{\textdir TRT\arabicfont #1}}
 \newcommand{\texthebrewrtl}[1]{{\textdir TRT\hebrewfont #1}}
+\newcommand{\ltr}[1]{{\textdir TLT\normalfont #1}}
 
 \begin{document}
 
 \section*{Test Multilingua Universale per vlcPdfTools}
 
 \subsection*{1. Italiano (LTR)}
-Questo è un testo di prova in lingua italiana.
+Questo è un testo di prova in lingua italiana: à, è, é, ì, ò, ù.
 
 \subsection*{2. Spagnolo (LTR)}
-Este es un texto de prueba en español: ¿Cómo estás? ¡Muy bien!
+Este es un texto de prueba en español: ¿Cómo estás? ¡Muy bien! Niño, año.
 
-\subsection*{3. Giapponese (LTR)}
-{\japanesefont こんにちは世界！これは日本語のテキスト抽出テストです。}
+\subsection*{3. Francese (LTR)}
+Ceci est un texte de test en français : cœur, garçon, élève, forêt, naïve.
 
-\subsection*{4. Cinese Semplificato (LTR)}
-{\chinesesimplifiedfont 你好世界！这是一个简体中文的文本提取测试。}
+\subsection*{4. Tedesco (LTR)}
+Dies ist ein deutscher Testtext: Äpfel, Öl, Übergröße, Straße, Fußball.
 
-\subsection*{5. Cinese Tradizionale (LTR)}
-{\chinesetraditionalfont 你好世界！這是一個繁體中文的文本提取測試。}
+\subsection*{5. Portoghese (LTR)}
+Este é um texto de teste em português: coração, maçã, avô, órgãos.
 
-\subsection*{6. Coreano (LTR)}
-{\koreanfont 안녕하세요 세상! 이것은 한국어 텍스트 추출 테스트입니다.}
+\subsection*{6. Polacco (LTR)}
+To jest polski tekst testowy: Zażółć gęślą jaźń, ą, ć, ę, ł, ń, ó, ś, ź, ż.
 
-\subsection*{7. Arabo (RTL)}
-\textarabicrtl{مرحبا بالعالم}! \textarabicrtl{هذا اختبار لاستخراج النص العربي}.
+\subsection*{7. Turco (LTR)}
+Bu bir Türkçe test metnidir: Pijamalı hasta yağız şoföre çabucak güvendi. İ, ı, ğ, ş.
 
-\subsection*{8. Ebraico (RTL)}
-\texthebrewrtl{שלום עולם}! \texthebrewrtl{זהו מבחן לחילוץ טקסט בעברית}.
+\subsection*{8. Romeno (LTR)}
+Acesta este un text de test în limba română: șarpe, țară, înțelegere, măr.
 
-\subsection*{9. Hindi - Devanagari (LTR)}
-{\devanagarifont नमस्ते दुनिया}! {\devanagarifont यह हिंदी पाठ का एक परीक्षण है।}
-
-\subsection*{10. Bengalese (LTR)}
-{\bengalifont হ্যালো বিশ্ব}! {\bengalifont এটি বাংলা পাঠ্য নিষ্কাশন পরীক্ষা।}
-
-\subsection*{11. Thai (LTR)}
-{\thaifont สวัสดีชาวโลก}! {\thaifont นี่คือการทดสอบการดึงข้อความภาษาไทย}
-
-\subsection*{12. Russo - Cirillico (LTR)}
+\subsection*{9. Russo - Cirillico (LTR)}
 Привет, мир! Это тест извлечения текста на русском языке.
 
-\subsection*{13. Greco Moderno (LTR)}
+\subsection*{10. Greco Moderno (LTR)}
 Γειά σου κόσμε! Αυτή είναι μια δοκιμή εξαγωγής ελληνικού κειμένου.
 
-\subsection*{14. Amarico / Ge'ez - Africa Orientale (LTR)}
+\subsection*{11. Arabo (RTL)}
+\textarabicrtl{مرحبا بالعالم}! \textarabicrtl{هذا اختبار لاستخراج النص العربي}.
+
+\subsection*{12. Ebraico (RTL)}
+\texthebrewrtl{שלום עולם}! \texthebrewrtl{זהו מבחן לחילוץ טקסט בעברית}.
+
+\subsection*{13. Hindi - Devanagari (LTR)}
+{\devanagarifont नमस्ते दुनिया}! {\devanagarifont यह हिंदी पाठ का एक परीक्षण है।}
+
+\subsection*{14. Bengalese (LTR)}
+{\bengalifont হ্যালো বিশ্ব}! {\bengalifont এটি বাংলা পাঠ্য নিষ্কাশন পরীক্ষা।}
+
+\subsection*{15. Tamil (LTR)}
+{\tamilfont வணக்கம் உலகம்}! {\tamilfont இது தமிழ் மொழி சோதனை.}
+
+\subsection*{16. Telugu (LTR)}
+{\telugufont నమస్కారం ప్రపంచం}! {\telugufont ఇది తెలుగు భాష పరీక్ష.}
+
+\subsection*{17. Kannada (LTR)}
+{\kannadafont ನಮಸ್ಕಾರ ವಿಶ್ವ}! {\kannadafont ಇದು ಕನ್ನಡ ಭಾಷೆ ಪರೀಕ್ಷೆ.}
+
+\subsection*{18. Thai (LTR)}
+{\thaifont สวัสดีชาวโลก}! {\thaifont นี่คือการทดสอบการดึงข้อความภาษาไทย}
+
+\subsection*{19. Giapponese (LTR)}
+{\japanesefont こんにちは世界！これは日本語のテキスト抽出テストです。}
+
+\subsection*{20. Cinese Semplificato (LTR)}
+{\chinesesimplifiedfont 你好世界！这是一个简体中文的文本提取测试。}
+
+\subsection*{21. Cinese Tradizionale (LTR)}
+{\chinesetraditionalfont 你好世界！這是一個繁體中文的文本提取測試。}
+
+\subsection*{22. Coreano (LTR)}
+{\koreanfont 안녕하세요 세상! 이것은 한국어 텍스트 추출 테스트입니다.}
+
+\subsection*{23. Amarico / Ge'ez (LTR)}
 {\ethiopicfont ሰላም ልዑል}! {\ethiopicfont ይህ የአማርኛ ጽሑፍ ማውጣት ፈተና ነው።}
 
-\subsection*{15. Georgiano (LTR)}
+\subsection*{24. Georgiano (LTR)}
 {\georgianfont გამარჯობა მსოფლიო}! {\georgianfont ეს არის ქართული ტექსტის ამოღების ტესტი.}
 
-\subsection*{16. Armeno (LTR)}
+\subsection*{25. Armeno (LTR)}
 {\armenianfont Բարև աշխարհ}: {\armenianfont Սա հայերեն տեքստի արդյունահանման թեստ է:}
+
+% ====================================================================
+% ADVANCED TESTS
+% ====================================================================
+
+\section*{Test avanzati}
+
+\subsection*{26. Arabo con testo latino e numeri (RTL misto)}
+\textarabicrtl{في عام \ltr{2026} استخدمنا برنامج \ltr{LuaLaTeX} لإنشاء ملف \ltr{PDF} بحجم \ltr{3.5 MB}.}
+
+\subsection*{27. Arabo con numeri indo-arabi}
+\textarabicrtl{رقم الهاتف: ٠١٢٣٤٥٦٧٨٩ والسنة ٢٠٢٦.}
+
+\subsection*{28. Arabo con vocali (tashkeel)}
+\textarabicrtl{السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ}
+
+\subsection*{29. Ebraico con testo latino e numeri (RTL misto)}
+\texthebrewrtl{בשנת \ltr{2026} השתמשנו ב-\ltr{LuaLaTeX} כדי ליצור קובץ \ltr{PDF} בגודל \ltr{3.5 MB}.}
+
+\subsection*{30. Ebraico con vocali (niqqud)}
+\texthebrewrtl{שָׁלוֹם עוֹלָם! זֶהוּ מִבְחָן לְחִלּוּץ טֶקְסְט.}
+
+\subsection*{31. Ligature latine}
+office, affine, flow, fiasco, difficile, effetto.
+
+\subsection*{32. Nota a piè di pagina}
+Questo paragrafo contiene una nota a piè di pagina.\footnote{Questa è la nota a piè di pagina: deve essere estratta nel punto giusto, dopo il testo principale.} Il testo prosegue dopo la nota, per verificare l'ordine di lettura.
+
+\subsection*{33. Testo su due colonne}
+\begin{multicols}{2}
+Prima colonna, primo paragrafo. Questo testo serve a verificare che l'estrattore legga tutta la prima colonna prima di passare alla seconda. La frase continua per occupare abbastanza spazio e arrivare a fine colonna.
+
+Prima colonna, secondo paragrafo. Altro testo di riempimento in lingua italiana, con parole abbastanza lunghe per costringere il testo ad andare a capo più volte nella colonna stretta.
+
+Seconda colonna, primo paragrafo. Se l'estrazione è corretta, questo testo compare dopo tutto quello della prima colonna e non mescolato riga per riga.
+
+Seconda colonna, secondo paragrafo. Chiusura del test sulle due colonne, con una frase finale ben riconoscibile.
+\end{multicols}
 
 \end{document}
