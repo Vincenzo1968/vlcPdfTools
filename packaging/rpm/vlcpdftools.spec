@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.6.0
+Version:        1.6.1
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,11 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Tue Dec 29 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.6.1-1
+- Align baseline-shifted isolated glyphs with host text lines
+- Fix Arabic tashkeel and Hebrew niqqud line breaks and spacing
+- Support cross-column and cross-page dehyphenation
+
 * Tue Dec 29 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.6.0-1
 - Add -c/--min-count and -l/--min-length to --extractwordsfrom
 - --extractwordsfrom now prints an aligned table instead of tab separated fields

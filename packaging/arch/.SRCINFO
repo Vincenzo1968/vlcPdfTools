@@ -1,6 +1,6 @@
 pkgbase = vlcpdftools
 	pkgdesc = Standalone C library and CLI utility for PDF parsing, Unicode text extraction, and direct keyword searching
-	pkgver = 1.6.0
+	pkgver = 1.6.1
 	pkgrel = 1
 	url = https://github.com/Vincenzo1968/vlcPdfTools
 	arch = x86_64
@@ -16,7 +16,7 @@ pkgbase = vlcpdftools
 	makedepends = make
 	depends = glibc
 	optdepends = python: for Python bindings and examples
-	source = vlcpdftools-1.6.0.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/releases/download/v1.6.0/vlcpdftools-1.6.0.tar.gz
+	source = vlcpdftools-1.6.1.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/releases/download/v1.6.1/vlcpdftools-1.6.1.tar.gz
 	sha256sums = 0e8051bb50eff5841a97ba0b2ffa364ea42809e68ded10b5b4f8777a5b56b287
 
 pkgname = vlcpdftools

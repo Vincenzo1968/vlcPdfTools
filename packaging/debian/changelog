@@ -1,3 +1,11 @@
+vlcpdftools (1.6.1-1) unstable; urgency=medium
+
+  * Align baseline-shifted isolated glyphs (such as decorative ampersands) with host text lines.
+  * Keep Arabic tashkeel and Hebrew niqqud diacritics attached to base glyphs without spurious line breaks or extra spaces.
+  * Support cross-column and cross-page word dehyphenation with --dehyphenate.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Tue, 29 Dec 2026 22:30:00 +0100
+
 vlcpdftools (1.6.0-1) unstable; urgency=medium
 
   * Add -c/--min-count and -l/--min-length to --extractwordsfrom.
