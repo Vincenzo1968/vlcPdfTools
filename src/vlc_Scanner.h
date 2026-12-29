@@ -735,6 +735,9 @@ typedef struct tagParams
 	int nSortGlyphs;
 	int bLayout;
 	int nDehyphenateMode;
+	wchar_t wszPendingHyphenPrefix[256];
+	size_t nPendingHyphenLen;
+	wchar_t cPendingHyphenChar;
 	size_t nLayoutTextCap;
 	void *pLayoutGlyphs;
 	size_t nLayoutGlyphCount;

@@ -6108,7 +6108,15 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		if (pMyData->pParams->recentGlyphCount < 128)
 			pMyData->pParams->recentGlyphCount++;
 	}
-	pMyData->pParams->pLastAcceptedNode = pMyCurrNode;
+	// Keep pLastAcceptedNode anchored on the base consonant rather than a combining mark
+	// so subsequent consonants measure row/column gaps from the real base glyph.
+	int bIsRtlComb = (pMyData->c >= 0x0591 && pMyData->c <= 0x05C7 && pMyData->c != 0x05BE && pMyData->c != 0x05C0 && pMyData->c != 0x05C3 && pMyData->c != 0x05C6) ||
+					 (pMyData->c >= 0x0610 && pMyData->c <= 0x061A) ||
+					 (pMyData->c >= 0x064B && pMyData->c <= 0x065F) ||
+					 (pMyData->c == 0x0670) ||
+					 (pMyData->c >= 0x06D6 && pMyData->c <= 0x06ED);
+	if (!bIsRtlComb)
+		pMyData->pParams->pLastAcceptedNode = pMyCurrNode;
 
 	if (NULL != pPredecessor)
 	{
@@ -6241,6 +6249,23 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	if (pMyData->fGapScale > 0.0f)
 		sogliaSpazio *= pMyData->fGapScale;
 
+	// Arabic lam-alif presentation ligature (U+FEFB/U+FEFC) can have tight advance width
+	if (prevChar == 0xFEFB || prevChar == 0xFEFC || pMyData->c == 0xFEFB || pMyData->c == 0xFEFC)
+		sogliaSpazio *= 1.35;
+
+	// Arabic tashkeel and Hebrew niqqud/cantillation marks are positioned above or below
+	// the base consonant via Y-offset without changing Tfs or Trise: keep them on the same line.
+	int bCurrRtlMark = (pMyData->c >= 0x0591 && pMyData->c <= 0x05C7 && pMyData->c != 0x05BE && pMyData->c != 0x05C0 && pMyData->c != 0x05C3 && pMyData->c != 0x05C6) ||
+					   (pMyData->c >= 0x0610 && pMyData->c <= 0x061A) ||
+					   (pMyData->c >= 0x064B && pMyData->c <= 0x065F) ||
+					   (pMyData->c == 0x0670) ||
+					   (pMyData->c >= 0x06D6 && pMyData->c <= 0x06ED);
+	int bPrevRtlMark = (prevChar >= 0x0591 && prevChar <= 0x05C7 && prevChar != 0x05BE && prevChar != 0x05C0 && prevChar != 0x05C3 && prevChar != 0x05C6) ||
+					   (prevChar >= 0x0610 && prevChar <= 0x061A) ||
+					   (prevChar >= 0x064B && prevChar <= 0x065F) ||
+					   (prevChar == 0x0670) ||
+					   (prevChar >= 0x06D6 && prevChar <= 0x06ED);
+
 	double rowDiff = pMyKey->row - prevRow;
 	if (rowDiff < 0)
 		rowDiff = -rowDiff;
@@ -6248,6 +6273,27 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	double lineTol = 0.5;
 	if (pMyKeyPredecessor != NULL && pMyDataPredecessor != NULL)
 	{
+		// Arabic presentation ligatures (e.g. lam-alif, U+FEFB) can shift baseline slightly
+		int bPrevAr = (prevChar >= 0x0600 && prevChar <= 0x06FF) || (prevChar >= 0xFB50 && prevChar <= 0xFDFF) || (prevChar >= 0xFE70 && prevChar <= 0xFEFF);
+		int bCurrAr = (pMyData->c >= 0x0600 && pMyData->c <= 0x06FF) || (pMyData->c >= 0xFB50 && pMyData->c <= 0xFDFF) || (pMyData->c >= 0xFE70 && pMyData->c <= 0xFEFF);
+		if (bPrevAr && bCurrAr)
+		{
+			double refEm = GetGlyphEmSize(pMyData);
+			if (fabs(pMyKey->col - pMyKeyPredecessor->col) <= refEm * 2.5 && refEm * 0.45 > lineTol)
+				lineTol = refEm * 0.45;
+		}
+
+		if (bCurrRtlMark || bPrevRtlMark)
+		{
+			double refEm = GetGlyphEmSize(pMyData);
+			double prevEmVal = GetGlyphEmSize(pMyDataPredecessor);
+			if (prevEmVal > refEm)
+				refEm = prevEmVal;
+			double horizDist = fabs(pMyKey->col - pMyKeyPredecessor->col);
+			if (horizDist <= refEm * 6.0 && refEm * 1.80 > lineTol)
+				lineTol = refEm * 1.80;
+		}
+
 		double prevTfs = pMyDataPredecessor->Tfs;
 		double currTfs = pMyData->Tfs;
 		double maxTfs = (prevTfs > currTfs) ? prevTfs : currTfs;
@@ -6419,7 +6465,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	// the normal font space threshold (e.g. intra-word kerning), preserving real word spaces.
 	int bSuppressIndicSpace = bIndicCombiningMark && (xDiff <= (sogliaSpazio * 0.50));
 
-	if (pMyData->c != L' ' && prevChar != L' ' && prevChar != L'\0' && !bAtLineStart && !bSuppressIndicSpace)
+	// Never insert an automatic space before an Arabic/Hebrew combining mark (tashkeel/niqqud)
+	if (pMyData->c != L' ' && prevChar != L' ' && prevChar != L'\0' && !bAtLineStart && !bSuppressIndicSpace && !bCurrRtlMark)
 	{
 		if (bPrevCJK != bCurrCJK)
 		{
@@ -10781,6 +10828,33 @@ static int IsDehyphenateChar(wchar_t c, int mode)
 	return 0;
 }
 
+static int IsPageEndAfterLineBreak(const wchar_t *pText, size_t len, size_t posAfterNewline)
+{
+	size_t j = posAfterNewline;
+	while (j < len && (pText[j] == L' ' || pText[j] == L'\t' || pText[j] == L'\r' || pText[j] == L'\n'))
+		j++;
+	if (j >= len)
+		return 1;
+
+	// Allow a single trailing standalone page number line (e.g. "3\n" or "- 12 -\n")
+	size_t lineStart = j;
+	int bHasDigit = 0;
+	while (j < len && pText[j] != L'\n' && pText[j] != L'\r')
+	{
+		wchar_t ch = pText[j];
+		if (ch >= L'0' && ch <= L'9')
+			bHasDigit = 1;
+		else if (ch != L' ' && ch != L'\t' && ch != L'-' && ch != 0x2013 && ch != 0x2014)
+			return 0;
+		j++;
+	}
+	if (!bHasDigit || (j - lineStart) > 16)
+		return 0;
+	while (j < len && (pText[j] == L' ' || pText[j] == L'\t' || pText[j] == L'\r' || pText[j] == L'\n'))
+		j++;
+	return (j >= len) ? 1 : 0;
+}
+
 static size_t FindLineBreakAfterHyphen(const wchar_t *pText, size_t len, size_t idxHyphen)
 {
 	size_t j = idxHyphen + 1;
@@ -10823,12 +10897,16 @@ static int DehyphenateSameBlock(const Params *pParams, size_t lineIdx, size_t nN
 	if (em < 1.0)
 		em = 10.0;
 
-	dx = b[0] - a[0];
-	if (dx < 0)
-		dx = -dx;
-	dy = b[1] - a[1];
-	if (dy < 0)
-		dy = -dy;
+	double rawDx = b[0] - a[0];
+	double rawDy = b[1] - a[1];
+	double emDiff = fabs(b[2] - a[2]);
+
+	// Cross-column continuation: bottom of one column jumping up to the top of the next column on the right
+	if (rawDx > em * 5.0 && rawDy > em * 2.0 && emDiff <= em * 0.25)
+		return 1;
+
+	dx = (rawDx < 0.0) ? -rawDx : rawDx;
+	dy = (rawDy < 0.0) ? -rawDy : rawDy;
 
 	return (dx <= em * 2.5 && dy <= em * 2.5);
 }
@@ -11004,11 +11082,42 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 	{
 		// The final text is collected in a buffer and delivered to the callback (in UTF-8) all at once.
 		size_t nOut = 0;
-		wchar_t *pOut = (wchar_t *)malloc(sizeof(wchar_t) * (2 * (size_t)pParams->TextLength + 2));
+		wchar_t *pOut = (wchar_t *)malloc(sizeof(wchar_t) * (2 * (size_t)pParams->TextLength + pParams->nPendingHyphenLen + 8));
 
 		if (NULL != pOut)
 		{
 			int dehyphenMode = (!pParams->bLayout) ? pParams->nDehyphenateMode : VLCPDF_DEHYPHENATE_NONE;
+			size_t startK = 0;
+
+			if (pParams->nPendingHyphenLen > 0)
+			{
+				size_t firstNonWs = 0;
+				while (firstNonWs < (size_t)pParams->TextLength &&
+					   (pParams->pText[firstNonWs] == L' ' || pParams->pText[firstNonWs] == L'\t' ||
+						pParams->pText[firstNonWs] == L'\r' || pParams->pText[firstNonWs] == L'\n'))
+				{
+					firstNonWs++;
+				}
+
+				if (dehyphenMode != VLCPDF_DEHYPHENATE_NONE &&
+					firstNonWs < (size_t)pParams->TextLength &&
+					iswlower(pParams->pText[firstNonWs]))
+				{
+					for (size_t pk = 0; pk < pParams->nPendingHyphenLen; pk++)
+						pOut[nOut++] = pParams->wszPendingHyphenPrefix[pk];
+					startK = firstNonWs;
+				}
+				else
+				{
+					for (size_t pk = 0; pk < pParams->nPendingHyphenLen; pk++)
+						pOut[nOut++] = pParams->wszPendingHyphenPrefix[pk];
+					if (pParams->cPendingHyphenChar != 0 && pParams->cPendingHyphenChar != 0x00AD)
+						pOut[nOut++] = pParams->cPendingHyphenChar;
+					pOut[nOut++] = L'\n';
+				}
+				pParams->nPendingHyphenLen = 0;
+				pParams->cPendingHyphenChar = 0;
+			}
 			size_t deferredNewlines = 0;
 			size_t nNewLinesTotal = 0;
 			size_t nNewLinesBefore = 0; // '\n' of pText before position nScanPos
@@ -11022,7 +11131,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 						nNewLinesTotal++;
 			}
 
-			for (k = 0; k < pParams->TextLength; k++)
+			for (k = startK; k < pParams->TextLength; k++)
 			{
 				c = pParams->pText[k];
 
@@ -11068,6 +11177,24 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 								deferredNewlines++;
 								k = nextWordIdx - 1;
 								continue;
+							}
+							else if (IsPageEndAfterLineBreak(pParams->pText, (size_t)pParams->TextLength, nextLineIdx))
+							{
+								size_t wStart = nOut;
+								while (wStart > 0 && iswalpha(pOut[wStart - 1]))
+									wStart--;
+								size_t wLen = nOut - wStart;
+								if (wLen > 0 && wLen < 255)
+								{
+									for (size_t pk = 0; pk < wLen; pk++)
+										pParams->wszPendingHyphenPrefix[pk] = pOut[wStart + pk];
+									pParams->wszPendingHyphenPrefix[wLen] = L'\0';
+									pParams->nPendingHyphenLen = wLen;
+									pParams->cPendingHyphenChar = c;
+									nOut = wStart;
+									k = nextLineIdx - 1;
+									continue;
+								}
 							}
 						}
 
