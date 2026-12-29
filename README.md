@@ -507,7 +507,7 @@ This document contains 25 language sections:
 - Japanese, Simplified and Traditional Chinese, Korean
 - Amharic / Ge'ez, Georgian and Armenian
 
-A second group of tests covers Arabic and Hebrew mixed with Latin text and numbers, Arabic vowel marks (tashkeel), Hebrew vowel points (niqqud), Latin ligatures, a footnote and text in two columns. Arabic vowel marks are not yet reconstructed correctly, and extra spaces can appear around Hebrew vowel points. The output is not reproduced here in full.
+A second group of tests covers Arabic and Hebrew mixed with Latin text and numbers, Arabic vowel marks (tashkeel), Hebrew vowel points (niqqud), Latin ligatures, a footnote and text in two columns. Arabic vowel marks (tashkeel) and Hebrew vowel points (niqqud) are kept attached to their base consonants without spurious line breaks or extra spaces. The output is not reproduced here in full.
 
 #### `test_multilingua.pdf`
 
