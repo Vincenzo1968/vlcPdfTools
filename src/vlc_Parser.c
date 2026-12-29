@@ -5377,7 +5377,8 @@ static int VlRbtCollectLayoutGlyph(void *pCurrNode)
 
 		for (int ri = 0; ri < pParams->recentGlyphCount; ri++)
 		{
-			if (pParams->recentGlyphs[ri].c == pMyData->c)
+			// the second "f" of an "ff" ligature is not a copy of the first one
+			if (pParams->recentGlyphs[ri].c == pMyData->c && pParams->recentGlyphs[ri].seq == pMyData->nSeqIdx)
 			{
 				double rDiff = pMyKey->row - pParams->recentGlyphs[ri].row;
 				if (rDiff < 0.0)
@@ -5397,6 +5398,7 @@ static int VlRbtCollectLayoutGlyph(void *pCurrNode)
 		pParams->recentGlyphs[idx].c = pMyData->c;
 		pParams->recentGlyphs[idx].row = pMyKey->row;
 		pParams->recentGlyphs[idx].col = pMyKey->col;
+		pParams->recentGlyphs[idx].seq = pMyData->nSeqIdx;
 		pParams->recentGlyphHead = (idx + 1) % 128;
 		if (pParams->recentGlyphCount < 128)
 			pParams->recentGlyphCount++;
@@ -6072,7 +6074,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 
 		for (int ri = 0; ri < pMyData->pParams->recentGlyphCount; ri++)
 		{
-			if (pMyData->pParams->recentGlyphs[ri].c == pMyData->c)
+			if (pMyData->pParams->recentGlyphs[ri].c == pMyData->c && pMyData->pParams->recentGlyphs[ri].seq == pMyData->nSeqIdx)
 			{
 				double rDiff = pMyKey->row - pMyData->pParams->recentGlyphs[ri].row;
 				if (rDiff < 0.0)
@@ -6101,6 +6103,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		pMyData->pParams->recentGlyphs[idx].c = pMyData->c;
 		pMyData->pParams->recentGlyphs[idx].row = pMyKey->row;
 		pMyData->pParams->recentGlyphs[idx].col = pMyKey->col;
+		pMyData->pParams->recentGlyphs[idx].seq = pMyData->nSeqIdx;
 		pMyData->pParams->recentGlyphHead = (idx + 1) % 128;
 		if (pMyData->pParams->recentGlyphCount < 128)
 			pMyData->pParams->recentGlyphCount++;
@@ -7514,12 +7517,14 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 						pParams->myRedBlackTreeKey.col = xCoordCurrent + (sk * 0.05);
 						pParams->myRedBlackTreeData.c = seq[sk];
 						pParams->myRedBlackTreeData.bFromActualText = 0;
+						pParams->myRedBlackTreeData.nSeqIdx = (sk < 255) ? (uint8_t)sk : 255;
 						pParams->pLastNode = vlrbtInsertNode(&(pParams->myRedBlackTree),
 															 &(pParams->myRedBlackTreeKey),
 															 sizeof(pParams->myRedBlackTreeKey),
 															 &(pParams->myRedBlackTreeData),
 															 sizeof(pParams->myRedBlackTreeData));
 					}
+					pParams->myRedBlackTreeData.nSeqIdx = 0;
 				}
 			}
 		}

@@ -519,6 +519,7 @@ typedef struct tag_vlrbtData
 	uint8_t bSkip; // glyph discarded by NormalizeGlyphOrder (blank placeholder covered by another glyph)
 	uint8_t bFirstGlyphOfString;
 	uint8_t nStringLen;
+	uint8_t nSeqIdx; // position in the characters of a ligature (0 for the first one and for plain glyphs)
 } vlrbtData_t;
 
 typedef struct tagFontCacheEntry
@@ -675,6 +676,7 @@ typedef struct tagParams
 		wchar_t c;
 		double row;
 		double col;
+		uint8_t seq;
 	} recentGlyphs[128];
 	int recentGlyphCount;
 	int recentGlyphHead;

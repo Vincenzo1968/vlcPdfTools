@@ -1498,6 +1498,46 @@ result "CID font: a lone unmapped glyph still separates its neighbours" \
     $(echo "$out" | grep -qF "9 9" && echo 1 || echo 0) "out: ${out: -40}"
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# Ligature glyph mapped to two identical letters: the second one is not a faux-bold duplicate
+python3 - "$WORK" <<'PYN'
+import sys
+
+cmap = (b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n"
+        b"1 begincodespacerange <0000> <FFFF> endcodespacerange\n"
+        b"4 beginbfchar\n<0001> <006F>\n<0002> <006600660069>\n<0003> <00630065>\n<0004> <00660066>\n"
+        b"endbfchar\nendcmap end end")
+# "office" drawn twice with a tiny offset (faux bold), then "ff" on the next line
+content = (b"BT /F1 10 Tf 1 0 0 1 100 700 Tm <000100020003> Tj "
+           b"1 0 0 1 100.2 700 Tm <000100020003> Tj 1 0 0 1 100 680 Tm <00010004> Tj ET")
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type0 /BaseFont /Test /Encoding /Identity-H "
+        b"/DescendantFonts [6 0 R] /ToUnicode 7 0 R >>",
+        b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Test /DW 500 "
+        b"/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> >>",
+        b"<< /Length %d >>\nstream\n" % len(cmap) + cmap + b"\nendstream"]
+pdf = b"%PDF-1.5\n"
+offs = []
+for i, o in enumerate(objs, 1):
+    offs.append(len(pdf))
+    pdf += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+xref = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+for off in offs:
+    pdf += b"%010d 00000 n \n" % off
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+open(sys.argv[1] + "/liga.pdf", "wb").write(pdf)
+PYN
+for mode in "" "-s" "--layout"; do
+    out=$("$EXE" -e="$WORK/liga.pdf" $mode 2>/dev/null)
+    result "Ligature with two identical letters $mode" \
+        $(flat=$(echo "$out" | tr -d ' '); echo "$flat" | grep -qx "office" && echo "$flat" | grep -qx "off" && echo 1 || echo 0) "out: ${out: -40}"
+done
+rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
