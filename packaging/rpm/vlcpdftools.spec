@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.5.2
+Version:        1.6.0
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,15 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Tue Dec 29 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.6.0-1
+- Add -c/--min-count and -l/--min-length to --extractwordsfrom
+- --extractwordsfrom now prints an aligned table instead of tab separated fields
+- Improve word and line reconstruction and word spacing
+- Fix widths and blank glyphs of CID fonts, wrong font after Q or a Form XObject
+- Fix a letter lost in ligatures such as ff and ffi
+- A font that cannot be read no longer discards the whole page
+- Reduce peak memory; install the Python and C# examples only with --enable-examples
+
 * Sat Dec 26 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.5.2-1
 - Fix ObjStm slice length calculation and trailing tokens before endobj
 - Skip inline images (BI..ID..EI) properly instead of aborting content stream

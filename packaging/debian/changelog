@@ -1,3 +1,22 @@
+vlcpdftools (1.6.0-1) unstable; urgency=medium
+
+  * Add -c/--min-count and -l/--min-length to --extractwordsfrom.
+  * --extractwordsfrom now prints an aligned table instead of tab separated
+    fields.
+  * Improve word and line reconstruction: word spacing from the gaps of the
+    line and from Tc, superscripts and shifted glyphs kept on their line,
+    wide-tracked text joined.
+  * Fix CID fonts: default width of the CIDs not listed in /W, blank glyphs
+    without Unicode value.
+  * Fix text decoded with the wrong font after Q or a Form XObject, forms with
+    an indirect /Resources, short Hebrew glyph names.
+  * Fix a letter lost in ligatures such as ff and ffi.
+  * A font that cannot be read no longer discards the whole page.
+  * Reduce peak memory.
+  * The Python and C# examples are installed only with --enable-examples.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Tue, 29 Dec 2026 15:00:00 +0100
+
 vlcpdftools (1.5.2-1) unstable; urgency=medium
 
   * Fix /ObjStm slice length calculation and trailing tokens before endobj in
