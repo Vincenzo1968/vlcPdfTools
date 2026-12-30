@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.6.2
+Version:        1.6.3
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,12 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Thu Dec 31 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.6.3-1
+- Treat mid-line hyphens as word separators in word extraction and search
+- Detect word gaps made with a large character spacing (Tc) in TJ arrays and across font switches
+- Print one blank line less before each page heading in the command line output
+- Silence a GCC -Wmaybe-uninitialized warning
+
 * Wed Dec 30 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.6.2-1
 - Tighten the output grid pitch in --layout for better column separation
 - Use a font's own /Widths before the standard metrics of Arial and Times aliases

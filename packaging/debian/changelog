@@ -1,3 +1,13 @@
+vlcpdftools (1.6.3-1) unstable; urgency=medium
+
+  * Treat mid-line hyphens as word separators in word extraction and search.
+  * Detect word gaps made with a large character spacing (Tc) in TJ arrays and
+    across font switches.
+  * Print one blank line less before each page heading in the command line output.
+  * Silence a GCC -Wmaybe-uninitialized warning.
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Thu, 31 Dec 2026 00:30:00 +0100
+
 vlcpdftools (1.6.2-1) unstable; urgency=medium
 
   * Tighten the output grid pitch in --layout for better column separation.
