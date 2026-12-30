@@ -192,14 +192,60 @@ static void RecordPageGlyphBBox(Params *pParams, size_t idx, double x, double y,
 		pParams->nPageGlyphBBoxes = idx + 1;
 }
 
+static int IsDehyphenateChar(wchar_t c, int mode);
+static int FindPageEndHyphen(const wchar_t *pText, size_t len, int mode, size_t *pWordStart, size_t *pHyphen);
+static size_t FindLineBreakAfterHyphen(const wchar_t *pText, size_t len, size_t idxHyphen);
+
+static void FreeHeldSearchState(Params *pParams)
+{
+	void *pSavedMap;
+	uint32_t savedIdx;
+
+	if (NULL == pParams)
+		return;
+	free(pParams->pHeldSearchPrefix);
+	pParams->pHeldSearchPrefix = NULL;
+	if (NULL != pParams->heldSearchTST.pRoot)
+	{
+		tstFreeRecursive(&(pParams->heldSearchTST), pParams->heldSearchTST.pRoot);
+		tstInit(&(pParams->heldSearchTST));
+	}
+	if (NULL != pParams->pHeldPageWordPosMap)
+	{
+		pSavedMap = pParams->pPageWordPosMap;
+		savedIdx = pParams->nCurrentPageTokenIndex;
+		pParams->pPageWordPosMap = pParams->pHeldPageWordPosMap;
+		FreePageWordPosTable(pParams);
+		pParams->pHeldPageWordPosMap = NULL;
+		pParams->pPageWordPosMap = pSavedMap;
+		pParams->nCurrentPageTokenIndex = savedIdx;
+	}
+	free(pParams->pHeldSearchPageText);
+	pParams->pHeldSearchPageText = NULL;
+	pParams->nHeldSearchPageTextLen = 0;
+	free(pParams->pHeldSearchPageGlyphBBoxes);
+	pParams->pHeldSearchPageGlyphBBoxes = NULL;
+	pParams->nHeldSearchPageGlyphBBoxes = 0;
+	pParams->nHeldSearchPageGlyphBBoxesCap = 0;
+	free(pParams->pHeldSearchNormText);
+	pParams->pHeldSearchNormText = NULL;
+	pParams->nHeldSearchNormTextLen = 0;
+	pParams->nHeldPageTokenIndex = 0;
+	pParams->nHeldSearchPage = 0;
+	pParams->bHeldSearchDeferred = 0;
+}
+
 static void ComputeBBoxForRange(Params *pParams, size_t start, size_t end);
 static void ComputeMatchBBoxByNeedle(Params *pParams, const wchar_t *needle, size_t patLen)
 {
 	size_t i, tLen;
+	size_t peWs = 0, peHy = 0;
+	int bHasPeHy = 0;
 	pParams->bHasLastMatchBBox = 0;
 	if (NULL == pParams->pText || 0 == pParams->TextLength || NULL == needle || 0 == patLen)
 		return;
 	tLen = (size_t)pParams->TextLength;
+	bHasPeHy = FindPageEndHyphen(pParams->pText, tLen, VLCPDF_DEHYPHENATE_ALL, &peWs, &peHy);
 	for (i = 0; i < tLen; i++)
 	{
 		size_t ti = i, pi = 0;
@@ -215,7 +261,23 @@ static void ComputeMatchBBoxByNeedle(Params *pParams, const wchar_t *needle, siz
 				continue;
 			}
 			if (tc != pc)
+			{
+				if (pi > 0 && IsDehyphenateChar(pParams->pText[ti], VLCPDF_DEHYPHENATE_ALL))
+				{
+					if (bHasPeHy && ti == peHy)
+					{
+						ComputeBBoxForRange(pParams, i, ti + 1);
+						return;
+					}
+					size_t nextLine = FindLineBreakAfterHyphen(pParams->pText, tLen, ti);
+					if (nextLine > 0 && nextLine < tLen && iswlower(pParams->pText[nextLine]))
+					{
+						ti = nextLine;
+						continue;
+					}
+				}
 				break;
+			}
 			ti++;
 			pi++;
 		}
@@ -2600,6 +2662,19 @@ int Parse(Params *pParams, FilesList *myFilesList)
 
 	pParams->pwszCurrentWord = NULL;
 	pParams->pwszPreviousWord = NULL;
+	pParams->pHeldSearchPrefix = NULL;
+	pParams->nHeldSearchPage = 0;
+	pParams->bHeldSearchDeferred = 0;
+	tstInit(&(pParams->heldSearchTST));
+	pParams->pHeldPageWordPosMap = NULL;
+	pParams->nHeldPageTokenIndex = 0;
+	pParams->pHeldSearchPageText = NULL;
+	pParams->nHeldSearchPageTextLen = 0;
+	pParams->pHeldSearchPageGlyphBBoxes = NULL;
+	pParams->nHeldSearchPageGlyphBBoxes = 0;
+	pParams->nHeldSearchPageGlyphBBoxesCap = 0;
+	pParams->pHeldSearchNormText = NULL;
+	pParams->nHeldSearchNormTextLen = 0;
 
 	pParams->nDictionaryType = DICTIONARY_TYPE_GENERIC;
 
@@ -3202,6 +3277,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 		{
 			tstFreeRecursive(&(pParams->myTST), pParams->myTST.pRoot);
 		}
+		FreeHeldSearchState(pParams);
 
 		if (NULL != pParams->pText)
 		{
@@ -3380,6 +3456,7 @@ uscita:
 	{
 		tstFreeRecursive(&(pParams->myTST), pParams->myTST.pRoot);
 	}
+	FreeHeldSearchState(pParams);
 
 	if (NULL != pParams->pText)
 	{
@@ -11123,7 +11200,7 @@ static void FlushHeldPageText(Params *pParams)
 		pParams->nHeldPageLen = 0;
 	}
 
-	if (pParams->bPageStartDeferred)
+	if (pParams->bPageStartDeferred && !pParams->bHeldSearchDeferred)
 	{
 		pParams->bPageStartDeferred = 0;
 		if (NULL != pParams->pfnPageStart && !pParams->bCancelRequested)
@@ -11187,6 +11264,117 @@ static void EmitPageText(Params *pParams, wchar_t *pOut, size_t nOut, int mode)
 
 	DeliverPageText(pParams, pParams->nCurrentPage, pOut, nOut);
 	free(pOut);
+}
+
+static void InsertWordIntoHeldOrCurrentTst(Params *pParams, const wchar_t *word, int bIntoHeld)
+{
+	if (NULL == pParams || NULL == word || L'\0' == word[0])
+		return;
+	if (bIntoHeld)
+	{
+		pParams->heldSearchTST.pRoot = tstInsertRecursive(pParams->heldSearchTST.pRoot, word, NULL, 0, NULL);
+		if (pParams->bExtractPageWordsMode)
+		{
+			void *pSavedMap = pParams->pPageWordPosMap;
+			uint32_t savedIdx = pParams->nCurrentPageTokenIndex;
+			pParams->pPageWordPosMap = pParams->pHeldPageWordPosMap;
+			pParams->nCurrentPageTokenIndex = pParams->nHeldPageTokenIndex;
+			RecordPageWordPosition(pParams, word);
+			pParams->pHeldPageWordPosMap = pParams->pPageWordPosMap;
+			pParams->nHeldPageTokenIndex = pParams->nCurrentPageTokenIndex;
+			pParams->pPageWordPosMap = pSavedMap;
+			pParams->nCurrentPageTokenIndex = savedIdx;
+		}
+	}
+	else
+	{
+		pParams->myTST.pRoot = tstInsertRecursive(pParams->myTST.pRoot, word, NULL, 0, NULL);
+		RecordPageWordPosition(pParams, word);
+	}
+}
+
+static void FlushHeldSearchPage(Params *pParams)
+{
+	if (NULL == pParams)
+		return;
+	if (NULL != pParams->pHeldSearchPrefix)
+	{
+		if (NULL == pParams->pSentenceToSearch)
+			InsertWordIntoHeldOrCurrentTst(pParams, pParams->pHeldSearchPrefix, pParams->bHeldSearchDeferred);
+		free(pParams->pHeldSearchPrefix);
+		pParams->pHeldSearchPrefix = NULL;
+		if (!pParams->bHeldSearchDeferred)
+			pParams->nHeldSearchPage = 0;
+	}
+	if (pParams->bHeldSearchDeferred)
+	{
+		int savedPage = pParams->nCurrentPage;
+		wchar_t *savedText = pParams->pText;
+		int savedTextLen = pParams->TextLength;
+		void *savedBBoxes = pParams->pPageGlyphBBoxes;
+		size_t savedBBoxCount = pParams->nPageGlyphBBoxes;
+		size_t savedBBoxCap = pParams->nPageGlyphBBoxesCap;
+		TernarySearchTree_t savedTST = pParams->myTST;
+		void *savedPosMap = pParams->pPageWordPosMap;
+		uint32_t savedTokIdx = pParams->nCurrentPageTokenIndex;
+		int heldPage = pParams->nHeldSearchPage;
+
+		pParams->nCurrentPage = heldPage;
+		pParams->pText = pParams->pHeldSearchPageText;
+		pParams->TextLength = pParams->nHeldSearchPageTextLen;
+		pParams->pPageGlyphBBoxes = pParams->pHeldSearchPageGlyphBBoxes;
+		pParams->nPageGlyphBBoxes = pParams->nHeldSearchPageGlyphBBoxes;
+		pParams->nPageGlyphBBoxesCap = pParams->nHeldSearchPageGlyphBBoxesCap;
+		pParams->myTST = pParams->heldSearchTST;
+		pParams->pPageWordPosMap = pParams->pHeldPageWordPosMap;
+		pParams->nCurrentPageTokenIndex = pParams->nHeldPageTokenIndex;
+
+		pParams->nHeldSearchPage = 0;
+		pParams->bHeldSearchDeferred = 0;
+		pParams->pHeldSearchPageText = NULL;
+		pParams->nHeldSearchPageTextLen = 0;
+		pParams->pHeldSearchPageGlyphBBoxes = NULL;
+		pParams->nHeldSearchPageGlyphBBoxes = 0;
+		pParams->nHeldSearchPageGlyphBBoxesCap = 0;
+		tstInit(&(pParams->heldSearchTST));
+		pParams->pHeldPageWordPosMap = NULL;
+		pParams->nHeldPageTokenIndex = 0;
+
+		if (NULL != pParams->pSentenceToSearch && pParams->nSentenceToSearchLen > 0 && NULL != pParams->pfnWordFound)
+		{
+			if (NULL != pParams->pHeldSearchNormText)
+				SearchSentenceInNormalizedText(pParams, pParams->pHeldSearchNormText, pParams->nHeldSearchNormTextLen);
+		}
+		else if (pParams->bExtractPageWordsMode)
+			EmitCurrentPageWordsWithPositions(pParams, heldPage);
+		else if (!pParams->bExtractWordsMode)
+			ReportFoundWords(pParams, heldPage);
+
+		free(pParams->pText);
+		free(pParams->pPageGlyphBBoxes);
+		if (NULL != pParams->myTST.pRoot)
+			tstFreeRecursive(&(pParams->myTST), pParams->myTST.pRoot);
+		FreePageWordPosTable(pParams);
+		free(pParams->pHeldSearchNormText);
+		pParams->pHeldSearchNormText = NULL;
+		pParams->nHeldSearchNormTextLen = 0;
+
+		pParams->nCurrentPage = savedPage;
+		pParams->pText = savedText;
+		pParams->TextLength = savedTextLen;
+		pParams->pPageGlyphBBoxes = savedBBoxes;
+		pParams->nPageGlyphBBoxes = savedBBoxCount;
+		pParams->nPageGlyphBBoxesCap = savedBBoxCap;
+		pParams->myTST = savedTST;
+		pParams->pPageWordPosMap = savedPosMap;
+		pParams->nCurrentPageTokenIndex = savedTokIdx;
+	}
+	if (pParams->bPageStartDeferred && NULL == pParams->pHeldPageText)
+	{
+		pParams->bPageStartDeferred = 0;
+		if (NULL != pParams->pfnPageStart && !pParams->bCancelRequested)
+			pParams->pfnPageStart(pParams->pPageStartUser, pParams->szFileName, pParams->nCurrentPage);
+	}
 }
 
 static size_t FindLineBreakAfterHyphen(const wchar_t *pText, size_t len, size_t idxHyphen)
@@ -11613,354 +11801,491 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 	// Normalized text indexing NFC.
 	// ============================================================
 
-	if (bSearch && NULL != pParams->pSentenceToSearch && pParams->nSentenceToSearchLen > 0 && NULL != pParams->pfnWordFound)
+	if (bSearch)
 	{
-		SearchSentenceInNormalizedText(pParams, pSearchText, searchTextLength);
-	}
-	else if (bSearch)
-	{
-		for (k = 0; k < searchTextLength; k++)
+		size_t startSearchK = 0;
+		size_t endWordStart = 0;
+		size_t endHyphen = 0;
+		int bHasPageEndHyphen = 0;
+
+		if (NULL != pParams->pHeldSearchPrefix)
 		{
-			c = pSearchText[k];
-
-			// RECONDITIONAL ASIATIC VERTICAL SCRITTURE:
-			// if we meet a head or an isolated space and be the
-			// character before that later are Asian glyphs
-			// (CJK), we skip the separator.
-			if ((c == L'\n' || c == L'\r' || c == L' ') && k > 0 && (k + 1) < searchTextLength)
+			if (pParams->nCurrentPage == pParams->nHeldSearchPage + 1)
 			{
-				wchar_t cPrev = pSearchText[k - 1];
-				wchar_t cNext = pSearchText[k + 1];
+				size_t first = 0;
 
-				if (IS_ASIAN_SCRIPT(cPrev) && IS_ASIAN_SCRIPT(cNext))
+				while (first < searchTextLength && iswspace(pSearchText[first]))
+					first++;
+				if (first < searchTextLength && iswlower(pSearchText[first]) && !IS_ASIAN_SCRIPT(pSearchText[first]))
 				{
-					continue;
-				}
-			}
+					size_t contEnd = first;
 
-			// ISOLATED DROP-CAP (CAPILETTERA) MERGE:
-			// Merge a single uppercase consonant (or U) isolated on its own line
-			// when followed on the next line by a lowercase word (e.g. "D\nopo" -> "dopo").
-			if ((c == L'\n' || c == L'\r') && pParams->idxCurrentWordChar == 1 && k > 0)
-			{
-				wchar_t cPrev = pSearchText[k - 1];
-				int bAtLineStart = (k == 1 || pSearchText[k - 2] == L'\n' || pSearchText[k - 2] == L'\r');
-
-				if (bAtLineStart && iswupper(cPrev) && !IS_ASIAN_SCRIPT(cPrev))
-				{
-					wchar_t cUp = towupper(cPrev);
-					int bStandaloneVowel = (cUp == L'A' || cUp == L'E' || cUp == L'I' || cUp == L'O' ||
-											cUp == 0x00C0 || cUp == 0x00C1 || cUp == 0x00C8 || cUp == 0x00C9 ||
-											cUp == 0x00CC || cUp == 0x00CD || cUp == 0x00D2 || cUp == 0x00D3);
-
-					if (bStandaloneVowel && (cUp == L'A' || cUp == L'E' || cUp == L'I' || cUp == L'O'))
+					while (contEnd < searchTextLength && iswalpha(pSearchText[contEnd]) && !IS_ASIAN_SCRIPT(pSearchText[contEnd]))
+						contEnd++;
+					if (NULL != pParams->pSentenceToSearch && pParams->nSentenceToSearchLen > 0 && NULL != pParams->pfnWordFound)
 					{
-						/* A vowel alone on a line can be a real word ("A", "O") or a drop cap ("A\nntonio"): the two
-						 * cannot be told apart here, so both are indexed: the vowel as a word of its own, as always,
-						 * and the vowel joined to the word of the next line, as an additional word. */
-						size_t j = k + 1;
-						while (j < searchTextLength &&
-							   (pSearchText[j] == L'\n' || pSearchText[j] == L'\r' ||
-								pSearchText[j] == L' ' || pSearchText[j] == L'\t'))
+						if (NULL != pParams->pHeldSearchNormText)
 						{
-							j++;
-						}
+							size_t tailLen = searchTextLength - first;
+							wchar_t *pJoinedSent = (wchar_t *)malloc((pParams->nHeldSearchNormTextLen + tailLen + 1) * sizeof(wchar_t));
 
-						if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
-						{
-							wchar_t wszMerged[128];
-							size_t m = 0;
-
-							wszMerged[m++] = towlower(cPrev);
-							while (j < searchTextLength && m < (sizeof(wszMerged) / sizeof(wszMerged[0])) - 1 &&
-								   iswalpha(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+							if (NULL != pJoinedSent)
 							{
-								wszMerged[m++] = towlower(pSearchText[j]);
-								j++;
+								wmemcpy(pJoinedSent, pParams->pHeldSearchNormText, pParams->nHeldSearchNormTextLen);
+								wmemcpy(pJoinedSent + pParams->nHeldSearchNormTextLen, pSearchText + first, tailLen);
+								pJoinedSent[pParams->nHeldSearchNormTextLen + tailLen] = L'\0';
+								free(pParams->pHeldSearchNormText);
+								pParams->pHeldSearchNormText = pJoinedSent;
+								pParams->nHeldSearchNormTextLen += tailLen;
 							}
-							wszMerged[m] = L'\0';
-
-							if (m > 2)
-								pParams->myTST.pRoot = tstInsertRecursive(pParams->myTST.pRoot, wszMerged, NULL, 0, NULL);
 						}
 					}
-					else if (!bStandaloneVowel)
+					else
 					{
-						size_t j = k + 1;
-						while (j < searchTextLength &&
-							   (pSearchText[j] == L'\n' || pSearchText[j] == L'\r' ||
-								pSearchText[j] == L' ' || pSearchText[j] == L'\t'))
-						{
-							j++;
-						}
+						size_t prefLen = wcslen(pParams->pHeldSearchPrefix);
+						size_t contLen = contEnd - first;
+						wchar_t *pJoined = (wchar_t *)malloc((prefLen + contLen + 1) * sizeof(wchar_t));
 
-						if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+						if (NULL != pJoined)
 						{
-							pParams->pwszPreviousWord[0] = pParams->pwszCurrentWord[0];
-							pParams->pwszPreviousWord[1] = L'\0';
-							pParams->idxPreviousWordChar = 1;
+							size_t ci;
 
-							pParams->idxCurrentWordChar = 0;
-							pParams->pwszCurrentWord[0] = L'\0';
-							pParams->bStateSillab = 1;
-							continue;
+							wmemcpy(pJoined, pParams->pHeldSearchPrefix, prefLen);
+							for (ci = 0; ci < contLen; ci++)
+								pJoined[prefLen + ci] = towlower(pSearchText[first + ci]);
+							pJoined[prefLen + contLen] = L'\0';
+							InsertWordIntoHeldOrCurrentTst(pParams, pJoined, pParams->bHeldSearchDeferred);
+							free(pJoined);
 						}
 					}
+					free(pParams->pHeldSearchPrefix);
+					pParams->pHeldSearchPrefix = NULL;
+					startSearchK = contEnd;
 				}
 			}
+			FlushHeldSearchPage(pParams);
+		}
+		else if (pParams->bHeldSearchDeferred)
+		{
+			FlushHeldSearchPage(pParams);
+		}
 
-			c = towlower(c);
+		bHasPageEndHyphen = FindPageEndHyphen(pSearchText, searchTextLength, VLCPDF_DEHYPHENATE_ALL, &endWordStart, &endHyphen);
+		if (bHasPageEndHyphen && endWordStart < startSearchK)
+			bHasPageEndHyphen = 0;
 
-			// BUG C: flush of the CJK run before entering a branch
-			// Not-CJK. Cover in one point the "Western" branches,
-			// The final eelse.
-			if (!IS_ASIAN_SCRIPT(c) && idxAsianRun > 0)
+		if (NULL != pParams->pSentenceToSearch && pParams->nSentenceToSearchLen > 0 && NULL != pParams->pfnWordFound)
+		{
+			if (bHasPageEndHyphen && endHyphen > startSearchK)
 			{
-				FlushAsianRunToTst(pParams, pwszAsianRun, &idxAsianRun);
-			}
+				size_t holdLen = endHyphen - startSearchK;
+				size_t prefLen = endHyphen - endWordStart;
 
-			// Round (U+0964) and double date (U+0965)
-			// are word separators, not part of the word itself.
-			// Devanagari, Bengalese and other scriptures use them as
-			// equivalent of the stationary point.
-			if (c == 0x0964 || c == 0x0965)
-			{
-				// Closes the current word (if not empty) and closes it
-				// fits into TST. It doesn't accumulate the danda.
-
-				pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
-
-				InsertWordIntoTst(pParams);
-			}
-
-			// ASIAN LOGIC (CJK): bigrams + single character + full run.
-			else if (IS_ASIAN_SCRIPT(c))
-			{
-				// If there was a Western word accumulated
-				// Previously, we save it first.
-
-				if (
-					pParams->idxCurrentWordChar > 0 &&
-					!IS_ASIAN_SCRIPT(pParams->pwszCurrentWord[0]))
+				pParams->pHeldSearchNormText = (wchar_t *)malloc((holdLen + 1) * sizeof(wchar_t));
+				pParams->pHeldSearchPrefix = (wchar_t *)malloc((prefLen + 1) * sizeof(wchar_t));
+				if (NULL != pParams->pHeldSearchNormText && NULL != pParams->pHeldSearchPrefix)
 				{
-					pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
+					size_t pi;
 
-					InsertWordIntoTst(pParams);
-				}
-
-				// Bigram (existing behavior).
-				if (pParams->idxCurrentWordChar == 0)
-				{
-					pParams->pwszCurrentWord[pParams->idxCurrentWordChar++] = c;
+					wmemcpy(pParams->pHeldSearchNormText, pSearchText + startSearchK, holdLen);
+					pParams->pHeldSearchNormText[holdLen] = L'\0';
+					pParams->nHeldSearchNormTextLen = holdLen;
+					for (pi = 0; pi < prefLen; pi++)
+						pParams->pHeldSearchPrefix[pi] = towlower(pSearchText[endWordStart + pi]);
+					pParams->pHeldSearchPrefix[prefLen] = L'\0';
+					pParams->nHeldSearchPage = pParams->nCurrentPage;
 				}
 				else
 				{
-					pParams->pwszCurrentWord[pParams->idxCurrentWordChar++] = c;
+					free(pParams->pHeldSearchNormText);
+					pParams->pHeldSearchNormText = NULL;
+					pParams->nHeldSearchNormTextLen = 0;
+					free(pParams->pHeldSearchPrefix);
+					pParams->pHeldSearchPrefix = NULL;
+					SearchSentenceInNormalizedText(pParams, pSearchText + startSearchK, searchTextLength - startSearchK);
+				}
+			}
+			else
+			{
+				SearchSentenceInNormalizedText(pParams, pSearchText + startSearchK, searchTextLength - startSearchK);
+			}
+		}
+		else
+		{
+			for (k = startSearchK; k < searchTextLength; k++)
+			{
+				c = pSearchText[k];
+
+				// RECONDITIONAL ASIATIC VERTICAL SCRITTURE:
+				// if we meet a head or an isolated space and be the
+				// character before that later are Asian glyphs
+				// (CJK), we skip the separator.
+				if ((c == L'\n' || c == L'\r' || c == L' ') && k > 0 && (k + 1) < searchTextLength)
+				{
+					wchar_t cPrev = pSearchText[k - 1];
+					wchar_t cNext = pSearchText[k + 1];
+
+					if (IS_ASIAN_SCRIPT(cPrev) && IS_ASIAN_SCRIPT(cNext))
+					{
+						continue;
+					}
+				}
+
+				// ISOLATED DROP-CAP (CAPILETTERA) MERGE:
+				// Merge a single uppercase consonant (or U) isolated on its own line
+				// when followed on the next line by a lowercase word (e.g. "D\nopo" -> "dopo").
+				if ((c == L'\n' || c == L'\r') && pParams->idxCurrentWordChar == 1 && k > 0)
+				{
+					wchar_t cPrev = pSearchText[k - 1];
+					int bAtLineStart = (k == 1 || pSearchText[k - 2] == L'\n' || pSearchText[k - 2] == L'\r');
+
+					if (bAtLineStart && iswupper(cPrev) && !IS_ASIAN_SCRIPT(cPrev))
+					{
+						wchar_t cUp = towupper(cPrev);
+						int bStandaloneVowel = (cUp == L'A' || cUp == L'E' || cUp == L'I' || cUp == L'O' ||
+												cUp == 0x00C0 || cUp == 0x00C1 || cUp == 0x00C8 || cUp == 0x00C9 ||
+												cUp == 0x00CC || cUp == 0x00CD || cUp == 0x00D2 || cUp == 0x00D3);
+
+						if (bStandaloneVowel && (cUp == L'A' || cUp == L'E' || cUp == L'I' || cUp == L'O'))
+						{
+							/* A vowel alone on a line can be a real word ("A", "O") or a drop cap ("A\nntonio"): the two
+							 * cannot be told apart here, so both are indexed: the vowel as a word of its own, as always,
+							 * and the vowel joined to the word of the next line, as an additional word. */
+							size_t j = k + 1;
+							while (j < searchTextLength &&
+								   (pSearchText[j] == L'\n' || pSearchText[j] == L'\r' ||
+									pSearchText[j] == L' ' || pSearchText[j] == L'\t'))
+							{
+								j++;
+							}
+
+							if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+							{
+								wchar_t wszMerged[128];
+								size_t m = 0;
+
+								wszMerged[m++] = towlower(cPrev);
+								while (j < searchTextLength && m < (sizeof(wszMerged) / sizeof(wszMerged[0])) - 1 &&
+									   iswalpha(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+								{
+									wszMerged[m++] = towlower(pSearchText[j]);
+									j++;
+								}
+								wszMerged[m] = L'\0';
+
+								if (m > 2)
+									pParams->myTST.pRoot = tstInsertRecursive(pParams->myTST.pRoot, wszMerged, NULL, 0, NULL);
+							}
+						}
+						else if (!bStandaloneVowel)
+						{
+							size_t j = k + 1;
+							while (j < searchTextLength &&
+								   (pSearchText[j] == L'\n' || pSearchText[j] == L'\r' ||
+									pSearchText[j] == L' ' || pSearchText[j] == L'\t'))
+							{
+								j++;
+							}
+
+							if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+							{
+								pParams->pwszPreviousWord[0] = pParams->pwszCurrentWord[0];
+								pParams->pwszPreviousWord[1] = L'\0';
+								pParams->idxPreviousWordChar = 1;
+
+								pParams->idxCurrentWordChar = 0;
+								pParams->pwszCurrentWord[0] = L'\0';
+								pParams->bStateSillab = 1;
+								continue;
+							}
+						}
+					}
+				}
+
+				c = towlower(c);
+
+				// BUG C: flush of the CJK run before entering a branch
+				// Not-CJK. Cover in one point the "Western" branches,
+				// The final eelse.
+				if (!IS_ASIAN_SCRIPT(c) && idxAsianRun > 0)
+				{
+					FlushAsianRunToTst(pParams, pwszAsianRun, &idxAsianRun);
+				}
+
+				// Round (U+0964) and double date (U+0965)
+				// are word separators, not part of the word itself.
+				// Devanagari, Bengalese and other scriptures use them as
+				// equivalent of the stationary point.
+				if (c == 0x0964 || c == 0x0965)
+				{
+					// Closes the current word (if not empty) and closes it
+					// fits into TST. It doesn't accumulate the danda.
 
 					pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
 
 					InsertWordIntoTst(pParams);
-
-					// Slides current character in position
-					// initial 0 to allow the next cycle
-					// to partner with him.
-					pParams->pwszCurrentWord[0] = c;
-
-					pParams->idxCurrentWordChar = 1;
 				}
 
-				// BUG C: It also emits the single character and accumulates
-				// in the CJK run. InsertSingleCharToTst and FlushAsianRunToTst
-				// save/restore pwszCurrentWord status, so
-				// the carry-over (idx=1, pwsz[0]=c) remains valid for
-				// next round.
+				// ASIAN LOGIC (CJK): bigrams + single character + full run.
+				else if (IS_ASIAN_SCRIPT(c))
 				{
-					int nSavedIdx = pParams->idxCurrentWordChar;
-					wchar_t cSavedFirst = (nSavedIdx > 0) ? pParams->pwszCurrentWord[0] : L'\0';
+					// If there was a Western word accumulated
+					// Previously, we save it first.
 
-					InsertSingleCharToTst(pParams, c);
-
-					if (idxAsianRun < MAX_STRING_LENTGTH_IN_CONTENT_STREAM)
+					if (
+						pParams->idxCurrentWordChar > 0 &&
+						!IS_ASIAN_SCRIPT(pParams->pwszCurrentWord[0]))
 					{
-						pwszAsianRun[idxAsianRun++] = c;
-						pwszAsianRun[idxAsianRun] = L'\0';
+						pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
+
+						InsertWordIntoTst(pParams);
 					}
 
-					pParams->idxCurrentWordChar = nSavedIdx;
-					if (nSavedIdx > 0)
-						pParams->pwszCurrentWord[0] = cSavedFirst;
-				}
-			}
-
-			// OCCIDENTAL RAM / STANDARD
-			// (Remove CJK/Thai languages from here)
-
-			else if (
-				(c >= 0x0041 && c <= 0x005A) ||
-				(c >= 0x0061 && c <= 0x007A) ||
-				(c >= 0x00C0 && c <= 0x00FF) ||
-				(c >= 0x0100 && c <= 0x017F) ||
-				(c >= 0x0180 && c <= 0x024F) ||
-				(c >= 0x0250 && c <= 0x02AF) ||
-				(c >= 0x1D00 && c <= 0x1DBF) ||
-				(c >= 0x1E00 && c <= 0x1EFF) ||
-				(c >= 0x2C60 && c <= 0x2C7F) ||
-				(c >= 0xA720 && c <= 0xA7FF) ||
-				(c >= 0xAB30 && c <= 0xAB7F) ||
-				(c >= 0xFB00 && c <= 0xFB06) ||
-				(c >= 0x0370 && c <= 0x03FF) ||
-				(c >= 0x1F00 && c <= 0x1FFF) ||
-				(c >= 0x0400 && c <= 0x04FF) ||
-				(c >= 0x0500 && c <= 0x052F) ||
-				(c >= 0x2DE0 && c <= 0x2DFF) ||
-				(c >= 0xA640 && c <= 0xA69F) ||
-				(c >= 0x1C80 && c <= 0x1C8F) ||
-				(c >= 0x0530 && c <= 0x058F) ||
-				(c >= 0x10A0 && c <= 0x10FF) ||
-				(c >= 0x1C90 && c <= 0x1CBF) ||
-				(c >= 0x2D00 && c <= 0x2D2F) ||
-				(c >= 0x02B0 && c <= 0x02FF) ||
-				(c >= 0xA700 && c <= 0xA71F) ||
-				(c >= 0x0300 && c <= 0x036F) ||
-				(c >= 0x1AB0 && c <= 0x1AFF) ||
-				(c >= 0x1DC0 && c <= 0x1DFF) ||
-				(c >= 0x20D0 && c <= 0x20FF) ||
-				(c >= 0xFE20 && c <= 0xFE2F) ||
-				(c >= 0x16A0 && c <= 0x16F0) ||
-				(c >= 0x1680 && c <= 0x169F) ||
-				(c >= 0x0590 && c <= 0x05FF) ||
-				(c >= 0xFB1D && c <= 0xFB4F) ||
-				(c >= 0x0600 && c <= 0x06FF) ||
-				(c >= 0x0750 && c <= 0x077F) ||
-				(c >= 0x08A0 && c <= 0x08FF) ||
-				(c >= 0xFB50 && c <= 0xFDFF) ||
-				(c >= 0xFE70 && c <= 0xFEFF) ||
-				(c >= 0x0700 && c <= 0x074F) ||
-				(c >= 0x0800 && c <= 0x083F) ||
-				(c >= 0x0840 && c <= 0x085F) ||
-				(c >= 0x0900 && c <= 0x097F) ||
-				(c >= 0x0980 && c <= 0x09FF) ||
-				(c >= 0x0A00 && c <= 0x0A7F) ||
-				(c >= 0x0A80 && c <= 0x0AFF) ||
-				(c >= 0x0B00 && c <= 0x0B7F) ||
-				(c >= 0x0B80 && c <= 0x0BFF) ||
-				(c >= 0x0C00 && c <= 0x0C7F) ||
-				(c >= 0x0C80 && c <= 0x0CFF) ||
-				(c >= 0x0D00 && c <= 0x0D7F) ||
-				(c >= 0x0780 && c <= 0x07BF) ||
-				(c >= 0x0D80 && c <= 0x0DFF) ||
-				(c >= 0x0F00 && c <= 0x0FFF) ||
-				(c >= 0x1800 && c <= 0x18AF) ||
-				(c >= 0x1900 && c <= 0x194F) ||
-				(c >= 0xABC0 && c <= 0xABFF) ||
-				(c >= 0x1C50 && c <= 0x1C7F) ||
-				(c >= 0x1C00 && c <= 0x1C4F) ||
-				(c >= 0xA880 && c <= 0xA8DF) ||
-				(c >= 0xA840 && c <= 0xA87F) ||
-				(c >= 0xA800 && c <= 0xA82F) ||
-				(c >= 0x0E00 && c <= 0x0E7F) || // Thai: full block (letters + digits)
-				(c >= 0x0E80 && c <= 0x0EFF) ||
-				(c >= 0x1000 && c <= 0x109F) ||
-				(c >= 0x1780 && c <= 0x17FF) ||
-				(c >= 0x1950 && c <= 0x197F) ||
-				(c >= 0x1980 && c <= 0x19DF) ||
-				(c >= 0x1A20 && c <= 0x1AAF) ||
-				(c >= 0xAA80 && c <= 0xAADF) ||
-				(c >= 0xA900 && c <= 0xA92F) ||
-				(c >= 0xAA00 && c <= 0xAA5F) ||
-				(c >= 0x1700 && c <= 0x171F) ||
-				(c >= 0x1720 && c <= 0x173F) ||
-				(c >= 0x1740 && c <= 0x175F) ||
-				(c >= 0x1760 && c <= 0x177F) ||
-				(c >= 0x1A00 && c <= 0x1A1F) ||
-				(c >= 0x1B00 && c <= 0x1B7F) ||
-				(c >= 0xA980 && c <= 0xA9DF) ||
-				(c >= 0xA930 && c <= 0xA95F) ||
-				(c >= 0x1BC0 && c <= 0x1BFF) ||
-				(c >= 0x1B80 && c <= 0x1BBF) ||
-				(c >= 0xF900 && c <= 0xFAFF) ||
-				(c >= 0x3190 && c <= 0x319F) ||
-				(c >= 0x2E80 && c <= 0x2FD5) ||
-				(c >= 0x31C0 && c <= 0x31EF) ||
-				(c >= 0x1200 && c <= 0x137F) ||
-				(c >= 0x2D30 && c <= 0x2D7F) ||
-				(c >= 0x07C7 && c <= 0x07FF) ||
-				(c >= 0xA500 && c <= 0xA63F) ||
-				(c >= 0xA6A0 && c <= 0xA6FF) ||
-				(c >= 0x13A0 && c <= 0x13FF) ||
-				(c >= 0xAB70 && c <= 0xABBF) ||
-				(c >= 0x1400 && c <= 0x167F) ||
-				(c >= 0x0030 && c <= 0x0039) ||
-				(c >= 0x0660 && c <= 0x0669) ||
-				(c >= 0x06F0 && c <= 0x06F9) ||
-				(c >= 0x0966 && c <= 0x096F) ||
-				(c >= 0x09E6 && c <= 0x09EF) ||
-				(c >= 0x0A66 && c <= 0x0A6F) ||
-				(c >= 0x0AE6 && c <= 0x0AEF) ||
-				(c >= 0x0B66 && c <= 0x0B6F) ||
-				(c >= 0x0BE6 && c <= 0x0BEF) ||
-				(c >= 0x0C66 && c <= 0x0C6F) ||
-				(c >= 0x0CE6 && c <= 0x0CEF) ||
-				(c >= 0x0D66 && c <= 0x0D6F) ||
-				(c >= 0x0ED0 && c <= 0x0ED9) ||
-				(c >= 0x1040 && c <= 0x1049) ||
-				(c >= 0xFF10 && c <= 0xFF19) || // fullwidth digits
-				(c >= 0x2800 && c <= 0x28FF))
-			{
-				// If we suddenly pass from an Asian script
-				// to a Westerner, we clear the index.
-
-				if (
-					pParams->idxCurrentWordChar > 0 &&
-					IS_ASIAN_SCRIPT(pParams->pwszCurrentWord[0]))
-				{
-					pParams->idxCurrentWordChar = 0;
-				}
-
-				pParams->pwszCurrentWord[pParams->idxCurrentWordChar++] = c;
-			}
-
-			// Syllabus management:
-			// the hyphen separates the word between two lines.
-
-			else if (L'-' == c)
-			{
-				if (pParams->idxCurrentWordChar > 0)
-				{
-					int nCopy;
-
-					// We cover the first part of the word
-					// syllable in pwszPreviousWord.
-
-					nCopy = 0;
-
-					while (nCopy < pParams->idxCurrentWordChar)
+					// Bigram (existing behavior).
+					if (pParams->idxCurrentWordChar == 0)
 					{
-						pParams->pwszPreviousWord[nCopy] =
-							pParams->pwszCurrentWord[nCopy];
+						pParams->pwszCurrentWord[pParams->idxCurrentWordChar++] = c;
+					}
+					else
+					{
+						pParams->pwszCurrentWord[pParams->idxCurrentWordChar++] = c;
 
-						nCopy++;
+						pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
+
+						InsertWordIntoTst(pParams);
+
+						// Slides current character in position
+						// initial 0 to allow the next cycle
+						// to partner with him.
+						pParams->pwszCurrentWord[0] = c;
+
+						pParams->idxCurrentWordChar = 1;
 					}
 
-					pParams->pwszPreviousWord[nCopy] = L'\0';
+					// BUG C: It also emits the single character and accumulates
+					// in the CJK run. InsertSingleCharToTst and FlushAsianRunToTst
+					// save/restore pwszCurrentWord status, so
+					// the carry-over (idx=1, pwsz[0]=c) remains valid for
+					// next round.
+					{
+						int nSavedIdx = pParams->idxCurrentWordChar;
+						wchar_t cSavedFirst = (nSavedIdx > 0) ? pParams->pwszCurrentWord[0] : L'\0';
 
-					pParams->idxPreviousWordChar = nCopy;
+						InsertSingleCharToTst(pParams, c);
 
-					// Clear the current buffer.
-					// The continuation will be accumulated here.
+						if (idxAsianRun < MAX_STRING_LENTGTH_IN_CONTENT_STREAM)
+						{
+							pwszAsianRun[idxAsianRun++] = c;
+							pwszAsianRun[idxAsianRun] = L'\0';
+						}
 
+						pParams->idxCurrentWordChar = nSavedIdx;
+						if (nSavedIdx > 0)
+							pParams->pwszCurrentWord[0] = cSavedFirst;
+					}
+				}
+
+				// OCCIDENTAL RAM / STANDARD
+				// (Remove CJK/Thai languages from here)
+
+				else if (
+					(c >= 0x0041 && c <= 0x005A) ||
+					(c >= 0x0061 && c <= 0x007A) ||
+					(c >= 0x00C0 && c <= 0x00FF) ||
+					(c >= 0x0100 && c <= 0x017F) ||
+					(c >= 0x0180 && c <= 0x024F) ||
+					(c >= 0x0250 && c <= 0x02AF) ||
+					(c >= 0x1D00 && c <= 0x1DBF) ||
+					(c >= 0x1E00 && c <= 0x1EFF) ||
+					(c >= 0x2C60 && c <= 0x2C7F) ||
+					(c >= 0xA720 && c <= 0xA7FF) ||
+					(c >= 0xAB30 && c <= 0xAB7F) ||
+					(c >= 0xFB00 && c <= 0xFB06) ||
+					(c >= 0x0370 && c <= 0x03FF) ||
+					(c >= 0x1F00 && c <= 0x1FFF) ||
+					(c >= 0x0400 && c <= 0x04FF) ||
+					(c >= 0x0500 && c <= 0x052F) ||
+					(c >= 0x2DE0 && c <= 0x2DFF) ||
+					(c >= 0xA640 && c <= 0xA69F) ||
+					(c >= 0x1C80 && c <= 0x1C8F) ||
+					(c >= 0x0530 && c <= 0x058F) ||
+					(c >= 0x10A0 && c <= 0x10FF) ||
+					(c >= 0x1C90 && c <= 0x1CBF) ||
+					(c >= 0x2D00 && c <= 0x2D2F) ||
+					(c >= 0x02B0 && c <= 0x02FF) ||
+					(c >= 0xA700 && c <= 0xA71F) ||
+					(c >= 0x0300 && c <= 0x036F) ||
+					(c >= 0x1AB0 && c <= 0x1AFF) ||
+					(c >= 0x1DC0 && c <= 0x1DFF) ||
+					(c >= 0x20D0 && c <= 0x20FF) ||
+					(c >= 0xFE20 && c <= 0xFE2F) ||
+					(c >= 0x16A0 && c <= 0x16F0) ||
+					(c >= 0x1680 && c <= 0x169F) ||
+					(c >= 0x0590 && c <= 0x05FF) ||
+					(c >= 0xFB1D && c <= 0xFB4F) ||
+					(c >= 0x0600 && c <= 0x06FF) ||
+					(c >= 0x0750 && c <= 0x077F) ||
+					(c >= 0x08A0 && c <= 0x08FF) ||
+					(c >= 0xFB50 && c <= 0xFDFF) ||
+					(c >= 0xFE70 && c <= 0xFEFF) ||
+					(c >= 0x0700 && c <= 0x074F) ||
+					(c >= 0x0800 && c <= 0x083F) ||
+					(c >= 0x0840 && c <= 0x085F) ||
+					(c >= 0x0900 && c <= 0x097F) ||
+					(c >= 0x0980 && c <= 0x09FF) ||
+					(c >= 0x0A00 && c <= 0x0A7F) ||
+					(c >= 0x0A80 && c <= 0x0AFF) ||
+					(c >= 0x0B00 && c <= 0x0B7F) ||
+					(c >= 0x0B80 && c <= 0x0BFF) ||
+					(c >= 0x0C00 && c <= 0x0C7F) ||
+					(c >= 0x0C80 && c <= 0x0CFF) ||
+					(c >= 0x0D00 && c <= 0x0D7F) ||
+					(c >= 0x0780 && c <= 0x07BF) ||
+					(c >= 0x0D80 && c <= 0x0DFF) ||
+					(c >= 0x0F00 && c <= 0x0FFF) ||
+					(c >= 0x1800 && c <= 0x18AF) ||
+					(c >= 0x1900 && c <= 0x194F) ||
+					(c >= 0xABC0 && c <= 0xABFF) ||
+					(c >= 0x1C50 && c <= 0x1C7F) ||
+					(c >= 0x1C00 && c <= 0x1C4F) ||
+					(c >= 0xA880 && c <= 0xA8DF) ||
+					(c >= 0xA840 && c <= 0xA87F) ||
+					(c >= 0xA800 && c <= 0xA82F) ||
+					(c >= 0x0E00 && c <= 0x0E7F) || // Thai: full block (letters + digits)
+					(c >= 0x0E80 && c <= 0x0EFF) ||
+					(c >= 0x1000 && c <= 0x109F) ||
+					(c >= 0x1780 && c <= 0x17FF) ||
+					(c >= 0x1950 && c <= 0x197F) ||
+					(c >= 0x1980 && c <= 0x19DF) ||
+					(c >= 0x1A20 && c <= 0x1AAF) ||
+					(c >= 0xAA80 && c <= 0xAADF) ||
+					(c >= 0xA900 && c <= 0xA92F) ||
+					(c >= 0xAA00 && c <= 0xAA5F) ||
+					(c >= 0x1700 && c <= 0x171F) ||
+					(c >= 0x1720 && c <= 0x173F) ||
+					(c >= 0x1740 && c <= 0x175F) ||
+					(c >= 0x1760 && c <= 0x177F) ||
+					(c >= 0x1A00 && c <= 0x1A1F) ||
+					(c >= 0x1B00 && c <= 0x1B7F) ||
+					(c >= 0xA980 && c <= 0xA9DF) ||
+					(c >= 0xA930 && c <= 0xA95F) ||
+					(c >= 0x1BC0 && c <= 0x1BFF) ||
+					(c >= 0x1B80 && c <= 0x1BBF) ||
+					(c >= 0xF900 && c <= 0xFAFF) ||
+					(c >= 0x3190 && c <= 0x319F) ||
+					(c >= 0x2E80 && c <= 0x2FD5) ||
+					(c >= 0x31C0 && c <= 0x31EF) ||
+					(c >= 0x1200 && c <= 0x137F) ||
+					(c >= 0x2D30 && c <= 0x2D7F) ||
+					(c >= 0x07C7 && c <= 0x07FF) ||
+					(c >= 0xA500 && c <= 0xA63F) ||
+					(c >= 0xA6A0 && c <= 0xA6FF) ||
+					(c >= 0x13A0 && c <= 0x13FF) ||
+					(c >= 0xAB70 && c <= 0xABBF) ||
+					(c >= 0x1400 && c <= 0x167F) ||
+					(c >= 0x0030 && c <= 0x0039) ||
+					(c >= 0x0660 && c <= 0x0669) ||
+					(c >= 0x06F0 && c <= 0x06F9) ||
+					(c >= 0x0966 && c <= 0x096F) ||
+					(c >= 0x09E6 && c <= 0x09EF) ||
+					(c >= 0x0A66 && c <= 0x0A6F) ||
+					(c >= 0x0AE6 && c <= 0x0AEF) ||
+					(c >= 0x0B66 && c <= 0x0B6F) ||
+					(c >= 0x0BE6 && c <= 0x0BEF) ||
+					(c >= 0x0C66 && c <= 0x0C6F) ||
+					(c >= 0x0CE6 && c <= 0x0CEF) ||
+					(c >= 0x0D66 && c <= 0x0D6F) ||
+					(c >= 0x0ED0 && c <= 0x0ED9) ||
+					(c >= 0x1040 && c <= 0x1049) ||
+					(c >= 0xFF10 && c <= 0xFF19) || // fullwidth digits
+					(c >= 0x2800 && c <= 0x28FF))
+				{
+					// If we suddenly pass from an Asian script
+					// to a Westerner, we clear the index.
+
+					if (
+						pParams->idxCurrentWordChar > 0 &&
+						IS_ASIAN_SCRIPT(pParams->pwszCurrentWord[0]))
+					{
+						pParams->idxCurrentWordChar = 0;
+					}
+
+					pParams->pwszCurrentWord[pParams->idxCurrentWordChar++] = c;
+				}
+
+				else if (bHasPageEndHyphen && k == endHyphen)
+				{
+					size_t prefLen = (pParams->bStateSillab ? (size_t)pParams->idxPreviousWordChar : 0) + (size_t)pParams->idxCurrentWordChar;
+
+					if (prefLen > 0)
+					{
+						wchar_t *pPref = (wchar_t *)malloc((prefLen + 1) * sizeof(wchar_t));
+
+						if (NULL != pPref)
+						{
+							size_t pos = 0;
+
+							if (pParams->bStateSillab)
+							{
+								wmemcpy(pPref, pParams->pwszPreviousWord, (size_t)pParams->idxPreviousWordChar);
+								pos = (size_t)pParams->idxPreviousWordChar;
+							}
+							wmemcpy(pPref + pos, pParams->pwszCurrentWord, (size_t)pParams->idxCurrentWordChar);
+							pPref[prefLen] = L'\0';
+							free(pParams->pHeldSearchPrefix);
+							pParams->pHeldSearchPrefix = pPref;
+							pParams->nHeldSearchPage = pParams->nCurrentPage;
+						}
+					}
 					pParams->idxCurrentWordChar = 0;
 					pParams->pwszCurrentWord[0] = L'\0';
-
-					pParams->bStateSillab = 1;
+					pParams->idxPreviousWordChar = 0;
+					pParams->pwszPreviousWord[0] = L'\0';
+					pParams->bStateSillab = 0;
 				}
-			}
 
-			else
-			{
-				pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
+				// Syllabus management:
+				// the hyphen separates the word between two lines.
 
-				InsertWordIntoTst(pParams);
+				else if (L'-' == c)
+				{
+					if (pParams->idxCurrentWordChar > 0)
+					{
+						int nCopy;
+
+						// We cover the first part of the word
+						// syllable in pwszPreviousWord.
+
+						nCopy = 0;
+
+						while (nCopy < pParams->idxCurrentWordChar)
+						{
+							pParams->pwszPreviousWord[nCopy] =
+								pParams->pwszCurrentWord[nCopy];
+
+							nCopy++;
+						}
+
+						pParams->pwszPreviousWord[nCopy] = L'\0';
+
+						pParams->idxPreviousWordChar = nCopy;
+
+						// Clear the current buffer.
+						// The continuation will be accumulated here.
+
+						pParams->idxCurrentWordChar = 0;
+						pParams->pwszCurrentWord[0] = L'\0';
+
+						pParams->bStateSillab = 1;
+					}
+				}
+
+				else
+				{
+					pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
+
+					InsertWordIntoTst(pParams);
+				}
 			}
 		}
 	}
@@ -13447,7 +13772,7 @@ int ParseObject(Params *pParams, int objNum)
 		pParams->nPageGlyphBBoxes = 0;
 		pParams->bHasLastMatchBBox = 0;
 
-		if (NULL != pParams->pHeldPageText)
+		if (NULL != pParams->pHeldPageText || pParams->bHeldSearchDeferred)
 			pParams->bPageStartDeferred = 1;
 		else if (NULL != pParams->pfnPageStart)
 			pParams->pfnPageStart(pParams->pPageStartUser, pParams->szFileName, nInt);
@@ -13480,16 +13805,51 @@ int ParseObject(Params *pParams, int objNum)
 		wprintf(L"TERNARY SEARCH TREE (Page %d) -> TRAVERSE COUNT = %u\n", nInt, count);
 #endif
 
-		if (pParams->bExtractPageWordsMode)
-			EmitCurrentPageWordsWithPositions(pParams, nInt);
-		else if (!pParams->bExtractWordsMode)
-			ReportFoundWords(pParams, nInt);
-		if (NULL != pParams->pText)
+		if (pParams->nHeldSearchPage == nInt && NULL != pParams->pHeldSearchPrefix)
 		{
-			free(pParams->pText);
-			pParams->pText = NULL;
+			if (!pParams->bExtractWordsMode)
+			{
+				pParams->bHeldSearchDeferred = 1;
+				pParams->heldSearchTST = pParams->myTST;
+				tstInit(&(pParams->myTST));
+				pParams->pHeldPageWordPosMap = pParams->pPageWordPosMap;
+				pParams->nHeldPageTokenIndex = pParams->nCurrentPageTokenIndex;
+				pParams->pPageWordPosMap = NULL;
+				pParams->nCurrentPageTokenIndex = 0;
+				pParams->pHeldSearchPageText = pParams->pText;
+				pParams->nHeldSearchPageTextLen = pParams->TextLength;
+				pParams->pText = NULL;
+				pParams->TextLength = 0;
+				pParams->pHeldSearchPageGlyphBBoxes = pParams->pPageGlyphBBoxes;
+				pParams->nHeldSearchPageGlyphBBoxes = pParams->nPageGlyphBBoxes;
+				pParams->nHeldSearchPageGlyphBBoxesCap = pParams->nPageGlyphBBoxesCap;
+				pParams->pPageGlyphBBoxes = NULL;
+				pParams->nPageGlyphBBoxes = 0;
+				pParams->nPageGlyphBBoxesCap = 0;
+			}
+			else if (NULL != pParams->pText)
+			{
+				free(pParams->pText);
+				pParams->pText = NULL;
+			}
+		}
+		else
+		{
+			if (pParams->bHeldSearchDeferred || NULL != pParams->pHeldSearchPrefix)
+				FlushHeldSearchPage(pParams);
+			if (pParams->bExtractPageWordsMode)
+				EmitCurrentPageWordsWithPositions(pParams, nInt);
+			else if (!pParams->bExtractWordsMode)
+				ReportFoundWords(pParams, nInt);
+			if (NULL != pParams->pText)
+			{
+				free(pParams->pText);
+				pParams->pText = NULL;
+			}
 		}
 	}
+
+	FlushHeldSearchPage(pParams);
 
 	if (NULL != pParams->pfnOnOpenedDoc && !pParams->bCancelRequested)
 	{
@@ -13507,6 +13867,7 @@ uscita:
 
 	// The last page is never followed by its continuation.
 	FlushHeldPageText(pParams);
+	FlushHeldSearchPage(pParams);
 
 	mynumstacklist_Free(&(pParams->myNumStack));
 

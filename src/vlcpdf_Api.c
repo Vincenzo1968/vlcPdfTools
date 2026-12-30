@@ -181,6 +181,19 @@ vlcpdf_Context *VLCPDF_CALL vlcpdf_CreateContext(void)
 	ctx->params.nHeldPageLen = 0;
 	ctx->params.nHeldPage = 0;
 	ctx->params.bPageStartDeferred = 0;
+	ctx->params.pHeldSearchPrefix = NULL;
+	ctx->params.nHeldSearchPage = 0;
+	ctx->params.bHeldSearchDeferred = 0;
+	tstInit(&(ctx->params.heldSearchTST));
+	ctx->params.pHeldPageWordPosMap = NULL;
+	ctx->params.nHeldPageTokenIndex = 0;
+	ctx->params.pHeldSearchPageText = NULL;
+	ctx->params.nHeldSearchPageTextLen = 0;
+	ctx->params.pHeldSearchPageGlyphBBoxes = NULL;
+	ctx->params.nHeldSearchPageGlyphBBoxes = 0;
+	ctx->params.nHeldSearchPageGlyphBBoxesCap = 0;
+	ctx->params.pHeldSearchNormText = NULL;
+	ctx->params.nHeldSearchNormTextLen = 0;
 	ctx->params.szOutputFile[0] = '\0';
 	ctx->params.fpOutput = NULL;
 	ctx->params.fpErrors = NULL; // The log file, if needed, belongs to the caller (message callback)
