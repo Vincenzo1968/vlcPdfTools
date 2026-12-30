@@ -5744,6 +5744,10 @@ static void RenderLayoutPage(Params *pParams)
 	if (pagePitch > 10.0)
 		pagePitch = 10.0;
 
+	// Use a slightly tighter grid pitch (~22% narrower than glyph pitch) when mapping X coordinates
+	// to output columns so multi-column layouts keep a wider, crisp visual separation.
+	double gridPitch = pagePitch * 0.78;
+
 	/* Compute median vertical line step across consecutive visual lines on the page.
 	 * Using the empirical line step avoids spurious blank lines when Tf=1.0 (scaled via Tm). */
 	double medianLineStep = 0.0;
@@ -5974,7 +5978,7 @@ static void RenderLayoutPage(Params *pParams)
 
 		if (isWordStart)
 		{
-			int targetCol = (int)((g->col - minX) / pagePitch + 0.5);
+			int targetCol = (int)((g->col - minX) / gridPitch + 0.5);
 			if (targetCol < 0)
 				targetCol = 0;
 
@@ -5982,15 +5986,15 @@ static void RenderLayoutPage(Params *pParams)
 
 			if (!isNewLine && curGridCol > 0)
 			{
-				/* Normal inter-word space within the same column/block: always emit a single space
-				 * rather than inflating proportional font drift into multi-space gaps.
-				 * Only jump to absolute grid column when xGap indicates a real column/table gap. */
+				// Normal inter-word space within the same column/block: always emit a single space
+				// rather than inflating proportional font drift into multi-space gaps.
+				// Only jump to absolute grid column when xGap indicates a real column/table gap.
 				double colJumpThresh = pageSpan * 0.14;
 				if (colJumpThresh < pagePitch * 14.0)
 					colJumpThresh = pagePitch * 14.0;
 				double pageMidX = minX + pageSpan * 0.505;
 				int bCrossedMidColumn = (prevVisible->col < pageMidX && g->col >= pageMidX &&
-										 xGap >= pagePitch * 1.5 && (targetCol - curGridCol) >= 4);
+										 xGap >= pagePitch * 4.5 && (targetCol - curGridCol) >= 4);
 
 				int bInGutter = 0;
 				double emG = (g->Tfs > 1.5) ? g->Tfs : 0.0;
@@ -6002,7 +6006,10 @@ static void RenderLayoutPage(Params *pParams)
 				if (NULL != gutterCount && xGap >= pagePitch * 1.8 && xGap >= emG * 0.8)
 				{
 					int cMid = (int)(((prevVisible->xCoordNext + g->col) * 0.5) - minX);
-					if (cMid >= 0 && cMid < nGutterCells && gutterCount[cMid] >= 8 && (NULL == glyphCover || glyphCover[cMid] <= gutterCount[cMid] * 2))
+					int cRight = cMid + (int)(pagePitch * 2.0 + 0.5);
+					int hasRightColumn = (NULL == glyphCover || (cRight < nGutterCells && glyphCover[cRight] >= 10));
+					if (cMid >= 0 && cMid < nGutterCells && gutterCount[cMid] >= 8 && hasRightColumn &&
+						(NULL == glyphCover || glyphCover[cMid] * 8 <= gutterCount[cMid]))
 					{
 						bInGutter = 1;
 						bGutterJump = 1;
@@ -6022,7 +6029,9 @@ static void RenderLayoutPage(Params *pParams)
 			int spaces = targetCol - curGridCol;
 			// Between two columns separated by a gutter keep at least 3 spaces, so the columns stay distinguishable.
 			if (bGutterJump && spaces < 3)
+			{
 				spaces = 3;
+			}
 			if (spaces > 240)
 				spaces = 240;
 			for (int s = 0; s < spaces; s++)
