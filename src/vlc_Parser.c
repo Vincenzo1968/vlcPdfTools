@@ -6012,6 +6012,176 @@ static void AddLineInfo(Params *pParams, double x, double row, double tfs)
 	pParams->nLineInfo++;
 }
 
+static int IsRtlCombiningMark(wchar_t c)
+{
+	return (c >= 0x0591 && c <= 0x05C7 && c != 0x05BE && c != 0x05C0 && c != 0x05C3 && c != 0x05C6) ||
+		   (c >= 0x0610 && c <= 0x061A) ||
+		   (c >= 0x064B && c <= 0x065F) ||
+		   (c == 0x0670) ||
+		   (c >= 0x06D6 && c <= 0x06ED);
+}
+
+static double GlyphRightEdge(const vlrbtKey_t *k, const vlrbtData_t *d)
+{
+	return (d->xCoordNext > k->col) ? d->xCoordNext : (k->col + d->widthScaled);
+}
+
+// Walk backward along a contiguous RTL run (col increasing backward) to find its rightmost edge.
+static void GetRtlRunBoundsBack(vlrbtTreeNode *pStart, double refRow, double lineTol, double maxGap, double *pOutMaxX, int *pOutHasRtl)
+{
+	if (NULL == pStart)
+		return;
+	vlrbtKey_t *sk = (vlrbtKey_t *)pStart->pKey;
+	vlrbtData_t *sd = (vlrbtData_t *)pStart->pData;
+	double maxX = GlyphRightEdge(sk, sd);
+	double lastCol = sk->col;
+	double lastRight = maxX;
+	int hasRtl = 0;
+	vlrbtTreeNode *cur = pStart;
+	for (int step = 0; step < 1024; step++)
+	{
+		vlrbtTreeNode *prev = NULL;
+		vlrbtTreePredecessor(cur, &prev);
+		if (NULL == prev)
+			break;
+		vlrbtKey_t *pk = (vlrbtKey_t *)prev->pKey;
+		vlrbtData_t *pd = (vlrbtData_t *)prev->pData;
+		if (pd->bSkip || IsRtlCombiningMark(pd->c))
+		{
+			cur = prev;
+			continue;
+		}
+		if (fabs(pk->row - refRow) > lineTol || (!IsRTLCodepoint(pd->c) && pd->c != L' '))
+			break;
+		if (pk->col < lastCol - 1.0 || (pk->col - lastRight) > maxGap)
+			break;
+		if (pk->col > lastCol + 0.5)
+			hasRtl = 1;
+		double rx = GlyphRightEdge(pk, pd);
+		if (rx > maxX)
+			maxX = rx;
+		if (pk->col > lastCol)
+			lastCol = pk->col;
+		if (rx > lastRight)
+			lastRight = rx;
+		cur = prev;
+	}
+	*pOutMaxX = maxX;
+	*pOutHasRtl = hasRtl;
+}
+
+// Walk forward along a contiguous RTL run (col decreasing) to find its leftmost column.
+static double GetRtlRunMinColForward(vlrbtTreeNode *pStart, double refRow, double lineTol, double maxGap)
+{
+	vlrbtKey_t *sk = (vlrbtKey_t *)pStart->pKey;
+	double minCol = sk->col;
+	double lastCol = sk->col;
+	vlrbtTreeNode *cur = pStart;
+	for (int step = 0; step < 1024; step++)
+	{
+		vlrbtTreeNode *next = NULL;
+		vlrbtTreeSuccessor(cur, &next);
+		if (NULL == next)
+			break;
+		vlrbtKey_t *nk = (vlrbtKey_t *)next->pKey;
+		vlrbtData_t *nd = (vlrbtData_t *)next->pData;
+		if (nd->bSkip || IsRtlCombiningMark(nd->c))
+		{
+			cur = next;
+			continue;
+		}
+		if (fabs(nk->row - refRow) > lineTol || (!IsRTLCodepoint(nd->c) && nd->c != L' '))
+			break;
+		double rx = GlyphRightEdge(nk, nd);
+		if (nk->col > lastCol + 1.0 || (lastCol - rx) > maxGap)
+			break;
+		if (nk->col < minCol)
+			minCol = nk->col;
+		if (nk->col < lastCol)
+			lastCol = nk->col;
+		cur = next;
+	}
+	return minCol;
+}
+
+// Walk backward along a contiguous LTR run (col decreasing backward) to find its leftmost column.
+static double GetLtrRunMinColBack(vlrbtTreeNode *pStart, double refRow, double lineTol, double maxGap, int *pOutHadRtlBefore)
+{
+	vlrbtKey_t *sk = (vlrbtKey_t *)pStart->pKey;
+	double minCol = sk->col;
+	double lastCol = sk->col;
+	int hadRtlBefore = 0;
+	vlrbtTreeNode *cur = pStart;
+	for (int step = 0; step < 1024; step++)
+	{
+		vlrbtTreeNode *prev = NULL;
+		vlrbtTreePredecessor(cur, &prev);
+		if (NULL == prev)
+			break;
+		vlrbtKey_t *pk = (vlrbtKey_t *)prev->pKey;
+		vlrbtData_t *pd = (vlrbtData_t *)prev->pData;
+		if (pd->bSkip || IsRtlCombiningMark(pd->c))
+		{
+			cur = prev;
+			continue;
+		}
+		if (fabs(pk->row - refRow) > lineTol)
+			break;
+		if (IsRTLCodepoint(pd->c))
+		{
+			hadRtlBefore = 1;
+			break;
+		}
+		double rx = GlyphRightEdge(pk, pd);
+		if (pk->col > lastCol + 1.0 || (lastCol - rx) > maxGap)
+			break;
+		if (pk->col < minCol)
+			minCol = pk->col;
+		if (pk->col < lastCol)
+			lastCol = pk->col;
+		cur = prev;
+	}
+	*pOutHadRtlBefore = hadRtlBefore;
+	return minCol;
+}
+
+// Walk forward along a single contiguous LTR word (no spaces) to find its rightmost edge.
+static double GetLtrRunMaxXForward(vlrbtTreeNode *pStart, double refRow, double lineTol, double wordGapLimit)
+{
+	vlrbtKey_t *sk = (vlrbtKey_t *)pStart->pKey;
+	vlrbtData_t *sd = (vlrbtData_t *)pStart->pData;
+	double maxX = GlyphRightEdge(sk, sd);
+	double lastCol = sk->col;
+	double lastRight = maxX;
+	vlrbtTreeNode *cur = pStart;
+	for (int step = 0; step < 1024; step++)
+	{
+		vlrbtTreeNode *next = NULL;
+		vlrbtTreeSuccessor(cur, &next);
+		if (NULL == next)
+			break;
+		vlrbtKey_t *nk = (vlrbtKey_t *)next->pKey;
+		vlrbtData_t *nd = (vlrbtData_t *)next->pData;
+		if (nd->bSkip || IsRtlCombiningMark(nd->c))
+		{
+			cur = next;
+			continue;
+		}
+		if (fabs(nk->row - refRow) > lineTol || IsRTLCodepoint(nd->c) || nd->c == L' ')
+			break;
+		if (nk->col < lastCol - 1.0 || (nk->col - lastRight) > wordGapLimit)
+			break;
+		double rx = GlyphRightEdge(nk, nd);
+		if (rx > maxX)
+			maxX = rx;
+		if (nk->col > lastCol)
+			lastCol = nk->col;
+		if (rx > lastRight)
+			lastRight = rx;
+		cur = next;
+	}
+	return maxX;
+}
 int VlRbtOnTraverseFunc(void *pCurrNode)
 {
 	double xDiff;
@@ -6110,11 +6280,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 	}
 	// Keep pLastAcceptedNode anchored on the base consonant rather than a combining mark
 	// so subsequent consonants measure row/column gaps from the real base glyph.
-	int bIsRtlComb = (pMyData->c >= 0x0591 && pMyData->c <= 0x05C7 && pMyData->c != 0x05BE && pMyData->c != 0x05C0 && pMyData->c != 0x05C3 && pMyData->c != 0x05C6) ||
-					 (pMyData->c >= 0x0610 && pMyData->c <= 0x061A) ||
-					 (pMyData->c >= 0x064B && pMyData->c <= 0x065F) ||
-					 (pMyData->c == 0x0670) ||
-					 (pMyData->c >= 0x06D6 && pMyData->c <= 0x06ED);
+	int bIsRtlComb = IsRtlCombiningMark(pMyData->c);
 	if (!bIsRtlComb)
 		pMyData->pParams->pLastAcceptedNode = pMyCurrNode;
 
@@ -6255,16 +6421,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 
 	// Arabic tashkeel and Hebrew niqqud/cantillation marks are positioned above or below
 	// the base consonant via Y-offset without changing Tfs or Trise: keep them on the same line.
-	int bCurrRtlMark = (pMyData->c >= 0x0591 && pMyData->c <= 0x05C7 && pMyData->c != 0x05BE && pMyData->c != 0x05C0 && pMyData->c != 0x05C3 && pMyData->c != 0x05C6) ||
-					   (pMyData->c >= 0x0610 && pMyData->c <= 0x061A) ||
-					   (pMyData->c >= 0x064B && pMyData->c <= 0x065F) ||
-					   (pMyData->c == 0x0670) ||
-					   (pMyData->c >= 0x06D6 && pMyData->c <= 0x06ED);
-	int bPrevRtlMark = (prevChar >= 0x0591 && prevChar <= 0x05C7 && prevChar != 0x05BE && prevChar != 0x05C0 && prevChar != 0x05C3 && prevChar != 0x05C6) ||
-					   (prevChar >= 0x0610 && prevChar <= 0x061A) ||
-					   (prevChar >= 0x064B && prevChar <= 0x065F) ||
-					   (prevChar == 0x0670) ||
-					   (prevChar >= 0x06D6 && prevChar <= 0x06ED);
+	int bCurrRtlMark = IsRtlCombiningMark(pMyData->c);
+	int bPrevRtlMark = IsRtlCombiningMark(prevChar);
 
 	double rowDiff = pMyKey->row - prevRow;
 	if (rowDiff < 0)
@@ -6406,6 +6564,56 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			}
 
 			xDiff -= pMyData->fTracking;
+		}
+
+		if (NULL != pMyKeyPredecessor && xDiff > sogliaSpazio)
+		{
+			double walkTol = (lineTol > 2.0) ? lineTol : 2.0;
+			double emSize = GetGlyphEmSize(pMyData);
+			double maxGap = (emSize * 0.65 > sogliaSpazio * 2.0) ? (emSize * 0.65) : (sogliaSpazio * 2.0);
+			int bPrevIsRtl = IsRTLCodepoint(prevChar);
+			int bCurrIsRtl = IsRTLCodepoint(pMyData->c);
+
+			if (bRTL)
+			{
+				int bHadRtlBefore = 0;
+				double ltrMinCol = bPrevIsRtl ? pMyKeyPredecessor->col : GetLtrRunMinColBack(pPredecessor, prevRow, walkTol, maxGap, &bHadRtlBefore);
+				int bAllowRtlAdj = (bPrevIsRtl != bCurrIsRtl) || (!bPrevIsRtl && !bCurrIsRtl && bHadRtlBefore && (!iswalnum((wint_t)pMyData->c) || prevChar == L'-' || prevChar == 0x2010));
+
+				if (bAllowRtlAdj)
+				{
+					double currRightEdge = bCurrIsRtl ? GlyphRightEdge(pMyKey, pMyData) : GetLtrRunMaxXForward(pMyCurrNode, pMyKey->row, walkTol, sogliaSpazio);
+					double adjGap = ltrMinCol - currRightEdge;
+
+					if (adjGap < xDiff)
+						xDiff = adjGap;
+				}
+			}
+			else if (bPrevIsRtl != bCurrIsRtl)
+			{
+				double leftEdge = prevXCoordNext;
+				double rightEdge = pMyKey->col;
+				double rtlMaxX = prevXCoordNext;
+				int bHasRtlRun = 0;
+
+				if (bPrevIsRtl)
+				{
+					GetRtlRunBoundsBack(pPredecessor, prevRow, walkTol, maxGap, &rtlMaxX, &bHasRtlRun);
+					if (rtlMaxX > leftEdge)
+						leftEdge = rtlMaxX;
+				}
+
+				if (bCurrIsRtl)
+					rightEdge = GetRtlRunMinColForward(pMyCurrNode, pMyKey->row, walkTol, maxGap);
+
+				if (leftEdge != prevXCoordNext || rightEdge != pMyKey->col)
+				{
+					double adjGap = rightEdge - leftEdge;
+
+					if (adjGap < xDiff)
+						xDiff = adjGap;
+				}
+			}
 		}
 	}
 	else
@@ -7546,9 +7754,15 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 
 			if (bActualTextCharUsed)
 			{
-				pParams->bActualTextHasLastPosition = 1;
-				pParams->actualTextLastKey = pParams->myRedBlackTreeKey;
-				pParams->actualTextLastData = pParams->myRedBlackTreeData;
+				// Keep the anchor on a base glyph rather than a combining mark
+				// whose shifted coordinates would distort the gap at EMC.
+				int bIsMark = IsRtlCombiningMark(finalChar);
+				if (!pParams->bActualTextHasLastPosition || !bIsMark)
+				{
+					pParams->bActualTextHasLastPosition = 1;
+					pParams->actualTextLastKey = pParams->myRedBlackTreeKey;
+					pParams->actualTextLastData = pParams->myRedBlackTreeData;
+				}
 			}
 			else if (pParams->sequences != NULL)
 			{
@@ -8217,7 +8431,8 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 						{
 							while (pParams->nActualTextUnicodePos < pParams->nActualTextUnicodeLen)
 							{
-								pParams->myRedBlackTreeKey = pParams->actualTextLastKey;
+								pParams->myRedBlackTreeKey.row = pParams->actualTextLastKey.row;
+								pParams->myRedBlackTreeKey.col = pParams->actualTextLastKey.col;
 								pParams->myRedBlackTreeKey.ord++;
 								pParams->myRedBlackTreeData = pParams->actualTextLastData;
 								pParams->myRedBlackTreeData.c = pParams->pActualTextUnicode[pParams->nActualTextUnicodePos++];
