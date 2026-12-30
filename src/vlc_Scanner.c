@@ -4167,7 +4167,7 @@ void GetNextToken(Params *pParams)
 {
 	States state = S0;
 	unsigned char c;
-	unsigned char c1, c2;
+	unsigned char c1 = 0, c2 = 0;
 	unsigned char cOctal;
 	unsigned char cHexadecimal;
 	int k = 0;
