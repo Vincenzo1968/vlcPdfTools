@@ -24598,6 +24598,86 @@ int fontobjstreamdictitems(Params *pParams)
 //                        | fontobjcontentkeyarray
 //                        | fontobjcontentkeydict
 //                        ;
+static int ClassifyPredefBaseFont(const char *pszBaseFont)
+{
+	const char *p = pszBaseFont;
+	int i;
+
+	if (NULL == p || '\0' == p[0])
+		return BASEFONT_NoPredef;
+
+	// Skip optional 6-letter PDF subset prefix (e.g. "ABCDEF+")
+	for (i = 0; i < 6 && p[i] >= 'A' && p[i] <= 'Z'; i++)
+	{
+	}
+	if (6 == i && '+' == p[6])
+		p += 7;
+
+	switch (p[0])
+	{
+	case 'A':
+		if (strcmp(p, "Arial") == 0 || strcmp(p, "ArialMT") == 0)
+			return BASEFONT_Helvetica;
+		if (strcmp(p, "Arial,Bold") == 0 || strcmp(p, "Arial-Bold") == 0 ||
+			strcmp(p, "Arial-BoldMT") == 0 || strcmp(p, "ArialMT,Bold") == 0)
+			return BASEFONT_Helvetica_Bold;
+		if (strcmp(p, "Arial,Italic") == 0 || strcmp(p, "Arial-Italic") == 0 ||
+			strcmp(p, "Arial-ItalicMT") == 0 || strcmp(p, "ArialMT,Italic") == 0)
+			return BASEFONT_Helvetica_Oblique;
+		if (strcmp(p, "Arial,BoldItalic") == 0 || strcmp(p, "Arial-BoldItalic") == 0 ||
+			strcmp(p, "Arial-BoldItalicMT") == 0 || strcmp(p, "ArialMT,BoldItalic") == 0)
+			return BASEFONT_Helvetica_BoldOblique;
+		return BASEFONT_NoPredef;
+	case 'C':
+		if (strcmp(p, "Courier") == 0 || strcmp(p, "CourierNew") == 0 || strcmp(p, "CourierNewPSMT") == 0)
+			return BASEFONT_Courier;
+		if (strcmp(p, "Courier-Bold") == 0 || strcmp(p, "CourierNew,Bold") == 0 ||
+			strcmp(p, "CourierNew-Bold") == 0 || strcmp(p, "CourierNewPS-BoldMT") == 0)
+			return BASEFONT_Courier_Bold;
+		if (strcmp(p, "Courier-BoldOblique") == 0 || strcmp(p, "CourierNew,BoldItalic") == 0 ||
+			strcmp(p, "CourierNew-BoldItalic") == 0 || strcmp(p, "CourierNewPS-BoldItalicMT") == 0)
+			return BASEFONT_Courier_BoldOblique;
+		if (strcmp(p, "Courier-Oblique") == 0 || strcmp(p, "CourierNew,Italic") == 0 ||
+			strcmp(p, "CourierNew-Italic") == 0 || strcmp(p, "CourierNewPS-ItalicMT") == 0)
+			return BASEFONT_Courier_Oblique;
+		return BASEFONT_NoPredef;
+	case 'H':
+		if (strcmp(p, "Helvetica") == 0)
+			return BASEFONT_Helvetica;
+		if (strcmp(p, "Helvetica-Bold") == 0)
+			return BASEFONT_Helvetica_Bold;
+		if (strcmp(p, "Helvetica-BoldOblique") == 0)
+			return BASEFONT_Helvetica_BoldOblique;
+		if (strcmp(p, "Helvetica-Oblique") == 0)
+			return BASEFONT_Helvetica_Oblique;
+		return BASEFONT_NoPredef;
+	case 'T':
+		if (strcmp(p, "Times-Bold") == 0 || strcmp(p, "TimesNewRoman,Bold") == 0 ||
+			strcmp(p, "TimesNewRoman-Bold") == 0 || strcmp(p, "TimesNewRomanPS-Bold") == 0 ||
+			strcmp(p, "TimesNewRomanPS-BoldMT") == 0 || strcmp(p, "TimesNewRomanPSMT,Bold") == 0)
+			return BASEFONT_Times_Bold;
+		if (strcmp(p, "Times-BoldItalic") == 0 || strcmp(p, "TimesNewRoman,BoldItalic") == 0 ||
+			strcmp(p, "TimesNewRoman-BoldItalic") == 0 || strcmp(p, "TimesNewRomanPS-BoldItalic") == 0 ||
+			strcmp(p, "TimesNewRomanPS-BoldItalicMT") == 0 || strcmp(p, "TimesNewRomanPSMT,BoldItalic") == 0)
+			return BASEFONT_Times_BoldItalic;
+		if (strcmp(p, "Times-Italic") == 0 || strcmp(p, "TimesNewRoman,Italic") == 0 ||
+			strcmp(p, "TimesNewRoman-Italic") == 0 || strcmp(p, "TimesNewRomanPS-Italic") == 0 ||
+			strcmp(p, "TimesNewRomanPS-ItalicMT") == 0 || strcmp(p, "TimesNewRomanPSMT,Italic") == 0)
+			return BASEFONT_Times_Italic;
+		if (strcmp(p, "Times-Roman") == 0 || strcmp(p, "Times") == 0 ||
+			strcmp(p, "TimesNewRoman") == 0 || strcmp(p, "TimesNewRomanPS") == 0 ||
+			strcmp(p, "TimesNewRomanPSMT") == 0)
+			return BASEFONT_Times_Roman;
+		return BASEFONT_NoPredef;
+	case 'S':
+		return (strcmp(p, "Symbol") == 0) ? BASEFONT_Symbol : BASEFONT_NoPredef;
+	case 'Z':
+		return (strcmp(p, "ZapfDingbats") == 0) ? BASEFONT_ZapfDingbats : BASEFONT_NoPredef;
+	default:
+		return BASEFONT_NoPredef;
+	}
+}
+
 int fontobjcontentkeyvalue(Params *pParams)
 {
 	int n1 = -1;
@@ -24707,66 +24787,8 @@ int fontobjcontentkeyvalue(Params *pParams)
 		}
 		else if (strncmp(pParams->szCurrKeyName, "BaseFont", 1024) == 0)
 		{
-			char *psz;
-
 			strncpy(pParams->szBaseFont, pParams->myToken.vString, strnlen(pParams->myToken.vString, 4096) + 1);
-
-			psz = &(pParams->szBaseFont[1]);
-
-			switch (pParams->szBaseFont[0])
-			{
-			case 'C':
-				if (strncmp(psz, "ourier", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier;
-				else if (strncmp(psz, "ourier-Bold", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier_Bold;
-				else if (strncmp(psz, "ourier-BoldOblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier_BoldOblique;
-				else if (strncmp(psz, "ourier-Oblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier_Oblique;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'H':
-				if (strncmp(psz, "elvetica", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica;
-				else if (strncmp(psz, "elvetica-Bold", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica_Bold;
-				else if (strncmp(psz, "elvetica-BoldOblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica_BoldOblique;
-				else if (strncmp(psz, "elvetica-Oblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica_Oblique;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'T':
-				if (strncmp(psz, "imes-Bold", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_Bold;
-				else if (strncmp(psz, "imes-BoldItalic", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_BoldItalic;
-				else if (strncmp(psz, "imes-Italic", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_Italic;
-				else if (strncmp(psz, "imes-Roman", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_Roman;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'S':
-				if (strncmp(psz, "ymbol", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Symbol;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'Z':
-				if (strncmp(psz, "apfDingbats", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_ZapfDingbats;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			default:
-				pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			}
+			pParams->nCurrentBaseFont = ClassifyPredefBaseFont(pParams->szBaseFont);
 		}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_FONTOBJ)
@@ -25553,65 +25575,8 @@ int cidfontobjkeyvalue(Params *pParams)
 		}
 		else if (strncmp(pParams->szCurrKeyName, "BaseFont", 1024) == 0)
 		{
-			char *psz;
-
 			strncpy(pParams->szBaseFont, pParams->myToken.vString, strnlen(pParams->myToken.vString, 4096) + 1);
-
-			psz = &(pParams->szBaseFont[1]);
-			switch (pParams->szBaseFont[0])
-			{
-			case 'C':
-				if (strncmp(psz, "ourier", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier;
-				else if (strncmp(psz, "ourier-Bold", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier_Bold;
-				else if (strncmp(psz, "ourier-BoldOblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier_BoldOblique;
-				else if (strncmp(psz, "ourier-Oblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Courier_Oblique;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'H':
-				if (strncmp(psz, "elvetica", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica;
-				else if (strncmp(psz, "elvetica-Bold", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica_Bold;
-				else if (strncmp(psz, "elvetica-BoldOblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica_BoldOblique;
-				else if (strncmp(psz, "elvetica-Oblique", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Helvetica_Oblique;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'T':
-				if (strncmp(psz, "imes-Bold", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_Bold;
-				else if (strncmp(psz, "imes-BoldItalic", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_BoldItalic;
-				else if (strncmp(psz, "imes-Italic", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_Italic;
-				else if (strncmp(psz, "imes-Roman", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Times_Roman;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'S':
-				if (strncmp(psz, "ymbol", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_Symbol;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			case 'Z':
-				if (strncmp(psz, "apfDingbats", 1024) == 0)
-					pParams->nCurrentBaseFont = BASEFONT_ZapfDingbats;
-				else
-					pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			default:
-				pParams->nCurrentBaseFont = BASEFONT_NoPredef;
-				break;
-			}
+			pParams->nCurrentBaseFont = ClassifyPredefBaseFont(pParams->szBaseFont);
 		}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_FONTOBJ)
