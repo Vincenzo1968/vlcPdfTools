@@ -5113,7 +5113,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 			int bOtherLine = fabs(kn->row - kl->row) > 0.5 * dl->fEmSize;
 			double nextGap = kn->col - (kl->col + dl->widthScaled);
 			if (bOtherLine ? (0 == dl->nCurrentCIDFontSubtype || iswlower((wint_t)dl->c))
-						   : (nextGap < -0.5 * tc || (fabs(nextGap) < 1e-3 && dn->Tc < 0.5 * dl->Tc)))
+						   : (nextGap < -0.5 * tc || (3 == dl->bWordGapViaTc && nextGap < 0.5 * tc) || (fabs(nextGap) < 1e-3 && dn->Tc < 0.5 * dl->Tc)))
 				bKeep = 1;
 			else if (last == i && i > 0 && 0 == dl->nCurrentCIDFontSubtype)
 			{
@@ -7826,14 +7826,14 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 				(0 == pParams->nCurrentCIDFontSubtype ||
 				 ((finalChar < 0x0590 || (finalChar >= 0x2000 && finalChar <= 0x20CF) || (finalChar >= 0xFB00 && finalChar <= 0xFB06)) &&
 				  pParams->dsTextState.Tc >= 0.125 * pParams->dsTextState.Tfs)) &&
-				0 == strcmp(szOpName, "Tj") &&
-				NULL == wmemchr(pszString, L' ', lenString) && // a string with its own space is not a word-gap trick
-				(pParams->dsTextState.Tc >= 0.085 * pParams->dsTextState.Tfs ||
-				 (2 == lenString && pParams->dsTextState.Tc >= 0.070 * pParams->dsTextState.Tfs &&
-				  (pszString[0] == L'è' || pszString[0] == L'È' || pszString[0] == L'é' || pszString[0] == L'É' ||
-				   ((pszString[0] == L'a' || pszString[0] == L'A' || pszString[0] == L'e' || pszString[0] == L'E' || pszString[0] == L'D') &&
-					((pszString[1] >= L'0' && pszString[1] <= L'9') || (pszString[1] >= L'A' && pszString[1] <= L'Z')))))))
-				pParams->myRedBlackTreeData.bWordGapViaTc = (2 == lenString) ? 1 : 2; // 2: strings of 3-4 glyphs, not between two capitals (I R A N)
+				((0 == strcmp(szOpName, "Tj") &&
+				  (pParams->dsTextState.Tc >= 0.085 * pParams->dsTextState.Tfs ||
+				   (2 == lenString && pParams->dsTextState.Tc >= 0.070 * pParams->dsTextState.Tfs &&
+					(pszString[0] == L'è' || pszString[0] == L'È' || pszString[0] == L'é' || pszString[0] == L'É' ||
+					 ((pszString[0] == L'a' || pszString[0] == L'A' || pszString[0] == L'e' || pszString[0] == L'E' || pszString[0] == L'D') &&
+					  ((pszString[1] >= L'0' && pszString[1] <= L'9') || (pszString[1] >= L'A' && pszString[1] <= L'Z'))))))) ||
+				 (0 == strcmp(szOpName, "TJ") && iswlower((wint_t)finalChar) && (lenString <= 3 || finalChar >= 0x00C0 || pszString[i - 1] >= 0x00C0) && pParams->dsTextState.Tc >= 0.25 * pParams->dsTextState.Tfs)))
+				pParams->myRedBlackTreeData.bWordGapViaTc = (0 == strcmp(szOpName, "TJ")) ? 3 : ((2 == lenString) ? 1 : 2);
 			pParams->myRedBlackTreeData.Tfs = pParams->dsTextState.Tfs;
 			pParams->myRedBlackTreeData.Trise = pParams->dsTextState.Trise;
 
@@ -12254,39 +12254,45 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 					pParams->bStateSillab = 0;
 				}
 
-				// Syllabus management:
-				// the hyphen separates the word between two lines.
+				// Hyphen handling: treat as line-break syllabification only when followed by a newline;
+				// mid-line hyphens (e.g. compound words or script transitions) act as word separators.
 
 				else if (L'-' == c)
 				{
 					if (pParams->idxCurrentWordChar > 0)
 					{
-						int nCopy;
-
-						// We cover the first part of the word
-						// syllable in pwszPreviousWord.
-
-						nCopy = 0;
-
-						while (nCopy < pParams->idxCurrentWordChar)
+						if (FindLineBreakAfterHyphen(pSearchText, searchTextLength, k) > 0)
 						{
-							pParams->pwszPreviousWord[nCopy] =
-								pParams->pwszCurrentWord[nCopy];
+							int nCopy;
 
-							nCopy++;
+							// Save the first part of the hyphenated word in pwszPreviousWord.
+
+							nCopy = 0;
+
+							while (nCopy < pParams->idxCurrentWordChar)
+							{
+								pParams->pwszPreviousWord[nCopy] =
+									pParams->pwszCurrentWord[nCopy];
+
+								nCopy++;
+							}
+
+							pParams->pwszPreviousWord[nCopy] = L'\0';
+
+							pParams->idxPreviousWordChar = nCopy;
+
+							// Clear the current buffer; the continuation will be accumulated here.
+
+							pParams->idxCurrentWordChar = 0;
+							pParams->pwszCurrentWord[0] = L'\0';
+
+							pParams->bStateSillab = 1;
 						}
-
-						pParams->pwszPreviousWord[nCopy] = L'\0';
-
-						pParams->idxPreviousWordChar = nCopy;
-
-						// Clear the current buffer.
-						// The continuation will be accumulated here.
-
-						pParams->idxCurrentWordChar = 0;
-						pParams->pwszCurrentWord[0] = L'\0';
-
-						pParams->bStateSillab = 1;
+						else
+						{
+							pParams->pwszCurrentWord[pParams->idxCurrentWordChar] = L'\0';
+							InsertWordIntoTst(pParams);
+						}
 					}
 				}
 
