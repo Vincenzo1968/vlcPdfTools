@@ -32,7 +32,7 @@
 
 \begin{document}
 
-\section*{Test Multilingua Universale per vlcPdfTools}
+\section*{Test Multilingua Universale per myPdfSearch}
 
 \subsection*{1. Italiano (LTR)}
 Questo è un testo di prova in lingua italiana: à, è, é, ì, ò, ù.
@@ -110,7 +110,7 @@ Acesta este un text de test în limba română: șarpe, țară, înțelegere, m�
 {\armenianfont Բարև աշխարհ}: {\armenianfont Սա հայերեն տեքստի արդյունահանման թեստ է:}
 
 % ====================================================================
-% ADVANCED TESTS
+% TEST AVANZATI
 % ====================================================================
 
 \section*{Test avanzati}
@@ -146,5 +146,20 @@ Seconda colonna, primo paragrafo. Se l'estrazione è corretta, questo testo comp
 
 Seconda colonna, secondo paragrafo. Chiusura del test sulle due colonne, con una frase finale ben riconoscibile.
 \end{multicols}
+
+\clearpage
+\subsection*{34. Cambio pagina con trattino}
+
+\noindent\hbox to \textwidth{Questa è l'ultima riga della pagina e finisce con la parola spez-\hfil}\par
+\newpage
+\noindent\hbox to \textwidth{zata in due parti dal cambio di pagina.\hfil}\par
+
+\vspace{1em}
+\noindent\hbox to \textwidth{Caso di controllo: la parola socio-\hfil}\par
+\noindent\hbox to \textwidth{economico ha un trattino che fa parte della parola.\hfil}\par
+
+\vspace{1em}
+\noindent\hbox to \textwidth{Caso con maiuscola: il confine Nord-\hfil}\par
+\noindent\hbox to \textwidth{Est dell'Italia.\hfil}\par
 
 \end{document}
