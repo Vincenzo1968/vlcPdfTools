@@ -6653,6 +6653,16 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 						xDiff = sogliaSpazio * 1.01;
 				}
 			}
+			else if (TcPrev > 0.0 && NULL != pMyDataPredecessor &&
+					 pMyDataPredecessor->Tfs > 0.0 && TcPrev >= 0.15 * pMyDataPredecessor->Tfs)
+			{
+				// When switching fonts (e.g. text font to math font), a large positive Tc on the
+				// preceding glyph leaves a real inter-word space before the new font starts.
+				double prevScale = (pMyDataPredecessor->spaceScaleX > 0.0) ? pMyDataPredecessor->spaceScaleX : 1.0;
+				if (pMyDataPredecessor->Tfs == 1.0 && pMyDataPredecessor->fEmSize > 1.5 && fabs(prevScale - 1.0) < 0.05)
+					prevScale = pMyDataPredecessor->fEmSize;
+				xDiff += TcPrev * prevScale;
+			}
 
 			xDiff -= pMyData->fTracking;
 		}
@@ -7832,7 +7842,8 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 					(pszString[0] == L'è' || pszString[0] == L'È' || pszString[0] == L'é' || pszString[0] == L'É' ||
 					 ((pszString[0] == L'a' || pszString[0] == L'A' || pszString[0] == L'e' || pszString[0] == L'E' || pszString[0] == L'D') &&
 					  ((pszString[1] >= L'0' && pszString[1] <= L'9') || (pszString[1] >= L'A' && pszString[1] <= L'Z'))))))) ||
-				 (0 == strcmp(szOpName, "TJ") && iswlower((wint_t)finalChar) && (lenString <= 3 || finalChar >= 0x00C0 || pszString[i - 1] >= 0x00C0) && pParams->dsTextState.Tc >= 0.25 * pParams->dsTextState.Tfs)))
+				 (0 == strcmp(szOpName, "TJ") && (iswlower((wint_t)finalChar) || (1 == i && NULL != wcschr(L".,;:?!", pszString[0]))) &&
+				  (lenString <= 3 || finalChar >= 0x00C0 || pszString[i - 1] >= 0x00C0) && pParams->dsTextState.Tc >= 0.25 * pParams->dsTextState.Tfs)))
 				pParams->myRedBlackTreeData.bWordGapViaTc = (0 == strcmp(szOpName, "TJ")) ? 3 : ((2 == lenString) ? 1 : 2);
 			pParams->myRedBlackTreeData.Tfs = pParams->dsTextState.Tfs;
 			pParams->myRedBlackTreeData.Trise = pParams->dsTextState.Trise;
