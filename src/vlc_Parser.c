@@ -63,6 +63,7 @@ typedef struct tagPartialMatchCtx
 static void ReportPasswordWarning(Params *pParams, const wchar_t *pszReason);
 static int IsRTLCodepoint(wchar_t c);
 static int IsRtlCombiningMark(wchar_t c);
+static int IsStandard14FontName(const char *pszBaseFont);
 static void ReverseRTLRuns(wchar_t *s, size_t len);
 static void BidiReset(BidiState *b);
 static void BidiEndLine(BidiState *b);
@@ -24294,6 +24295,14 @@ uscita:
 
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WritingMode = pParams->nCurrFontWritingMode;
 
+	// Fonts such as Arial or Times New Roman borrow the metrics of a standard font only when they
+	// declare no widths of their own: their /Widths, when present, always wins.
+	if (BASEFONT_NoPredef != pParams->nCurrentBaseFont && !IsStandard14FontName(pParams->szBaseFont) &&
+		(pParams->nCurrentParsingFontWidthsArrayRef > 0 || !mynumstacklist_IsEmpty(&(pParams->myCurrFontWidthsStack))))
+	{
+		pParams->nCurrentBaseFont = BASEFONT_NoPredef;
+	}
+
 	if (FONT_SUBTYPE_Type0 != pParams->nCurrentFontSubtype)
 	{
 		if (pParams->nCurrentBaseFont >= 1 && pParams->nCurrentBaseFont <= 14)
@@ -24598,6 +24607,24 @@ int fontobjstreamdictitems(Params *pParams)
 //                        | fontobjcontentkeyarray
 //                        | fontobjcontentkeydict
 //                        ;
+// True if the name is exactly one of the 14 standard PDF fonts (no alias, no subset prefix).
+static int IsStandard14FontName(const char *pszBaseFont)
+{
+	static const char *aNames[14] = {
+		"Courier", "Courier-Bold", "Courier-BoldOblique", "Courier-Oblique",
+		"Helvetica", "Helvetica-Bold", "Helvetica-BoldOblique", "Helvetica-Oblique",
+		"Times-Roman", "Times-Bold", "Times-BoldItalic", "Times-Italic",
+		"Symbol", "ZapfDingbats"};
+	int i;
+
+	for (i = 0; i < 14; i++)
+	{
+		if (strcmp(pszBaseFont, aNames[i]) == 0)
+			return 1;
+	}
+	return 0;
+}
+
 static int ClassifyPredefBaseFont(const char *pszBaseFont)
 {
 	const char *p = pszBaseFont;

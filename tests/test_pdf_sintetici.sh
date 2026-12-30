@@ -1649,6 +1649,48 @@ sys.exit(0 if letters == want and len(got) - len(letters) == 2 else 1)' "$3" && 
 check_marks "Hebrew niqqud does not split the line" niqqud "$(printf '\327\221\327\220|\327\223\327\222')"
 check_marks "Arabic tashkeel does not split the line" tashkeel "$(printf '\330\252\331\203|\331\203\330\252')"
 
+# Arial / Times New Roman: the font's own /Widths win over the metrics of the standard fonts
+python3 - "$WORK" <<'PYW'
+import sys
+OUT = sys.argv[1]
+def build(name, base, content, widths=True, indirect=False):
+    w=' '.join('250' if c==32 else '300' for c in range(32,127))
+    st=content.encode()
+    fw=''
+    if widths: fw='/FirstChar 32 /LastChar 126 /Widths %s ' % ('6 0 R' if indirect else '[%s]'%w)
+    objs=[b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+      ('<< /Type /Font /Subtype /TrueType /BaseFont /%s /Encoding /WinAnsiEncoding %s>>'%(base,fw)).encode(),
+      b'<< /Length %d >>\nstream\n'%len(st)+st+b'\nendstream', ('[%s]'%w).encode()]
+    out=b'%PDF-1.5\n'; off=[]
+    for i,o in enumerate(objs,1):
+        off.append(len(out)); out+=b'%d 0 obj\n'%i+o+b'\nendobj\n'
+    x=len(out); out+=b'xref\n0 7\n0000000000 65535 f \n'+b''.join(b'%010d 00000 n \n'%o for o in off)
+    out+=b'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n'%x
+    open(OUT+'/'+name+'.pdf','wb').write(out)
+# one Tj per letter, placed with the narrow widths the font declares (10 pt: 3 units per letter)
+def letters(x,y,text):
+    out=''
+    for c in text:
+        if c!=' ': out+='BT /F1 10 Tf %g %g Td (%s) Tj ET\n'%(x,y,c)
+        x+=2.5 if c==' ' else 3
+    return out
+body=letters(50,700,'Creative Commons book license')+'BT /F1 10 Tf 50 680 Td (Via Garibaldi, 9 - 16124 sono ) Tj (disponibili) Tj ET\n'
+build('arial_direct','ABCDEF+ArialMT',body)
+build('arial_indirect','ABCDEF+Arial-BoldMT',body,indirect=True)
+build('times_direct','TimesNewRomanPSMT',body)
+build('arial_nowidths','Arial','BT /F1 10 Tf 50 700 Td (practically linear) Tj ET\n',widths=False)
+PYW
+
+for f in arial_direct arial_indirect times_direct; do
+	out=$("$EXE" -e="$WORK/$f.pdf" 2>/dev/null)
+	printf '%s' "$out" | grep -qF 'Creative Commons book license' && ok=1 || ok=0
+	result "Own /Widths are used ($f)" "$ok" "got: $(printf '%s' "$out" | tail -n 2 | tr '\n' '|')"
+done
+out=$("$EXE" -e="$WORK/arial_nowidths.pdf" 2>/dev/null)
+printf '%s' "$out" | grep -qF 'practically linear' && ok=1 || ok=0
+result "Arial without /Widths uses the standard metrics" "$ok" "got: $(printf '%s' "$out" | tail -n 1)"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
