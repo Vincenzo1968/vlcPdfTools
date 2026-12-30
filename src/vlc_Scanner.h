@@ -735,9 +735,10 @@ typedef struct tagParams
 	int nSortGlyphs;
 	int bLayout;
 	int nDehyphenateMode;
-	wchar_t wszPendingHyphenPrefix[256];
-	size_t nPendingHyphenLen;
-	wchar_t cPendingHyphenChar;
+	wchar_t *pHeldPageText; // page ending with a hyphen, waiting for the next one
+	size_t nHeldPageLen;
+	int nHeldPage;
+	int bPageStartDeferred;
 	size_t nLayoutTextCap;
 	void *pLayoutGlyphs;
 	size_t nLayoutGlyphCount;

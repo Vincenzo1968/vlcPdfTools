@@ -62,6 +62,7 @@ typedef struct tagPartialMatchCtx
 
 static void ReportPasswordWarning(Params *pParams, const wchar_t *pszReason);
 static int IsRTLCodepoint(wchar_t c);
+static int IsRtlCombiningMark(wchar_t c);
 static void ReverseRTLRuns(wchar_t *s, size_t len);
 static void BidiReset(BidiState *b);
 static void BidiEndLine(BidiState *b);
@@ -375,6 +376,9 @@ static void BidiEndLine(BidiState *b)
 static void BidiVote(BidiState *b, wchar_t prev, wchar_t cur, double prevCol, double curCol)
 {
 	if (!IsRTLCodepoint(prev) || !IsRTLCodepoint(cur))
+		return;
+	// Vowel marks sit on their letter and do not advance along the line: they tell nothing about the order.
+	if (IsRtlCombiningMark(prev) || IsRtlCombiningMark(cur))
 		return;
 	if (curCol > prevCol + 0.5)
 		b->nVis++;
@@ -11043,31 +11047,146 @@ static int IsDehyphenateChar(wchar_t c, int mode)
 	return 0;
 }
 
-static int IsPageEndAfterLineBreak(const wchar_t *pText, size_t len, size_t posAfterNewline)
+// True if the page text ends with a hyphenated word: trailing white space and one standalone
+// page number line (e.g. "3" or "- 12 -") are ignored. The word is pText[*pWordStart, *pHyphen).
+static int FindPageEndHyphen(const wchar_t *pText, size_t len, int mode, size_t *pWordStart, size_t *pHyphen)
 {
-	size_t j = posAfterNewline;
-	while (j < len && (pText[j] == L' ' || pText[j] == L'\t' || pText[j] == L'\r' || pText[j] == L'\n'))
-		j++;
-	if (j >= len)
-		return 1;
-
-	// Allow a single trailing standalone page number line (e.g. "3\n" or "- 12 -\n")
-	size_t lineStart = j;
+	size_t end = len;
+	size_t lineStart;
+	size_t j;
 	int bHasDigit = 0;
-	while (j < len && pText[j] != L'\n' && pText[j] != L'\r')
+	int bOnlyNumber = 1;
+
+	while (end > 0 && iswspace(pText[end - 1]))
+		end--;
+
+	lineStart = end;
+	while (lineStart > 0 && pText[lineStart - 1] != L'\n')
+		lineStart--;
+
+	for (j = lineStart; j < end; j++)
 	{
 		wchar_t ch = pText[j];
+
 		if (ch >= L'0' && ch <= L'9')
 			bHasDigit = 1;
 		else if (ch != L' ' && ch != L'\t' && ch != L'-' && ch != 0x2013 && ch != 0x2014)
-			return 0;
-		j++;
+			bOnlyNumber = 0;
 	}
-	if (!bHasDigit || (j - lineStart) > 16)
+	if (bHasDigit && bOnlyNumber && (end - lineStart) <= 16)
+	{
+		end = lineStart;
+		while (end > 0 && iswspace(pText[end - 1]))
+			end--;
+	}
+
+	if (end < 2 || !IsDehyphenateChar(pText[end - 1], mode))
 		return 0;
-	while (j < len && (pText[j] == L' ' || pText[j] == L'\t' || pText[j] == L'\r' || pText[j] == L'\n'))
-		j++;
-	return (j >= len) ? 1 : 0;
+
+	j = end - 1;
+	while (j > 0 && iswalpha(pText[j - 1]))
+		j--;
+	if (j == end - 1)
+		return 0;
+
+	*pWordStart = j;
+	*pHyphen = end - 1;
+	return 1;
+}
+
+static void DeliverPageText(Params *pParams, int nPage, const wchar_t *pText, size_t len)
+{
+	size_t nUtf8Len = 0;
+	char *pUtf8;
+
+	if (NULL == pParams->pfnPageText || pParams->bCancelRequested)
+		return;
+
+	pUtf8 = myWideToUtf8(pText, len, &nUtf8Len);
+	if (NULL != pUtf8)
+	{
+		if (pParams->pfnPageText(pParams->pPageTextUser, pParams->szFileName, nPage, pUtf8, nUtf8Len))
+			pParams->bCancelRequested = 1;
+		free(pUtf8);
+	}
+}
+
+// Delivers the page held back by EmitPageText, if any, then the page start notification of the
+// current page, which was deferred so that callbacks keep arriving in page order.
+static void FlushHeldPageText(Params *pParams)
+{
+	if (NULL != pParams->pHeldPageText)
+	{
+		DeliverPageText(pParams, pParams->nHeldPage, pParams->pHeldPageText, pParams->nHeldPageLen);
+		free(pParams->pHeldPageText);
+		pParams->pHeldPageText = NULL;
+		pParams->nHeldPageLen = 0;
+	}
+
+	if (pParams->bPageStartDeferred)
+	{
+		pParams->bPageStartDeferred = 0;
+		if (NULL != pParams->pfnPageStart && !pParams->bCancelRequested)
+			pParams->pfnPageStart(pParams->pPageStartUser, pParams->szFileName, pParams->nCurrentPage);
+	}
+}
+
+// Delivers the text of the current page. With --dehyphenate, a page that ends with a hyphen
+// is held back until the next one is known: the word moves to the next page only if that page
+// starts with a lowercase letter, otherwise the held page is delivered unchanged.
+// Takes ownership of pOut.
+static void EmitPageText(Params *pParams, wchar_t *pOut, size_t nOut, int mode)
+{
+	size_t wordStart = 0;
+	size_t hyphen = 0;
+
+	if (NULL != pParams->pHeldPageText && mode != VLCPDF_DEHYPHENATE_NONE &&
+		pParams->nCurrentPage == pParams->nHeldPage + 1)
+	{
+		size_t first = 0;
+
+		while (first < nOut && iswspace(pOut[first]))
+			first++;
+
+		if (first < nOut && iswlower(pOut[first]) &&
+			FindPageEndHyphen(pParams->pHeldPageText, pParams->nHeldPageLen, mode, &wordStart, &hyphen))
+		{
+			size_t wordLen = hyphen - wordStart;
+			wchar_t *pJoined = (wchar_t *)malloc(sizeof(wchar_t) * (wordLen + nOut - first + 1));
+
+			if (NULL != pJoined)
+			{
+				wchar_t *pHeld = pParams->pHeldPageText;
+				size_t cut = wordStart;
+
+				wmemcpy(pJoined, pHeld + wordStart, wordLen);
+				wmemcpy(pJoined + wordLen, pOut + first, nOut - first);
+
+				// Remove the moved word, keeping the line breaks that follow it.
+				while (cut > 0 && (pHeld[cut - 1] == L' ' || pHeld[cut - 1] == L'\t'))
+					cut--;
+				wmemmove(pHeld + cut, pHeld + hyphen + 1, pParams->nHeldPageLen - hyphen - 1);
+				pParams->nHeldPageLen -= hyphen + 1 - cut;
+
+				free(pOut);
+				pOut = pJoined;
+				nOut = wordLen + nOut - first;
+			}
+		}
+	}
+
+	FlushHeldPageText(pParams);
+
+	if (mode != VLCPDF_DEHYPHENATE_NONE && FindPageEndHyphen(pOut, nOut, mode, &wordStart, &hyphen))
+	{
+		pParams->pHeldPageText = pOut;
+		pParams->nHeldPageLen = nOut;
+		pParams->nHeldPage = pParams->nCurrentPage;
+		return;
+	}
+
+	DeliverPageText(pParams, pParams->nCurrentPage, pOut, nOut);
+	free(pOut);
 }
 
 static size_t FindLineBreakAfterHyphen(const wchar_t *pText, size_t len, size_t idxHyphen)
@@ -11297,42 +11416,11 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 	{
 		// The final text is collected in a buffer and delivered to the callback (in UTF-8) all at once.
 		size_t nOut = 0;
-		wchar_t *pOut = (wchar_t *)malloc(sizeof(wchar_t) * (2 * (size_t)pParams->TextLength + pParams->nPendingHyphenLen + 8));
+		wchar_t *pOut = (wchar_t *)malloc(sizeof(wchar_t) * (2 * (size_t)pParams->TextLength + 2));
 
 		if (NULL != pOut)
 		{
 			int dehyphenMode = (!pParams->bLayout) ? pParams->nDehyphenateMode : VLCPDF_DEHYPHENATE_NONE;
-			size_t startK = 0;
-
-			if (pParams->nPendingHyphenLen > 0)
-			{
-				size_t firstNonWs = 0;
-				while (firstNonWs < (size_t)pParams->TextLength &&
-					   (pParams->pText[firstNonWs] == L' ' || pParams->pText[firstNonWs] == L'\t' ||
-						pParams->pText[firstNonWs] == L'\r' || pParams->pText[firstNonWs] == L'\n'))
-				{
-					firstNonWs++;
-				}
-
-				if (dehyphenMode != VLCPDF_DEHYPHENATE_NONE &&
-					firstNonWs < (size_t)pParams->TextLength &&
-					iswlower(pParams->pText[firstNonWs]))
-				{
-					for (size_t pk = 0; pk < pParams->nPendingHyphenLen; pk++)
-						pOut[nOut++] = pParams->wszPendingHyphenPrefix[pk];
-					startK = firstNonWs;
-				}
-				else
-				{
-					for (size_t pk = 0; pk < pParams->nPendingHyphenLen; pk++)
-						pOut[nOut++] = pParams->wszPendingHyphenPrefix[pk];
-					if (pParams->cPendingHyphenChar != 0 && pParams->cPendingHyphenChar != 0x00AD)
-						pOut[nOut++] = pParams->cPendingHyphenChar;
-					pOut[nOut++] = L'\n';
-				}
-				pParams->nPendingHyphenLen = 0;
-				pParams->cPendingHyphenChar = 0;
-			}
 			size_t deferredNewlines = 0;
 			size_t nNewLinesTotal = 0;
 			size_t nNewLinesBefore = 0; // '\n' of pText before position nScanPos
@@ -11346,7 +11434,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 						nNewLinesTotal++;
 			}
 
-			for (k = startK; k < pParams->TextLength; k++)
+			for (k = 0; k < pParams->TextLength; k++)
 			{
 				c = pParams->pText[k];
 
@@ -11392,24 +11480,6 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 								deferredNewlines++;
 								k = nextWordIdx - 1;
 								continue;
-							}
-							else if (IsPageEndAfterLineBreak(pParams->pText, (size_t)pParams->TextLength, nextLineIdx))
-							{
-								size_t wStart = nOut;
-								while (wStart > 0 && iswalpha(pOut[wStart - 1]))
-									wStart--;
-								size_t wLen = nOut - wStart;
-								if (wLen > 0 && wLen < 255)
-								{
-									for (size_t pk = 0; pk < wLen; pk++)
-										pParams->wszPendingHyphenPrefix[pk] = pOut[wStart + pk];
-									pParams->wszPendingHyphenPrefix[wLen] = L'\0';
-									pParams->nPendingHyphenLen = wLen;
-									pParams->cPendingHyphenChar = c;
-									nOut = wStart;
-									k = nextLineIdx - 1;
-									continue;
-								}
 							}
 						}
 
@@ -11530,19 +11600,11 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 			if (NULL != pParams->pfnPageText)
 			{
-				size_t nUtf8Len = 0;
-				char *pUtf8 = myWideToUtf8(pOut, nOut, &nUtf8Len);
-
-				if (NULL != pUtf8)
-				{
-					pParams->bPageTextEmitted = 1;
-					if (pParams->pfnPageText(pParams->pPageTextUser, pParams->szFileName, pParams->nCurrentPage, pUtf8, nUtf8Len))
-						pParams->bCancelRequested = 1;
-					free(pUtf8);
-				}
+				pParams->bPageTextEmitted = 1;
+				EmitPageText(pParams, pOut, nOut, dehyphenMode);
 			}
-
-			free(pOut);
+			else
+				free(pOut);
 		}
 	}
 
@@ -13385,7 +13447,9 @@ int ParseObject(Params *pParams, int objNum)
 		pParams->nPageGlyphBBoxes = 0;
 		pParams->bHasLastMatchBBox = 0;
 
-		if (NULL != pParams->pfnPageStart)
+		if (NULL != pParams->pHeldPageText)
+			pParams->bPageStartDeferred = 1;
+		else if (NULL != pParams->pfnPageStart)
 			pParams->pfnPageStart(pParams->pPageStartUser, pParams->szFileName, nInt);
 
 		ManageContent(pParams, nInt);
@@ -13393,6 +13457,7 @@ int ParseObject(Params *pParams, int objNum)
 		// Page with no text: the callback is still called (with empty text).
 		if (NULL != pParams->pfnPageText && !pParams->bPageTextEmitted)
 		{
+			FlushHeldPageText(pParams);
 			pParams->bPageTextEmitted = 1;
 			if (pParams->pfnPageText(pParams->pPageTextUser, pParams->szFileName, nInt, "", 0))
 				pParams->bCancelRequested = 1;
@@ -13439,6 +13504,9 @@ int ParseObject(Params *pParams, int objNum)
 		EmitExtractedWordsFromTst(pParams);
 
 uscita:
+
+	// The last page is never followed by its continuation.
+	FlushHeldPageText(pParams);
 
 	mynumstacklist_Free(&(pParams->myNumStack));
 

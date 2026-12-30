@@ -177,9 +177,10 @@ vlcpdf_Context *VLCPDF_CALL vlcpdf_CreateContext(void)
 	ctx->params.nSortGlyphs = SORT_GLYPHS_BY_APPEARANCE;
 	ctx->params.bLayout = 0;
 	ctx->params.nDehyphenateMode = VLCPDF_DEHYPHENATE_NONE;
-	ctx->params.nPendingHyphenLen = 0;
-	ctx->params.cPendingHyphenChar = 0;
-	ctx->params.wszPendingHyphenPrefix[0] = L'\0';
+	ctx->params.pHeldPageText = NULL;
+	ctx->params.nHeldPageLen = 0;
+	ctx->params.nHeldPage = 0;
+	ctx->params.bPageStartDeferred = 0;
 	ctx->params.szOutputFile[0] = '\0';
 	ctx->params.fpOutput = NULL;
 	ctx->params.fpErrors = NULL; // The log file, if needed, belongs to the caller (message callback)

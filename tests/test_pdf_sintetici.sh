@@ -1538,6 +1538,117 @@ for mode in "" "-s" "--layout"; do
 done
 rm -f "$WORK/AAA_vlcpdftools_parsing_errors.txt"
 
+# --dehyphenate across pages and columns, and Hebrew/Arabic vowel marks
+python3 - "$WORK" <<'PYH'
+import sys
+
+OUT = sys.argv[1]
+
+# Byte codes used in the content streams for Hebrew and Arabic characters
+RTL = {'A': ('!', 0x05D0), 'B': ('#', 0x05D1), 'G': ('$', 0x05D2), 'D': ('%', 0x05D3),
+       'q': ('*', 0x05B8), 'e': ('+', 0x05B6), 'K': ('^', 0x0643), 'T': ('~', 0x062A),
+       'a': ('=', 0x064E), 'u': ('@', 0x064F)}
+MARKS = [RTL[k][0] for k in 'qeau']
+
+def cmap():
+    used = [code for code, _ in RTL.values()]
+    lines = ['<%02X> <%04X>\n' % (ord(code), u) for code, u in RTL.values()]
+    lines += ['<%02X> <%04X>\n' % (c, c) for c in range(32, 127) if chr(c) not in used]
+    return ('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def /CMapType 2 def\n'
+            '1 begincodespacerange <00> <FF> endcodespacerange\n%d beginbfchar\n%sendbfchar\n'
+            'endcmap end end\n' % (len(lines), ''.join(lines)))
+
+def stream(d):
+    d = d.encode('latin-1')
+    return b'<< /Length %d >>\nstream\n' % len(d) + d + b'\nendstream'
+
+def build(name, *pages):
+    widths = ' '.join('0' if chr(c) in MARKS else '500' for c in range(32, 127))
+    objs = {1: b'<< /Type /Catalog /Pages 2 0 R >>'}
+    objs[3] = ('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 32 /LastChar 126 '
+               '/Widths [%s] /ToUnicode 4 0 R >>' % widths).encode()
+    objs[4] = stream(cmap())
+    kids = []
+    n = 5
+    for content in pages:
+        objs[n] = ('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] '
+                   '/Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>' % (n + 1)).encode()
+        objs[n + 1] = stream(content)
+        kids.append('%d 0 R' % n)
+        n += 2
+    objs[2] = ('<< /Type /Pages /Kids [%s] /Count %d >>' % (' '.join(kids), len(kids))).encode()
+    out = b'%PDF-1.5\n'
+    off = {}
+    for i in range(1, n):
+        off[i] = len(out)
+        out += b'%d 0 obj\n' % i + objs[i] + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % n
+    for i in range(1, n):
+        out += b'%010d 00000 n \n' % off[i]
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (n, x)
+    open(OUT + '/' + name + '.pdf', 'wb').write(out)
+
+def T(x, y, s):
+    return 'BT /F1 10 Tf %g %g Td (%s) Tj ET\n' % (x, y, s)
+
+def H(x, y, s):
+    return T(x, y, ''.join(RTL[c][0] for c in s))
+
+def num(n):
+    return T(300, 40, str(n))
+
+first = T(50, 700, 'we can com-')
+rest = T(50, 700, 'pare the two')
+build('hy_pages', first, rest)
+build('hy_pagenum', first + num(12), rest + num(13))
+build('hy_last', T(50, 700, 'the final com-') + num(12))
+build('hy_upper', T(50, 700, 'see the Jean-') + num(1), T(50, 700, 'Paul book'))
+build('hy_blank', first, '0 0 m 10 10 l S\n', rest)
+build('hy_cols', T(50, 700, 'alpha beta') + T(50, 100, 'we can com-') + T(320, 700, 'pare the two'))
+
+# Visual order: each mark is drawn just before its letter, shifted down (niqqud) or up (tashkeel)
+build('niqqud', H(100, 700, 'AB') + H(104, 699, 'q') + H(100, 688, 'GD') + H(104, 687, 'e'))
+build('tashkeel', H(99, 703, 'a') + H(100, 700, 'KT') + H(99, 691, 'u') + H(100, 688, 'TK'))
+PYH
+
+# Page text only, without the file and page headings, on one line with "|" between lines
+page_text() {
+	"$EXE" -e="$@" 2>/dev/null | python3 -X utf8 -c '
+import sys, re
+t = sys.stdin.buffer.read().decode("utf-8", "replace")
+t = re.split(r"TEXT EXTRACTED FROM PAGE \d+:", t)[1:]
+print("#".join("|".join(l.strip() for l in p.split("\n") if l.strip()) for p in t))'
+}
+
+check_text() {
+	got=$(page_text "$WORK/$2.pdf" $3)
+	[ "$got" = "$4" ] && ok=1 || ok=0
+	result "$1" "$ok" "got: $got"
+}
+
+check_text "Dehyphenation across two pages" hy_pages --dehyphenate=all "we can#compare the two"
+check_text "Dehyphenation across pages with page numbers" hy_pagenum --dehyphenate=all "we can|12#compare the two|13"
+check_text "Dehyphenation keeps the hyphen on the last page" hy_last --dehyphenate=all "the final com-|12"
+check_text "Dehyphenation leaves a page followed by a capital" hy_upper --dehyphenate=all "see the Jean-|1#Paul book"
+check_text "Dehyphenation does not join over an empty page" hy_blank --dehyphenate=all "we can com-##pare the two"
+check_text "Dehyphenation across two columns" hy_cols --dehyphenate=all "alpha beta|we can compare|the two"
+# Vowel marks must not split the line: compare the letters only, then check that no mark is lost.
+# (Without ActualText the position of a shifted mark inside the line is not checked here.)
+check_marks() {
+	got=$(page_text "$WORK/$2.pdf")
+	printf '%s' "$got" | python3 -X utf8 -c '
+import sys, unicodedata
+got = sys.stdin.buffer.read().decode("utf-8")
+want = sys.argv[1].encode("utf-8", "surrogateescape").decode("utf-8")
+letters = "".join(c for c in got if not unicodedata.combining(c))
+sys.exit(0 if letters == want and len(got) - len(letters) == 2 else 1)' "$3" && ok=1 || ok=0
+	result "$1" "$ok" "got: $got"
+}
+
+check_marks "Hebrew niqqud does not split the line" niqqud "$(printf '\327\221\327\220|\327\223\327\222')"
+check_marks "Arabic tashkeel does not split the line" tashkeel "$(printf '\330\252\331\203|\331\203\330\252')"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
