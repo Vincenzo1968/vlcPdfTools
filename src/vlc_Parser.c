@@ -5074,7 +5074,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 			else if (last == i && i > 0 && 0 == dl->nCurrentCIDFontSubtype)
 			{
 				// Two-glyph string where the first glyph is an accented standalone verb/conjunction
-				// (e.g. "è" + "s" in "è stato", "è" + "m" in "è morta") or "a"/"A" before digit/uppercase
+				// (e.g. "e'" + "s" in "e' stato", "e'" + "m" in "e' morta") or "a"/"A" before digit/uppercase
 				// (e.g. "a 14", "A SECONDO"), separated by Tc >= 0.085 * Tfs.
 				wchar_t c0 = ((vlrbtData_t *)nodes[i - 1]->pData)->c;
 				wchar_t c1 = ((vlrbtData_t *)nodes[i]->pData)->c;
@@ -7178,7 +7178,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 	}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(DMYDEBUG_PRINT_ON_SHOW_STRING_OPERATOR)
-	if (pParams->nCurrentPageNum == 2 && pszString != NULL && (wcschr(pszString, L'Ｎ') || wcschr(pszString, L'N') || wcschr(pszString, L'7')))
+	if (pParams->nCurrentPageNum == 2 && pszString != NULL && (wcschr(pszString, (wchar_t)0xFF2E) || wcschr(pszString, L'N') || wcschr(pszString, L'7')))
 	{
 		wprintf(L"\n[NCODE] op=%hs subtype=%d toUni=%d useUtf16Direct=%d lenString=%zu rawBytesLen=%zu\n",
 				szOpName, pParams->nCurrentFontSubtype,
@@ -7691,9 +7691,9 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 #endif
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(DMYDEBUG_PRINT_ON_SHOW_STRING_OPERATOR)
-		if (pParams->nCurrentPageNum == 2 && pszString != NULL && (wcschr(pszString, L'Ｎ') || wcschr(pszString, L'N') || wcschr(pszString, L'7')))
+		if (pParams->nCurrentPageNum == 2 && pszString != NULL && (wcschr(pszString, (wchar_t)0xFF2E) || wcschr(pszString, L'N') || wcschr(pszString, L'7')))
 		{
-			if (pParams->nCurrentPageNum == 2 && (c == L'Ｎ' || c == L'N' || c == L'7' || cEncoding == 0x4E))
+			if (pParams->nCurrentPageNum == 2 && (c == (wchar_t)0xFF2E || c == L'N' || c == L'7' || cEncoding == 0x4E))
 			{
 				wprintf(L"  [CHAR %zu] c=U+%04X cEncoding=U+%04X finalChar=U+%04X bInsert=%d actualTextActive=%d x=%.3f y=%.3f\n",
 						i, (unsigned)c, (unsigned)cEncoding, (unsigned)finalChar,
@@ -8114,7 +8114,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 		while (T_EOF != pParams->myToken.Type)
 		{
-			// If /ActualText is followed by a non-stringa value, do not leave
+			// If /ActualText is followed by a non-string value, do not leave
 			// activates the special mode of the scanner for the next tokens.
 			if (bActualTextValuePending &&
 				pParams->myToken.Type != T_STRING_LITERAL &&
@@ -10339,7 +10339,7 @@ static void ComposeTamilKannadaMatras(Params *pParams)
 		wchar_t c2 = (i + 1 < len) ? pParams->pText[i + 1] : 0;
 		wchar_t composed = 0;
 
-		// Tamil: compone ொ/ோ/ௌ e rimuove eventuale spazio spurio prima della matra se preceduto da consonante Tamil nuda
+		// Tamil: composes U+0BCA/U+0BCB/U+0BCC and removes any spurious space before the matra if preceded by a bare Tamil consonant
 		if (c1 == 0x0BC6 && c2 == 0x0BBE)
 		{
 			composed = 0x0BCA;
@@ -11672,7 +11672,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 					pOut[w++] = pOut[r];
 
-					// A, E, I, O, È are also whole words in Italian ("I presidenti"): never join them, it would be ambiguous.
+					// A, E, I, O, E' (U+00C8) are also whole words in Italian ("I presidenti"): never join them, it would be ambiguous.
 					if (bLineStart && iswupper(pOut[w - 1]) && L'A' != pOut[w - 1] && L'E' != pOut[w - 1] && L'I' != pOut[w - 1] &&
 						L'O' != pOut[w - 1] && 0x00C8 != pOut[w - 1])
 					{
@@ -17155,8 +17155,8 @@ void SaveFontCache(Params *pParams, int objNum)
 	else
 		e->nEncodingArrayType = 0;
 
-	// ZERO-COPY: Let’s use pointers—let’s not copy!
-	// Se il font usa un encoding standard e non ha ToUnicode/sequenze, liberiamo subito i 256 KiB di paCustomizedFont_CharSet
+	// ZERO-COPY: Let's use pointers - let's not copy!
+	// If the font uses a standard encoding and has no ToUnicode/sequences, immediately free the 256 KiB of paCustomizedFont_CharSet
 	if (e->nEncodingArrayType != 0 && e->nToUnicodeStreamObjRef == 0 && pParams->nNonNulLSequences == 0 && pParams->paCustomizedFont_CharSet != NULL)
 	{
 		free(pParams->paCustomizedFont_CharSet);
@@ -29313,7 +29313,7 @@ void set_Symbol(Params *pParams)
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[238] = 0.494; // B 209 -75 445 935;
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[239] = 0.494; // B 209 -85 284 935;
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[241] = 0.329; // angleright; B 21 -198 302 746;
-	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[242] = 0.274; // Β 2­107 291 916;
+	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[242] = 0.274; // Greek capital Beta (U+0392)
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[243] = 0.686; // B 308 -88 675 920
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[244] = 0.686; // integralx; B 308 -88 378 975;
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths[245] = 0.686; // B 11 -87 378 921;

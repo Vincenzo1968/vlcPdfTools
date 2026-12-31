@@ -165,7 +165,7 @@ vlcpdf_Context *VLCPDF_CALL vlcpdf_CreateContext(void)
 	if (NULL == ctx)
 		return NULL;
 
-	// Same initial values ​​as the command-line program (main.c).
+	// Same initial values as the command-line program (main.c).
 	ctx->params.countWordsToSearch = 0;
 	ctx->params.pWordsToSearchArray = NULL;
 	ctx->params.bOptVersionOrHelp = 0;

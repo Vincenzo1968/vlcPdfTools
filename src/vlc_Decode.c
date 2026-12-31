@@ -345,7 +345,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream, size_t EncodedStrea
 
 		*pDecodedStreamSize = EncodedStreamSize + sizeof(unsigned char);
 
-		// calloc: memory is already zeroed out and—for large blocks—obtained via mmap(); pages that are not written to
+		// calloc: memory is already zeroed out and - for large blocks - obtained via mmap(); pages that are not written to
 		// do not occupy actual RAM. The zeroing loop that was used previously accessed every single one of them (55 times the compressed size).
 		pszDecodedStream = (unsigned char *)calloc(1, *pDecodedStreamSize);
 		if (NULL == pszDecodedStream)

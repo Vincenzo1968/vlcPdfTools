@@ -1843,7 +1843,7 @@ ciclo2:
 		}
 		else if (c == '<')
 		{
-			// /ID<...: c' già' il '<' di ID0.
+			// /ID<...: the '<' of ID0 is already present.
 			if (szInput[index] == '<')
 				goto id_error;
 			bID0IsHex = 1;
@@ -2804,7 +2804,7 @@ int ReadHeader(Params *pParams)
 }
 
 // The trailer buffer is treated as a C string; an embedded NUL byte (for example, within
-// a binary string literal for an /ID—which is permitted in PDF) would truncate its content.
+// a binary string literal for an /ID - which is permitted in PDF) would truncate its content.
 // We replace each NUL with the octal escape sequence \000, which represents the same byte
 // within a PDF string literal. This function returns the new buffer (having freed the old one),
 // or NULL (after freeing the old buffer) if there is insufficient memory. *pLen is updated.

@@ -1698,9 +1698,9 @@ void PrintHardwareInfo(void)
 #endif
 #endif
 
-	// I dati sui worker saranno aggiunti quando verrà introdotto il thread pool.
+	// Worker data will be added when the thread pool is introduced.
 	// Non stampiamo il numero di thread attivi a fine main(): a quel punto
-	// eventuali worker sono già stati terminati e uniti.
+	// any workers have already been terminated and joined.
 }
 
 /* ------------------------------------------------------------------------------------------------ */

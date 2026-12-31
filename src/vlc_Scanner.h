@@ -945,7 +945,7 @@ typedef struct tagParams
 	int64_t nTotFilesWithWarnings;
 	int64_t nTotFilesSkippedForPassword;
 
-	// Uscita del testo (callback dell'API pubblica; NULL = non richiesto)
+	// Text output (public API callback; NULL = not requested)
 	vlcpdf_FileStartCallback pfnFileStart;
 	void *pFileStartUser;
 	vlcpdf_MessageCallback pfnMessage;

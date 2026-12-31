@@ -111,7 +111,7 @@ typedef struct tagFilesList
 // or malicious file from causing us to allocate enormous tables.
 #define VLCPDF_MAX_OBJS_TABLE_SIZE 8388608u
 
-// Macro per byte/word (usate da vlc_Scanner.c)
+// Byte/word macros (used by vlc_Scanner.c)
 #define MY_BYTE uint8_t
 #define MY_WORD uint16_t
 #define MY_DWORD uint32_t

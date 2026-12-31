@@ -278,7 +278,7 @@ long GetProcessors(void)
 
 // Recognizes word separators for search purposes.
 // Includes spaces, Latin punctuation, and Unicode punctuation commonly used
-// in the languages ​​we support (Devanagari/Bengali danda, ideographic full stop,
+// in the languages we support (Devanagari/Bengali danda, ideographic full stop,
 // Arabic comma, etc.).
 static int IsWordSeparator(wchar_t c)
 {

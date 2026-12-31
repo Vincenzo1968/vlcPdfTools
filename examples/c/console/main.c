@@ -183,7 +183,7 @@ static int VLCPDF_CALL MyConsolePasswordCallback(void *pUser,
 
 // IMPORTANTE,  ATTENZIONE!!!
 // compilare su Windows con MINGW64, richiede di specificare '-liconv' alla fine, dopo '-lz'
-// altrimenti il linker dà errore.
+// otherwise the linker will report an error.
 
 // ./configure CFLAGS="-DVLCPDFTOOLS_SHOW_TIME=1"
 // make

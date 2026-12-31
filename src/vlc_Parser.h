@@ -65,26 +65,26 @@ typedef enum tagPreParseStates
 /*
 PDF32000 Pag. 118:
 
-• Translations shall be specified as [ 1 0 0 1 t x t y ], where t x and t y shall be the distances to translate the
+* Translations shall be specified as [ 1 0 0 1 t x t y ], where t x and t y shall be the distances to translate the
   origin of the coordinate system in the horizontal and vertical dimensions, respectively.
 
-• Scaling shall be obtained by [ s x 0 0 s y 0 0 ]. This scales the coordinates so that 1 unit in the horizontal
+* Scaling shall be obtained by [ s x 0 0 s y 0 0 ]. This scales the coordinates so that 1 unit in the horizontal
   and vertical dimensions of the new coordinate system is the same size as s x and s y units, respectively, in
   the previous coordinate system.
 
-• Rotations shall be produced by [ cos q sin q -sin q cos q 0 0 ], which has the effect of rotating the
+* Rotations shall be produced by [ cos q sin q -sin q cos q 0 0 ], which has the effect of rotating the
   coordinate system axes by an angle q counter clockwise.
 
-• Skew shall be specified by [ 1 tan a tan b 1 0 0 ], which skews the x axis by an angle a and the y axis by an angle b.
+* Skew shall be specified by [ 1 tan a tan b 1 0 0 ], which skews the x axis by an angle a and the y axis by an angle b.
 
 -------------------------------------------------------------------------------------------------------------------------
 
 The cm operator takes six arguments, representing a matrix to be composed with the
 CTM. Here are the basic transforms:
 
-• Translation by (dx, dy) is specified by 1, 0, 0, 1, dx, dy
-• Scaling by (sx, sy) about (0, 0) is specified by sx, 0, 0, sy, 0, 0
-• Rotating counterclockwise by x radians about (0, 0) is specified by cos x, sin x, -sin x, cos x, 0, 0
+* Translation by (dx, dy) is specified by 1, 0, 0, 1, dx, dy
+* Scaling by (sx, sy) about (0, 0) is specified by sx, 0, 0, sy, 0, 0
+* Rotating counterclockwise by x radians about (0, 0) is specified by cos x, sin x, -sin x, cos x, 0, 0
 */
 
 /*
