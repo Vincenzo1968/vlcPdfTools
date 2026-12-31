@@ -39,8 +39,7 @@ int InitializeUnicodeArray(Params *pParams)
 	pParams->pArrayUnicode = (wchar_t *)malloc(0x10000 * sizeof(wchar_t));
 	if (NULL == pParams->pArrayUnicode)
 	{
-		snprintf(pParams->szError, 4096, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->pArrayUnicode\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->pArrayUnicode\n");
 		return 0;
 	}
 
@@ -48,8 +47,7 @@ int InitializeUnicodeArray(Params *pParams)
 	pParams->sequences = (wchar_t **)calloc(0x10000, sizeof(wchar_t *));
 	if (NULL == pParams->sequences)
 	{
-		snprintf(pParams->szError, 4096, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->sequences\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->sequences\n");
 		free(pParams->pArrayUnicode);
 		pParams->pArrayUnicode = NULL;
 		return 0;
@@ -58,8 +56,7 @@ int InitializeUnicodeArray(Params *pParams)
 	pParams->paCustomizedFont_CharSet = (wchar_t *)malloc(0x10000 * sizeof(wchar_t));
 	if (NULL == pParams->paCustomizedFont_CharSet)
 	{
-		snprintf(pParams->szError, 4096, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->paCustomizedFont_CharSet\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR InitializeUnicodeArray: unable to allocate memory for pParams->paCustomizedFont_CharSet\n");
 
 		free(pParams->pArrayUnicode);
 		pParams->pArrayUnicode = NULL;
@@ -16825,8 +16822,7 @@ int InitializeCharSetHashTable(Params *pParams)
 
 	if (!htInit(&(pParams->myCharSetHashTable), 8191, StringHashFunc, StringCompareFunc))
 	{
-		snprintf(pParams->szError, 4096, "ERROR InitializeCharSetHashTable -> htInit.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR InitializeCharSetHashTable -> htInit.\n");
 		return 0;
 	}
 

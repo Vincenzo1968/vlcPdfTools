@@ -287,53 +287,28 @@ void myEmitMessage(Params *pParams, vlcpdf_MessageLevel level, const char *szMsg
 	free(pCopy);
 }
 
-int myShowErrorMessage(Params *pParams, const char *szMsg, int bPrintToErrorFile)
-{
-	if (NULL != pParams && pParams->bSuppressErrors)
-		return 1;
-
-	if (bPrintToErrorFile)
-	{
-		// Convention: messages that begin with "WARNING" (optionally preceded by spaces or line breaks)
-		// are warnings; all others are errors.
-		const char *pMsg = szMsg;
-		while (*pMsg == '\n' || *pMsg == '\r' || *pMsg == ' ' || *pMsg == '\t')
-			pMsg++;
-
-		if (strncmp(pMsg, "WARNING", 7) == 0)
-		{
-			pParams->nFileWarningCount++;
-			myEmitMessage(pParams, VLCPDF_MSG_WARNING, szMsg);
-		}
-		else
-		{
-			pParams->nFileErrorCount++;
-			myEmitMessage(pParams, VLCPDF_MSG_ERROR, szMsg);
-		}
-	}
-	else
-	{
-		myEmitMessage(pParams, VLCPDF_MSG_INFO, szMsg);
-	}
-
-	return 1;
-}
-
 static void myReportV(Params *pParams, int bWarning, const char *szFormat, va_list args)
 {
-	char szBuf[4096];
+	char szFallback[4096];
+	char *pBuf = (NULL != pParams) ? pParams->szError : szFallback;
+	size_t bufSize = (NULL != pParams) ? sizeof(pParams->szError) : sizeof(szFallback);
 
-	vsnprintf(szBuf, sizeof(szBuf), szFormat, args);
+	vsnprintf(pBuf, bufSize, szFormat, args);
+
+	if (NULL != pParams && pParams->bSuppressErrors)
+		return;
 
 	if (bWarning)
 	{
-		pParams->nFileWarningCount++;
-		myEmitMessage(pParams, VLCPDF_MSG_WARNING, szBuf);
+		if (NULL != pParams)
+			pParams->nFileWarningCount++;
+		myEmitMessage(pParams, VLCPDF_MSG_WARNING, pBuf);
 	}
 	else
 	{
-		pParams->nFileErrorCount++;
-		myEmitMessage(pParams, VLCPDF_MSG_ERROR, szBuf);
+		if (NULL != pParams)
+			pParams->nFileErrorCount++;
+		myEmitMessage(pParams, VLCPDF_MSG_ERROR, pBuf);
 	}
 }
 
@@ -562,13 +537,11 @@ int matchTrailer(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunction
 
 		if (NULL != pszFunctionName)
 		{
-			snprintf(pParams->szError, 1024, "\nFUNCTION match(called by function '%s' -> syntax error: Expected token no. %d, found token no. %d\n", pszFunctionName, ExpectedToken, pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "\nFUNCTION match(called by function '%s' -> syntax error: Expected token no. %d, found token no. %d\n", pszFunctionName, ExpectedToken, pParams->myToken.Type);
 		}
 		else
 		{
-			snprintf(pParams->szError, 1024, "\nFUNCTION match -> syntax error: Expected token no. %d, found token no. %d\n", ExpectedToken, pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "\nFUNCTION match -> syntax error: Expected token no. %d, found token no. %d\n", ExpectedToken, pParams->myToken.Type);
 		}
 	}
 
@@ -709,8 +682,7 @@ int trailerbody(Params *pParams)
 
 	if (pParams->myPdfTrailer.Size <= 0)
 	{
-		snprintf(pParams->szError, 1024, "Error parsing trailerbody: trailer Size value must be > 0 %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing trailerbody: trailer Size value must be > 0 %d\n", pParams->myToken.Type);
 		return 0;
 	}
 
@@ -718,8 +690,7 @@ int trailerbody(Params *pParams)
 	{
 		mynumstacklist_Free(&(pParams->myNumStack));
 
-		snprintf(pParams->szError, 1024, "Error parsing trailerbody: trailer Root value must be > 0 %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing trailerbody: trailer Root value must be > 0 %d\n", pParams->myToken.Type);
 		return 0;
 	}
 
@@ -727,8 +698,7 @@ int trailerbody(Params *pParams)
 	{
 		mynumstacklist_Free(&(pParams->myNumStack));
 
-		snprintf(pParams->szError, 1024, "Error parsing trailerbody: trailer Encrypt value must be > 0 %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing trailerbody: trailer Encrypt value must be > 0 %d\n", pParams->myToken.Type);
 		return 0;
 	}
 
@@ -812,8 +782,7 @@ int trailerobj(Params *pParams)
 
 			if (!matchTrailer(pParams, T_KW_R, "trailerobj"))
 			{
-				snprintf(pParams->szError, 1024, "Error parsing trailerobj: expected T_KW_R, found %d\n", pParams->myToken.Type);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error parsing trailerobj: expected T_KW_R, found %d\n", pParams->myToken.Type);
 				return 0;
 			}
 
@@ -826,8 +795,7 @@ int trailerobj(Params *pParams)
 			{
 				if (iGen < 0)
 				{
-					snprintf(pParams->szError, 1024, "Error parsing trailerobj: Root value shall be an indirect reference\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "Error parsing trailerobj: Root value shall be an indirect reference\n");
 					return 0;
 				}
 
@@ -838,8 +806,7 @@ int trailerobj(Params *pParams)
 			{
 				if (iGen < 0)
 				{
-					snprintf(pParams->szError, 1024, "Error parsing trailerobj: Encrypt value shall be an indirect reference\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "Error parsing trailerobj: Encrypt value shall be an indirect reference\n");
 					return 0;
 				}
 
@@ -850,8 +817,7 @@ int trailerobj(Params *pParams)
 			{
 				if (iGen < 0)
 				{
-					snprintf(pParams->szError, 1024, "Error parsing trailerobj: Size value shall be an indirect reference\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "Error parsing trailerobj: Size value shall be an indirect reference\n");
 					return 0;
 				}
 			}
@@ -869,8 +835,7 @@ int trailerobj(Params *pParams)
 			{
 				if (iGen < 0)
 				{
-					snprintf(pParams->szError, 1024, "Error parsing trailerobj: Prev value shall be an indirect reference\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "Error parsing trailerobj: Prev value shall be an indirect reference\n");
 					return 0;
 				}
 
@@ -937,8 +902,7 @@ int trailerobj(Params *pParams)
 			return 0;
 		break;
 	default:
-		snprintf(pParams->szError, 1024, "Error parsing trailerobj: invalid token: %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing trailerobj: invalid token: %d\n", pParams->myToken.Type);
 		PrintTokenTrailer(&(pParams->myToken), '\0', ' ', 1);
 		return 0;
 		break;
@@ -959,8 +923,7 @@ int trailerarrayobjs(Params *pParams)
 
 		if (pParams->myToken.Type == T_ERROR || pParams->myToken.Type == T_EOF)
 		{
-			snprintf(pParams->szError, 8192, "Error parsing trailerarrayobjs: invalid token: %d\n", pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error parsing trailerarrayobjs: invalid token: %d\n", pParams->myToken.Type);
 			PrintTokenTrailer(&(pParams->myToken), '\0', ' ', 1);
 			return 0;
 		}
@@ -1159,11 +1122,7 @@ int ReadTrailerBody(Params *pParams, unsigned char *szInput, int index)
 
 	if (c != '<')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailerBody 1: expected '<' found '%c'\n", c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN) || defined(MYDEBUG_PRINT_ON_ReadTrailer_FN)
-		myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+		myReportError(pParams, "Error ReadTrailerBody 1: expected '<' found '%c'\n", c);
 		return 0;
 	}
 
@@ -1171,11 +1130,7 @@ int ReadTrailerBody(Params *pParams, unsigned char *szInput, int index)
 
 	if (c != '<')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailerBody 2: expected '<' found '%c'\n", c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN) || defined(MYDEBUG_PRINT_ON_ReadTrailer_FN)
-		myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+		myReportError(pParams, "Error ReadTrailerBody 2: expected '<' found '%c'\n", c);
 		return 0;
 	}
 
@@ -1193,11 +1148,7 @@ ciclo2:
 
 	if (c != '/')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailerBody 3: expected '/' found '%c'\n", c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN) || defined(MYDEBUG_PRINT_ON_ReadTrailer_FN)
-		myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+		myReportError(pParams, "Error ReadTrailerBody 3: expected '/' found '%c'\n", c);
 		return 0;
 	}
 
@@ -1629,11 +1580,7 @@ ciclo2:
 
 	if (c == '\0')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailerBody 4: expected '<' found NULL character -> '\\0'\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-		myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+		myReportError(pParams, "Error ReadTrailerBody 4: expected '<' found NULL character -> '\\0'\n");
 		return 0;
 	}
 
@@ -1649,11 +1596,7 @@ ciclo2:
 
 		if (x <= 0 || x >= 1024)
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 5\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 5\n");
 			return 0;
 		}
 
@@ -1672,11 +1615,7 @@ ciclo2:
 
 		if (x <= 0 || x >= 1024)
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 6\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 6\n");
 			return 0;
 		}
 
@@ -1699,11 +1638,7 @@ ciclo2:
 
 		if (x <= 0 || x >= 1024)
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 7\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 7\n");
 			return 0;
 		}
 
@@ -1719,11 +1654,7 @@ ciclo2:
 
 		if ((c != ' ' && c != '\r' && c != '\n' && c != '\t' && c != '\f' && c != '\b'))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 8: expected space, found '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 8: expected space, found '%c'\n", c);
 			return 0;
 		}
 
@@ -1735,11 +1666,7 @@ ciclo2:
 
 		if (c == '\0')
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 9\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 9\n");
 			return 0;
 		}
 
@@ -1752,11 +1679,7 @@ ciclo2:
 
 		if (x <= 0 || x >= 1024)
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 10\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 10\n");
 			return 0;
 		}
 
@@ -1772,11 +1695,7 @@ ciclo2:
 
 		if ((c != ' ' && c != '\r' && c != '\n' && c != '\t' && c != '\f' && c != '\b'))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 11: expected space, found '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 11: expected space, found '%c'\n", c);
 			return 0;
 		}
 
@@ -1788,22 +1707,14 @@ ciclo2:
 
 		if (c != 'R')
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 12\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 12\n");
 			return 0;
 		}
 
 		c = szInput[index++];
 		if ((c != '/' && c != ' ' && c != '>' && c != '\r' && c != '\n' && c != '\t' && c != '\f' && c != '\b'))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 13: expected '/' or space, found '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 13: expected '/' or space, found '%c'\n", c);
 			return 0;
 		}
 
@@ -1822,11 +1733,7 @@ ciclo2:
 
 		if (x <= 0 || x >= 1024)
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 7 Bis\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 7 Bis\n");
 			return 0;
 		}
 
@@ -1836,11 +1743,7 @@ ciclo2:
 
 		if ((c != ' ' && c != '\r' && c != '\n' && c != '\t' && c != '\f' && c != '\b'))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 8 Bis: expected space, found '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 8 Bis: expected space, found '%c'\n", c);
 			return 0;
 		}
 
@@ -1852,11 +1755,7 @@ ciclo2:
 
 		if (c == '\0')
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 9 Bis\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 9 Bis\n");
 			return 0;
 		}
 
@@ -1869,11 +1768,7 @@ ciclo2:
 
 		if (x <= 0 || x >= 1024)
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 10 Bis\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 10 Bis\n");
 			return 0;
 		}
 
@@ -1883,11 +1778,7 @@ ciclo2:
 
 		if ((c != ' ' && c != '\r' && c != '\n' && c != '\t' && c != '\f' && c != '\b'))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 11 Bis: expected space, found '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 11 Bis: expected space, found '%c'\n", c);
 			return 0;
 		}
 
@@ -1899,22 +1790,14 @@ ciclo2:
 
 		if (c != 'R')
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 12 Bis\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 12 Bis\n");
 			return 0;
 		}
 
 		c = szInput[index++];
 		if ((c != '/' && c != ' ' && c != '>' && c != '\r' && c != '\n' && c != '\t' && c != '\f' && c != '\b'))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailerBody 13 Bis: expected '/' or space, found '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadTrailerBody 13 Bis: expected '/' or space, found '%c'\n", c);
 			return 0;
 		}
 
@@ -2096,8 +1979,7 @@ ciclo2:
 			pParams->myPdfTrailer.pID0Bytes == NULL &&
 			pParams->myPdfTrailer.pID1Bytes == NULL)
 		{
-			snprintf(pParams->szError, sizeof(pParams->szError), "Error ReadTrailerBody: invalid or incomplete /ID array.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadTrailerBody: invalid or incomplete /ID array.\n");
 			return 0;
 		}
 
@@ -2124,8 +2006,7 @@ ciclo2:
 		}
 		else
 		{
-			snprintf(pParams->szError, sizeof(pParams->szError), "Error ReadTrailerBody: malformed /ID array and unexpected end of buffer.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadTrailerBody: malformed /ID array and unexpected end of buffer.\n");
 			return 0;
 		}
 
@@ -2158,11 +2039,7 @@ ciclo3:
 	c = szInput[index++];
 	if (c != '>')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailerBody 16: expected '>', found '%c'\n", c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-		myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+		myReportError(pParams, "Error ReadTrailerBody 16: expected '>', found '%c'\n", c);
 		return 0;
 	}
 
@@ -2170,21 +2047,13 @@ ciclo4:
 
 	if (!bSizeYes)
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailerBody: missing 'Size' entry in the trailer\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-		myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+		myReportError(pParams, "Error ReadTrailerBody: missing 'Size' entry in the trailer\n");
 		return 0;
 	}
 
 	if (0 == pParams->myPdfTrailer.Root.Number && !bRootYes)
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailerBody: missing 'Root' entry in the trailer\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadTrailerBody_FN)
-		myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+		myReportError(pParams, "Error ReadTrailerBody: missing 'Root' entry in the trailer\n");
 		return 0;
 	}
 
@@ -2206,9 +2075,7 @@ int GetLenNextInput(Params *pParams, int startxref, int *len)
 
 	if (fseek(pParams->fp, startxref, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error GetLenNextInput fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-		myShowErrorMessage(pParams, pParams->szError, 0);
+		myReportError(pParams, "Error GetLenNextInput fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2216,9 +2083,7 @@ int GetLenNextInput(Params *pParams, int startxref, int *len)
 	myBlock = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
 	if (!myBlock)
 	{
-		snprintf(pParams->szError, 8192, "Error GetLenNextInput: out of memory.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-		myShowErrorMessage(pParams, pParams->szError, 0);
+		myReportError(pParams, "Error GetLenNextInput: out of memory.\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2322,11 +2187,7 @@ int ReadLastTrailer(Params *pParams, unsigned char *szInput)
 
 			if (x >= 7)
 			{
-				snprintf(pParams->szError, 8192, "Error ReadLastTrailer XRefStream: T_INT_LITERAL too long.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadLastTrailer_FN)
-				myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+				myReportError(pParams, "Error ReadLastTrailer XRefStream: T_INT_LITERAL too long.\n");
 				return 0;
 			}
 
@@ -2336,20 +2197,12 @@ int ReadLastTrailer(Params *pParams, unsigned char *szInput)
 		}
 		else
 		{
-			snprintf(pParams->szError, 8192, "Error ReadLastTrailer: expected 'x' or T_INT_LITERAL. Found instead '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadLastTrailer_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "Error ReadLastTrailer: expected 'x' or T_INT_LITERAL. Found instead '%c'\n", c);
 
 			pszTemp = (char *)szInput + index - 1;
 			pszTemp[index + 144] = '\0';
 
-			snprintf(pParams->szError, 8192, "szInput = <%s>\n", pszTemp);
-			myShowErrorMessage(pParams, pParams->szError, 1);
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ReadLastTrailer_FN)
-			myShowErrorMessage(pParams, pParams->szError, 0);
-#endif
+			myReportError(pParams, "szInput = <%s>\n", pszTemp);
 
 			return 0;
 		}
@@ -2525,9 +2378,7 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 		pParams->myObjsTable = (PdfObjsTableItem **)malloc(sizeof(PdfObjsTableItem *) * pParams->nObjsTableSizeFromPrescanFile);
 		if (!(pParams->myObjsTable))
 		{
-			snprintf(pParams->szError, 8192, "ERROR ReadSubSectionBody: out of memory for the objects table.\n\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
-			myShowErrorMessage(pParams, pParams->szError, 0);
+			myReportError(pParams, "ERROR ReadSubSectionBody: out of memory for the objects table.\n\n");
 			return 0;
 		}
 		for (x = 0; x < pParams->nObjsTableSizeFromPrescanFile; x++)
@@ -2588,9 +2439,7 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 				pParams->myObjsTable[numInit] = (PdfObjsTableItem *)malloc(sizeof(PdfObjsTableItem));
 				if (NULL == pParams->myObjsTable[numInit])
 				{
-					snprintf(pParams->szError, 8192, "ERROR ReadSubSectionBody 0 bis: malloc failed\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
-					myShowErrorMessage(pParams, pParams->szError, 0);
+					myReportError(pParams, "ERROR ReadSubSectionBody 0 bis: malloc failed\n");
 					return 0;
 				}
 			}
@@ -2621,8 +2470,7 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 		{
 			if (numInit != 0)
 			{
-				snprintf(pParams->szError, 8192, "ERROR ReadSubSectionBody 0: INDEX %d OUT OF RANGE [0-%d]\n", numInit, pParams->nObjsTableSizeFromPrescanFile);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR ReadSubSectionBody 0: INDEX %d OUT OF RANGE [0-%d]\n", numInit, pParams->nObjsTableSizeFromPrescanFile);
 				return 0;
 			}
 
@@ -2631,9 +2479,7 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 				pParams->myObjsTable[numInit] = (PdfObjsTableItem *)malloc(sizeof(PdfObjsTableItem));
 				if (NULL == pParams->myObjsTable[numInit])
 				{
-					snprintf(pParams->szError, 8192, "ERROR ReadSubSectionBody 0 tris: malloc failed\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
-					myShowErrorMessage(pParams, pParams->szError, 0);
+					myReportError(pParams, "ERROR ReadSubSectionBody 0 tris: malloc failed\n");
 					return 0;
 				}
 			}
@@ -2664,8 +2510,7 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 			c2 = szInput[(*index)++];
 			if (c2 != '\r' && c2 != '\n')
 			{
-				snprintf(pParams->szError, 8192, "ERROR ReadSubSectionBody 1: c = '%c', c2 = '%c'\n", c, c2);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR ReadSubSectionBody 1: c = '%c', c2 = '%c'\n", c, c2);
 				return 0;
 			}
 			break;
@@ -2673,14 +2518,12 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 			c2 = szInput[(*index)++];
 			if (c2 != '\n')
 			{
-				snprintf(pParams->szError, 8192, "ERROR ReadSubSectionBody 2: c = '%c', c2 = '%c'\n", c, c2);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR ReadSubSectionBody 2: c = '%c', c2 = '%c'\n", c, c2);
 				return 0;
 			}
 			break;
 		default:
-			snprintf(pParams->szError, 8192, "Error ReadSubSectionBody: expected space, found '%c'\n", c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadSubSectionBody: expected space, found '%c'\n", c);
 			return 0;
 			break;
 		}
@@ -2894,18 +2737,14 @@ int ReadHeader(Params *pParams)
 
 	if (fseek(pParams->fp, 0, SEEK_CUR))
 	{
-		snprintf(pParams->szError, 8192, "Error ReadHeader fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-		myShowErrorMessage(pParams, pParams->szError, 0);
+		myReportError(pParams, "Error ReadHeader fseek\n");
 		return 0;
 	}
 
 	bytereads = fread(szTemp, 1, BLOCK_SIZE, pParams->fp);
 	if (bytereads <= 5)
 	{
-		snprintf(pParams->szError, 8192, "Error ReadHeader fred\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-		myShowErrorMessage(pParams, pParams->szError, 0);
+		myReportError(pParams, "Error ReadHeader fred\n");
 		return 0;
 	}
 
@@ -2928,36 +2767,31 @@ int ReadHeader(Params *pParams)
 
 	if (pParams->szPdfHeader[0] != '%')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadHeader invalid file format\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadHeader invalid file format\n");
 		return 0;
 	}
 
 	if (pParams->szPdfHeader[1] != 'P')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadHeader invalid file format\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadHeader invalid file format\n");
 		return 0;
 	}
 
 	if (pParams->szPdfHeader[2] != 'D')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadHeader invalid file format\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadHeader invalid file format\n");
 		return 0;
 	}
 
 	if (pParams->szPdfHeader[3] != 'F')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadHeader invalid file format\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadHeader invalid file format\n");
 		return 0;
 	}
 
 	if (pParams->szPdfHeader[4] != '-')
 	{
-		snprintf(pParams->szError, 8192, "Error ReadHeader invalid file format\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadHeader invalid file format\n");
 		return 0;
 	}
 
@@ -3063,8 +2897,7 @@ int ReadTrailer(Params *pParams)
 			wprintf(L"Error ReadTrailer: fseek 1\n");
 #endif
 
-			snprintf(pParams->szError, 8192, "Error ReadTrailer: fseek 1\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadTrailer: fseek 1\n");
 			return 0;
 		}
 	}
@@ -3076,8 +2909,7 @@ int ReadTrailer(Params *pParams)
 			wprintf(L"Error ReadTrailer: fseek 2\n");
 #endif
 
-			snprintf(pParams->szError, 8192, "Error ReadTrailer: fseek 2\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadTrailer: fseek 2\n");
 			return 0;
 		}
 	}
@@ -3085,9 +2917,7 @@ int ReadTrailer(Params *pParams)
 	bytereads = fread(szTemp, 1, BLOCK_SIZE, pParams->fp);
 	if (bytereads <= 5)
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailer: fread 1\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
-		myShowErrorMessage(pParams, pParams->szError, 0);
+		myReportError(pParams, "Error ReadTrailer: fread 1\n");
 		return 0;
 	}
 
@@ -3181,8 +3011,7 @@ int ReadTrailer(Params *pParams)
 		wprintf(L"Error ReadTrailer: missing offset for xref.\n");
 #endif
 
-		snprintf(pParams->szError, 8192, "Error ReadTrailer: missing offset for xref.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadTrailer: missing offset for xref.\n");
 		return 0;
 	}
 
@@ -3191,8 +3020,7 @@ int ReadTrailer(Params *pParams)
 
 	if (fseek(pParams->fp, byteOffsetXRef, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailer: fseek byteOffsetXRef\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadTrailer: fseek byteOffsetXRef\n");
 		return 0;
 	}
 
@@ -3200,8 +3028,7 @@ int ReadTrailer(Params *pParams)
 	peekReads = (int)fread(szPeek, 1, sizeof(szPeek) - 1, pParams->fp);
 	if (peekReads <= 0)
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailer: fread peek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadTrailer: fread peek\n");
 		return 0;
 	}
 	szPeek[peekReads] = '\0';
@@ -3243,8 +3070,7 @@ int ReadTrailer(Params *pParams)
 		wprintf(L"Error ReadTrailer: out of memory.\n");
 #endif
 
-		snprintf(pParams->szError, 8192, "Error ReadTrailer: out of memory.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadTrailer: out of memory.\n");
 		return 0;
 	}
 
@@ -3255,8 +3081,7 @@ int ReadTrailer(Params *pParams)
 	szInput = EscapeNulBytesInTrailerBuffer(szInput, &bytereads);
 	if (NULL == szInput)
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailer: out of memory.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadTrailer: out of memory.\n");
 		return 0;
 	}
 
@@ -3359,23 +3184,20 @@ int ReadTrailer(Params *pParams)
 		free(szInput);
 		if (!GetLenNextInput(pParams, pParams->myPdfTrailer.Prev, &dimInput))
 		{
-			snprintf(pParams->szError, 8192, "Error GetLenNextInput\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error GetLenNextInput\n");
 			return 0;
 		}
 
 		szInput = (unsigned char *)malloc(sizeof(unsigned char) * (dimInput) + 1);
 		if (!szInput)
 		{
-			snprintf(pParams->szError, 8192, "GetLenNextInput error ReadTrailer: out of memory.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "GetLenNextInput error ReadTrailer: out of memory.\n");
 			return 0;
 		}
 
 		if (fseek(pParams->fp, pParams->myPdfTrailer.Prev, SEEK_SET))
 		{
-			snprintf(pParams->szError, 8192, "GetLenNextInput: Error fseek 3\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "GetLenNextInput: Error fseek 3\n");
 			free(szInput);
 			return 0;
 		}
@@ -3386,8 +3208,7 @@ int ReadTrailer(Params *pParams)
 		szInput = EscapeNulBytesInTrailerBuffer(szInput, &bytereads);
 		if (NULL == szInput)
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailer: out of memory.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadTrailer: out of memory.\n");
 			return 0;
 		}
 
@@ -4041,8 +3862,7 @@ void IgnoreStreamChars(Params *pParams)
 		{
 			if (fseek(pParams->fp, -BLOCK_SIZE, SEEK_CUR))
 			{
-				snprintf(pParams->szError, 8192, "Error IgnoreStreamChars fseek 1\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error IgnoreStreamChars fseek 1\n");
 				return;
 			}
 		}
@@ -4050,8 +3870,7 @@ void IgnoreStreamChars(Params *pParams)
 		{
 			if (fseek(pParams->fp, 0, SEEK_SET))
 			{
-				snprintf(pParams->szError, 8192, "Error IgnoreStreamChars fseek 2\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error IgnoreStreamChars fseek 2\n");
 				return;
 			}
 		}
@@ -4089,8 +3908,7 @@ unsigned char ReadNextChar(Params *pParams)
 		{
 			if (fseek(pParams->fp, -BLOCK_SIZE, SEEK_CUR))
 			{
-				snprintf(pParams->szError, 8192, "Error ReadNextChar fseek 1\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error ReadNextChar fseek 1\n");
 				return 0;
 			}
 		}
@@ -4098,8 +3916,7 @@ unsigned char ReadNextChar(Params *pParams)
 		{
 			if (fseek(pParams->fp, 0, SEEK_SET))
 			{
-				snprintf(pParams->szError, 8192, "Error ReadNextChar fseek 2\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error ReadNextChar fseek 2\n");
 				return 0;
 			}
 		}
@@ -4337,8 +4154,7 @@ void GetNextToken(Params *pParams)
 					if (!(pParams->bStreamState))
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextToken: found single '>'\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextToken: found single '>'\n");
 						return;
 					}
 				}
@@ -4405,8 +4221,7 @@ void GetNextToken(Params *pParams)
 													if (c != '\n')
 													{
 														pParams->myToken.Type = T_ERROR;
-														snprintf(pParams->szError, 8192, "Error GetNextToken: the 'stream' keyword must be followed by '\\r\\n' or '\\n'. Found instead '%c'(hex = <%2X>)\n", c, c);
-														myShowErrorMessage(pParams, pParams->szError, 1);
+														myReportError(pParams, "Error GetNextToken: the 'stream' keyword must be followed by '\\r\\n' or '\\n'. Found instead '%c'(hex = <%2X>)\n", c, c);
 														return;
 													}
 
@@ -4475,16 +4290,14 @@ void GetNextToken(Params *pParams)
 						if (c != '\n')
 						{
 							pParams->myToken.Type = T_ERROR;
-							snprintf(pParams->szError, 8192, "Error GetNextToken: the 'stream' keyword must be followed by '\\r\\n' or '\\n'. Found instead '\\r'\n");
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "Error GetNextToken: the 'stream' keyword must be followed by '\\r\\n' or '\\n'. Found instead '\\r'\n");
 							return;
 						}
 					}
 					else if (c != '\n')
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextToken: the 'stream' keyword must be followed by '\\r\\n' or '\\n'. Found instead '%c'\n", c);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextToken: the 'stream' keyword must be followed by '\\r\\n' or '\\n'. Found instead '%c'\n", c);
 						return;
 					}
 
@@ -5309,8 +5122,7 @@ void GetNextToken(Params *pParams)
 			else
 			{
 				pParams->myToken.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextToken: wrong hexadecimal number.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextToken: wrong hexadecimal number.\n");
 				return;
 			}
 			break;
@@ -5324,8 +5136,7 @@ void GetNextToken(Params *pParams)
 			else
 			{
 				pParams->myToken.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextToken: wrong hexadecimal number.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextToken: wrong hexadecimal number.\n");
 				return;
 			}
 			break;
@@ -5836,8 +5647,7 @@ void GetNextToken(Params *pParams)
 					else
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextToken: wrong octal number.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextToken: wrong octal number.\n");
 						return;
 					}
 				}
@@ -5874,8 +5684,7 @@ void GetNextToken(Params *pParams)
 					else
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextToken: wrong octal number.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextToken: wrong octal number.\n");
 						return;
 					}
 				}
@@ -5914,8 +5723,7 @@ void GetNextToken(Params *pParams)
 					else
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextToken: wrong octal number.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextToken: wrong octal number.\n");
 						return;
 					}
 				}
@@ -6171,8 +5979,7 @@ void GetNextToken(Params *pParams)
 				pParams->pUtf8String[0] = L'\0';
 
 				pParams->myToken.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextToken: wrong hexadecimal number. Invalid character -> decimal code = %u\n", (unsigned int)c);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextToken: wrong hexadecimal number. Invalid character -> decimal code = %u\n", (unsigned int)c);
 
 				c = pParams->pReadNextChar(pParams);
 
@@ -6192,8 +5999,7 @@ void GetNextToken(Params *pParams)
 		if (k > MAX_STRING_LENTGTH_IN_CONTENT_STREAM)
 		{
 			pParams->myToken.Type = T_ERROR;
-			snprintf(pParams->szError, 8192, "Error GetNextToken: lexeme too long(> %d bytes)\n", MAX_STRING_LENTGTH_IN_CONTENT_STREAM);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error GetNextToken: lexeme too long(> %d bytes)\n", MAX_STRING_LENTGTH_IN_CONTENT_STREAM);
 			return;
 		}
 	}
@@ -6597,8 +6403,7 @@ void GetNextTokenLengthObj(Params *pParams)
 				if (DELIM_SPACECHAR != nDelimChar)
 				{
 					pParams->myTokenLengthObj.Type = T_ERROR;
-					snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_INT_LITERAL\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "Error GetNextTokenLengthObj: expected T_INT_LITERAL\n");
 					return;
 				}
 
@@ -6619,8 +6424,7 @@ void GetNextTokenLengthObj(Params *pParams)
 			else
 			{
 				pParams->myTokenLengthObj.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_KW_OBJ\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenLengthObj: expected T_KW_OBJ\n");
 				return;
 			}
 			break;
@@ -6636,8 +6440,7 @@ void GetNextTokenLengthObj(Params *pParams)
 			else
 			{
 				pParams->myTokenLengthObj.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_KW_OBJ\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenLengthObj: expected T_KW_OBJ\n");
 				return;
 			}
 			break;
@@ -6649,8 +6452,7 @@ void GetNextTokenLengthObj(Params *pParams)
 			else
 			{
 				pParams->myTokenLengthObj.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
 				return;
 			}
 			break;
@@ -6662,8 +6464,7 @@ void GetNextTokenLengthObj(Params *pParams)
 			else
 			{
 				pParams->myTokenLengthObj.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
 				return;
 			}
 			break;
@@ -6675,8 +6476,7 @@ void GetNextTokenLengthObj(Params *pParams)
 			else
 			{
 				pParams->myTokenLengthObj.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
 				return;
 			}
 			break;
@@ -6688,8 +6488,7 @@ void GetNextTokenLengthObj(Params *pParams)
 			else
 			{
 				pParams->myTokenLengthObj.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
 				return;
 			}
 			break;
@@ -6705,8 +6504,7 @@ void GetNextTokenLengthObj(Params *pParams)
 			else
 			{
 				pParams->myTokenLengthObj.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenLengthObj: expected T_KW_ENDOBJ\n");
 				return;
 			}
 			break;
@@ -6721,8 +6519,7 @@ void GetNextTokenLengthObj(Params *pParams)
 		if (k >= 4096)
 		{
 			pParams->myTokenLengthObj.Type = T_ERROR;
-			snprintf(pParams->szError, 8192, "Error GetNextTokenLength: lexeme too long(> %d bytes)\n", MAX_STRING_LENTGTH_IN_CONTENT_STREAM);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error GetNextTokenLength: lexeme too long(> %d bytes)\n", MAX_STRING_LENTGTH_IN_CONTENT_STREAM);
 			return;
 		}
 	} // END -> While ( 1 )
@@ -7174,8 +6971,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 			else
 			{
 				pParams->myToken.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenFromToUnicodeStream: wrong hexadecimal number.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenFromToUnicodeStream: wrong hexadecimal number.\n");
 				return;
 			}
 			break;
@@ -7189,8 +6985,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 			else
 			{
 				pParams->myToken.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenFromToUnicodeStream: wrong hexadecimal number.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenFromToUnicodeStream: wrong hexadecimal number.\n");
 				return;
 			}
 			break;
@@ -7341,8 +7136,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 					else
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextTokenFromToUnicodeStream: wrong octal number.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextTokenFromToUnicodeStream: wrong octal number.\n");
 						return;
 					}
 				}
@@ -7370,8 +7164,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 					else
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextTokenFromToUnicodeStream: wrong octal number.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextTokenFromToUnicodeStream: wrong octal number.\n");
 						return;
 					}
 				}
@@ -7399,8 +7192,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 					else
 					{
 						pParams->myToken.Type = T_ERROR;
-						snprintf(pParams->szError, 8192, "Error GetNextTokenFromToUnicodeStream: wrong octal number.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error GetNextTokenFromToUnicodeStream: wrong octal number.\n");
 						return;
 					}
 				}
@@ -7592,8 +7384,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 				pParams->pUtf8String[0] = L'\0';
 
 				pParams->myToken.Type = T_ERROR;
-				snprintf(pParams->szError, 8192, "Error GetNextTokenFromToUnicodeStream: wrong hexadecimal number. Invalid character -> decimal code = %u\n", (unsigned int)c);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error GetNextTokenFromToUnicodeStream: wrong hexadecimal number. Invalid character -> decimal code = %u\n", (unsigned int)c);
 
 				c = ReadNextCharFromToUnicodeStream(pParams);
 
@@ -7611,8 +7402,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 		if (k > MAX_STRING_LENTGTH_IN_CONTENT_STREAM)
 		{
 			pParams->myToken.Type = T_ERROR;
-			snprintf(pParams->szError, 8192, "Error GetNextTokenFromToUnicodeStream: lexeme too long(> %d bytes)\n", MAX_STRING_LENTGTH_IN_CONTENT_STREAM);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error GetNextTokenFromToUnicodeStream: lexeme too long(> %d bytes)\n", MAX_STRING_LENTGTH_IN_CONTENT_STREAM);
 			return;
 		}
 	}

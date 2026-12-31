@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #ifndef MY_INIT__PREDEFINED_CMAP_HASHTABLE_INCLUDED
 #define MY_INIT__PREDEFINED_CMAP_HASHTABLE_INCLUDED
@@ -31,7 +32,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define END_C_DECLS
 #endif //
 
-// #includes "scanner. h"
+// #include "scanner. h"
 
 BEGIN_C_DECLS
 

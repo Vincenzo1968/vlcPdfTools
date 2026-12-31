@@ -287,7 +287,7 @@ static int QdfPreparePageSubset(Params *pParams, uint32_t maxObj, QdfSubsetState
 	uint32_t rootObj = (pParams->myPdfTrailer.Root.Number > 0) ? (uint32_t)pParams->myPdfTrailer.Root.Number : 0;
 	unsigned char *cb = NULL; size_t cl = 0, vs = 0, ve = 0;
 	if (!rootObj || !QdfLoadObjectBytes(pParams, rootObj, &cb, &cl) || !QdfFindDictKey(cb, cl, "Pages", &vs, &ve) || !QdfParseIndirectRef(cb, vs, ve, &st->rootPagesObj) || !st->rootPagesObj || st->rootPagesObj >= maxObj) {
-		free(cb); snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: cannot resolve /Pages root.\\n"); myShowErrorMessage(pParams, pParams->szError, 1); return 0;
+		free(cb); myReportError(pParams, "ERROR ExportPdfToQdf: cannot resolve /Pages root.\\n"); return 0;
 	}
 	free(cb);
 	uint32_t *allObjs = NULL, tot = 0, cap = 0; QdfInheritedPageAttrs *allA = NULL, emp = {0};
@@ -295,7 +295,7 @@ static int QdfPreparePageSubset(Params *pParams, uint32_t maxObj, QdfSubsetState
 	if (!vis || !QdfCollectPages(pParams, st->rootPagesObj, &emp, &allObjs, &allA, &tot, &cap, vis)) {
 		free(vis); for (uint32_t k = 0; k < tot; k++) { QdfFreeInheritedAttrs(&allA[k]); }
 		free(allObjs); free(allA);
-		snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: cannot traverse /Pages tree.\\n"); myShowErrorMessage(pParams, pParams->szError, 1); return 0;
+		myReportError(pParams, "ERROR ExportPdfToQdf: cannot traverse /Pages tree.\\n"); return 0;
 	}
 	free(vis);
 	uint32_t fP = (pParams->fromPage > 0) ? (uint32_t)pParams->fromPage : 1;
@@ -303,7 +303,7 @@ static int QdfPreparePageSubset(Params *pParams, uint32_t maxObj, QdfSubsetState
 	if (tot == 0 || fP > tot || fP > lP) {
 		for (uint32_t k = 0; k < tot; k++) { QdfFreeInheritedAttrs(&allA[k]); }
 		free(allObjs); free(allA);
-		snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: page range %u..%u out of bounds (%u pages).\\n", fP, lP, tot); myShowErrorMessage(pParams, pParams->szError, 1); return 0;
+		myReportError(pParams, "ERROR ExportPdfToQdf: page range %u..%u out of bounds (%u pages).\\n", fP, lP, tot); return 0;
 	}
 	st->selPageCount = lP - fP + 1; st->selPageObjs = (uint32_t *)malloc(sizeof(uint32_t) * st->selPageCount);
 	st->pReachable = (unsigned char *)calloc(maxObj + 1, 1); st->pPageIsSelected = (unsigned char *)calloc(maxObj + 1, 1);

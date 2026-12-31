@@ -1098,11 +1098,8 @@ void SetOnUserPasswordCallback(Params *pParams, OnUserPasswordCallback callback,
 
 // Library messages: single exit point (message callback; if no callback is provided, messages are discarded).
 //   myEmitMessage:      sends the message to the callback without counting it.
-//   myShowErrorMessage: classifies the message (prefix "WARNING" = warning; otherwise, error), updates file counters, and sends it.
-//                       bPrintToErrorFile = 0 (used only in debug statements): sends as an informational message without counting it.
-//   myReportError / myReportWarning: same as myShowErrorMessage, but with printf-style formatting.
+//   myReportError / myReportWarning: classifies as error or warning, updates file counters, and sends with printf-style formatting.
 void myEmitMessage(Params *pParams, vlcpdf_MessageLevel level, const char *szMsg);
-int myShowErrorMessage(Params *pParams, const char *szMsg, int bPrintToErrorFile);
 #if defined(__GNUC__)
 void myReportError(Params *pParams, const char *szFormat, ...) __attribute__((format(printf, 2, 3)));
 void myReportWarning(Params *pParams, const char *szFormat, ...) __attribute__((format(printf, 2, 3)));

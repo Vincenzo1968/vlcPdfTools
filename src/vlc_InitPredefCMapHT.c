@@ -28,8 +28,11 @@ int InitCMapHT(Params *pParams)
 	int retValue = 1;
 	if (!genhtInit(&(pParams->myCMapHT), GENHT_SIZE, GenStringHashFunc, GenStringCompareFunc))
 	{
-		wprintf(L"\nERROR InitCMapHT: genhtInit FAILED.\n");
+		// wprintf(L"\nERROR InitCMapHT: genhtInit FAILED.\n");
+		myReportError(pParams, "ERROR InitCMapHT: genhtInit FAILED.\n");
+
 		retValue = 0;
+
 		goto uscita;
 	}
 
@@ -329,7 +332,8 @@ int CMapHT_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -351,7 +355,8 @@ int CMapHT_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -375,7 +380,8 @@ int CMapHT_UniCNS_UTF16_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniCNS_UTF16_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniCNS_UTF16_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniCNS_UTF16_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -397,7 +403,8 @@ int CMapHT_UniCNS_UTF16_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniCNS_UTF16_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniCNS_UTF16_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniCNS_UTF16_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -421,7 +428,8 @@ int CMapHT_GB_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GB_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GB_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GB_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -443,7 +451,8 @@ int CMapHT_GB_EUC_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GB_EUC_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GB_EUC_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GB_EUC_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -467,7 +476,8 @@ int CMapHT_UniCNS_UCS2_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniCNS_UCS2_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniCNS_UCS2_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniCNS_UCS2_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -488,7 +498,8 @@ int CMapHT_UniCNS_UCS2_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniCNS_UCS2_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniCNS_UCS2_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniCNS_UCS2_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -512,7 +523,8 @@ int CMapHT_UniGB_UCS2_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniGB_UCS2_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniGB_UCS2_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniGB_UCS2_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -533,7 +545,8 @@ int CMapHT_UniGB_UCS2_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniGB_UCS2_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniGB_UCS2_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniGB_UCS2_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -557,7 +570,8 @@ int CMapHT_GBK2K_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBK2K_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBK2K_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBK2K_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -579,7 +593,8 @@ int CMapHT_GBK2K_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBK2K_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBK2K_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBK2K_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -603,7 +618,8 @@ int CMapHT_GBpc_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBpc_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBpc_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBpc_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -625,7 +641,8 @@ int CMapHT_GBpc_EUC_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBpc_EUC_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBpc_EUC_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBpc_EUC_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -649,7 +666,8 @@ int CMapHT_UniKS_UTF16_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniKS_UTF16_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniKS_UTF16_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniKS_UTF16_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -671,7 +689,8 @@ int CMapHT_UniKS_UTF16_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniKS_UTF16_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniKS_UTF16_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniKS_UTF16_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -695,7 +714,8 @@ int CMapHT_90pv_RKSJ_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_90pv_RKSJ_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_90pv_RKSJ_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_90pv_RKSJ_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -717,7 +737,8 @@ int CMapHT_83pv_RKSJ_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_83pv_RKSJ_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_83pv_RKSJ_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_83pv_RKSJ_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -739,7 +760,8 @@ int CMapHT_GBKp_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBKp_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBKp_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBKp_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -761,7 +783,8 @@ int CMapHT_GBKp_EUC_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBKp_EUC_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBKp_EUC_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBKp_EUC_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -785,7 +808,8 @@ int CMapHT_Add_RKSJ_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_Add_RKSJ_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_Add_RKSJ_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_Add_RKSJ_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -807,7 +831,8 @@ int CMapHT_Add_RKSJ_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_Add_RKSJ_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_Add_RKSJ_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_Add_RKSJ_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -831,7 +856,8 @@ int CMapHT_ETen_B5_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_ETen_B5_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_ETen_B5_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_ETen_B5_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -853,7 +879,8 @@ int CMapHT_ETen_B5_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_ETen_B5_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_ETen_B5_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_ETen_B5_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -877,7 +904,8 @@ int CMapHT_Ext_RKSJ_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_Ext_RKSJ_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_Ext_RKSJ_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_Ext_RKSJ_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -899,7 +927,8 @@ int CMapHT_Ext_RKSJ_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_Ext_RKSJ_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_Ext_RKSJ_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_Ext_RKSJ_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -923,7 +952,8 @@ int CMapHT_UniJIS_UTF16_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniJIS_UTF16_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniJIS_UTF16_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniJIS_UTF16_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -945,7 +975,8 @@ int CMapHT_UniJIS_UTF16_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniJIS_UTF16_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniJIS_UTF16_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniJIS_UTF16_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -969,7 +1000,8 @@ int CMapHT_UniKS_UCS2_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniKS_UCS2_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniKS_UCS2_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniKS_UCS2_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -991,7 +1023,8 @@ int CMapHT_UniKS_UCS2_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniKS_UCS2_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniKS_UCS2_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniKS_UCS2_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1015,7 +1048,8 @@ int CMapHT_UniJIS_UCS2_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniJIS_UCS2_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniJIS_UCS2_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniJIS_UCS2_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1039,7 +1073,8 @@ int CMapHT_B5pc_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_B5pc_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_B5pc_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_B5pc_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1061,7 +1096,8 @@ int CMapHT_B5pc_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_B5pc_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_B5pc_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_B5pc_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1085,7 +1121,8 @@ int CMapHT_UniJIS_UCS2_HW_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniJIS_UCS2_HW_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniJIS_UCS2_HW_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniJIS_UCS2_HW_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1107,7 +1144,8 @@ int CMapHT_UniJIS_UCS2_HW_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniJIS_UCS2_HW_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniJIS_UCS2_HW_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniJIS_UCS2_HW_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1131,7 +1169,8 @@ int CMapHT_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1153,7 +1192,8 @@ int CMapHT_EUC_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_EUC_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_EUC_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_EUC_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1177,7 +1217,8 @@ int CMapHT_90ms_RKSJ_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_90ms_RKSJ_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_90ms_RKSJ_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_90ms_RKSJ_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1199,7 +1240,8 @@ int CMapHT_90ms_RKSJ_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_90ms_RKSJ_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_90ms_RKSJ_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_90ms_RKSJ_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1223,7 +1265,8 @@ int CMapHT_KSC_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_KSC_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_KSC_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_KSC_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1245,7 +1288,8 @@ int CMapHT_KSC_EUC_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_KSC_EUC_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_KSC_EUC_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_KSC_EUC_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1269,7 +1313,8 @@ int CMapHT_90msp_RKSJ_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_90msp_RKSJ_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_90msp_RKSJ_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_90msp_RKSJ_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1291,7 +1336,8 @@ int CMapHT_90msp_RKSJ_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_90msp_RKSJ_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_90msp_RKSJ_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_90msp_RKSJ_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1315,7 +1361,8 @@ int CMapHT_KSCpc_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_KSCpc_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_KSCpc_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_KSCpc_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1337,7 +1384,8 @@ int CMapHT_ETenms_B5_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_ETenms_B5_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_ETenms_B5_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_ETenms_B5_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1359,7 +1407,8 @@ int CMapHT_ETenms_B5_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_ETenms_B5_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_ETenms_B5_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_ETenms_B5_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1383,7 +1432,8 @@ int CMapHT_HKscs_B5_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_HKscs_B5_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_HKscs_B5_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_HKscs_B5_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1405,7 +1455,8 @@ int CMapHT_HKscs_B5_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_HKscs_B5_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_HKscs_B5_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_HKscs_B5_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1429,7 +1480,8 @@ int CMapHT_CNS_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_CNS_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_CNS_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_CNS_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1451,7 +1503,8 @@ int CMapHT_CNS_EUC_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_CNS_EUC_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_CNS_EUC_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_CNS_EUC_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1475,7 +1528,8 @@ int CMapHT_UniGB_UTF16_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniGB_UTF16_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniGB_UTF16_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniGB_UTF16_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1497,7 +1551,8 @@ int CMapHT_UniGB_UTF16_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_UniGB_UTF16_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_UniGB_UTF16_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_UniGB_UTF16_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1521,7 +1576,8 @@ int CMapHT_KSCms_UHC_HW_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_KSCms_UHC_HW_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_KSCms_UHC_HW_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_KSCms_UHC_HW_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1543,7 +1599,8 @@ int CMapHT_KSCms_UHC_HW_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_KSCms_UHC_HW_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_KSCms_UHC_HW_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_KSCms_UHC_HW_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1567,7 +1624,8 @@ int CMapHT_GBK_EUC_H(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBK_EUC_H: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBK_EUC_H: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBK_EUC_H: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -1589,7 +1647,8 @@ int CMapHT_GBK_EUC_V(Params *pParams)
 	myData.pszDecodedStream = (unsigned char *)malloc(myData.DecodedStreamSize + sizeof(unsigned char));
 	if (NULL == myData.pszDecodedStream)
 	{
-		wprintf(L"\n\nError CMapHT_GBK_EUC_V: unable to allocate memory.\n\n");
+		// wprintf(L"\n\nError CMapHT_GBK_EUC_V: unable to allocate memory.\n\n");
+		myReportError(pParams, "\n\nError CMapHT_GBK_EUC_V: unable to allocate memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}

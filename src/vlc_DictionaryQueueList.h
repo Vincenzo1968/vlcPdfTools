@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #ifndef MYDICTIONARYQUEUELIST_INCLUDED
 #define MYDICTIONARYQUEUELIST_INCLUDED
@@ -78,7 +79,7 @@ int mydictionaryqueuelist_SetUserDataParams(MyDictionaryQueueList_t *p, int bFre
 void mydictionaryqueuelist_Free(MyDictionaryQueueList_t *p);
 int mydictionaryqueuelist_IsEmpty(MyDictionaryQueueList_t *p);
 MyDictionaryQueueItem_t *mydictionaryqueuelist_NewNode(MyData_t *pDataItem);
-int mydictionaryqueuelist_Enqueue(MyDictionaryQueueList_t *p, /*cons*/ MyData_t *pDataItem);
+int mydictionaryqueuelist_Enqueue(MyDictionaryQueueList_t *p, MyData_t *pDataItem);
 int mydictionaryqueuelist_Dequeue(MyDictionaryQueueList_t *p, MyData_t *pDataItem);
 int mydictionaryqueuelist_Peek(MyDictionaryQueueList_t *p, MyData_t *pDataItem);
 

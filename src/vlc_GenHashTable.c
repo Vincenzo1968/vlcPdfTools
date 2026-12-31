@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #define _FILE_OFFSET_BITS 64
 
@@ -120,12 +121,14 @@ int genhtFind(GenHashTable_t *p, const void *pKey, uint32_t keysize, void **pDat
 
 	if (NULL == p)
 	{
-		wprintf(L"\n\n\tERROR genhtFind: p IS NULL!!!\n\n");
+
 		return -2;
 	}
 
 	if (NULL == p->HashFunc)
-		wprintf(L"\n\n\tERROR genhtFind: p->HashFunc IS NULL!!! -> KEY = <%s>\n\n", (char *)pKey);
+	{
+		// wprintf(L"\n\n\tERROR genhtFind: p->HashFunc IS NULL!!! -> KEY = <%s>\n\n", (char *)pKey);
+	}
 
 	index = p->HashFunc(p, pKey, keysize);
 
@@ -288,7 +291,6 @@ int genhtInsert(GenHashTable_t *p, const void *pKey, uint32_t keysize, const voi
 		}
 		if (t->next == NULL)
 		{
-			// wprintf(L"\nINDICE UATH MORE A VOLTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA -> %d\n", index);
 			t->next = genhtNewNode(pKey, keysize, pData, datasize);
 			return index;
 		}

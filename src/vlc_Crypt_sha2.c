@@ -1,22 +1,24 @@
-// Copyright (C) 2026 Vincenzo Lo Cicero
-//
-// Author: Vincenzo Lo Cicero.
-// e-mail: vincenzolocicero68@gmail.com
-//
-// This file is part of vlcpdftools.
-//
-// vlcpdftools is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
-//
-// vlcpdftools is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty
-// MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
-// GNU General Public License for details.
-//
-// You should have received a copy of the GNU General Public License
-// along with vlcpdftools. If not, see <http://gnu.org>.
+/*
+Copyright (C) 2026 Vincenzo Lo Cicero
+
+Author: Vincenzo Lo Cicero.
+e-mail: vincenzolocicero68@gmail.com
+
+This file is part of vlcpdftools.
+
+vlcpdftools is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+vlcpdftools is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty
+MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
+GNU General Public License for details.
+
+You should have received a copy of the GNU General Public License
+along with vlcpdftools. If not, see <http://gnu.org>.
+*/
 
 #include "vlc_Crypt_sha2.h"
 #include <string.h>
@@ -148,6 +150,7 @@ int my_sha256_init(my_sha256_ctx_t *ctx)
 	ctx->state[5] = 0x9b05688cU;
 	ctx->state[6] = 0x1f83d9abU;
 	ctx->state[7] = 0x5be0cd19U;
+
 	return 1;
 }
 
@@ -227,6 +230,7 @@ int my_sha256_final(my_sha256_ctx_t *ctx, uint8_t digest[MY_SHA256_DIGEST_SIZE])
 	}
 
 	my_sha256_reset(ctx);
+
 	return 1;
 }
 
@@ -294,6 +298,7 @@ static void store_be64(uint8_t *p, uint64_t v)
 static void sha512_transform(uint64_t state[8], const uint8_t block[128])
 {
 	uint64_t w[80];
+
 	for (size_t i = 0; i < 16U; ++i)
 	{
 		w[i] = load_be64(block + i * 8U);
@@ -382,6 +387,7 @@ int my_sha512_init(my_sha512_ctx_t *ctx)
 	ctx->state[6] = 0x1f83d9abfb41bd6bULL;
 	ctx->state[7] = 0x5be0cd19137e2179ULL;
 	ctx->digest_len = MY_SHA512_DIGEST_SIZE;
+
 	return 1;
 }
 
@@ -401,6 +407,7 @@ int my_sha384_init(my_sha512_ctx_t *ctx)
 	ctx->state[5] = 0x8eb44a8768581511ULL;
 	ctx->state[6] = 0xdb0c2e0d64f98fa7ULL;
 	ctx->state[7] = 0x47b5481dbefa4fa4ULL;
+
 	ctx->digest_len = MY_SHA384_DIGEST_SIZE;
 	return 1;
 }
@@ -488,6 +495,7 @@ static int sha512_final_internal(my_sha512_ctx_t *ctx, uint8_t *digest, size_t e
 	}
 
 	my_sha512_reset(ctx);
+
 	return 1;
 }
 
@@ -504,29 +512,35 @@ int my_sha384_final(my_sha512_ctx_t *ctx, uint8_t digest[MY_SHA384_DIGEST_SIZE])
 int my_sha512_process(const uint8_t *data, size_t len, uint8_t digest[MY_SHA512_DIGEST_SIZE])
 {
 	my_sha512_ctx_t ctx;
+
 	if (!my_sha512_init(&ctx))
 	{
 		return 0;
 	}
+
 	if (!my_sha512_update(&ctx, data, len))
 	{
 		my_sha512_reset(&ctx);
 		return 0;
 	}
+
 	return my_sha512_final(&ctx, digest);
 }
 
 int my_sha384_process(const uint8_t *data, size_t len, uint8_t digest[MY_SHA384_DIGEST_SIZE])
 {
 	my_sha512_ctx_t ctx;
+
 	if (!my_sha384_init(&ctx))
 	{
 		return 0;
 	}
+
 	if (!my_sha512_update(&ctx, data, len))
 	{
 		my_sha512_reset(&ctx);
 		return 0;
 	}
+
 	return my_sha384_final(&ctx, digest);
 }

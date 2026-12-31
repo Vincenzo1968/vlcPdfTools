@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #include <stdio.h>
 #include <string.h>
@@ -25,8 +26,6 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 #define MAX_STRLEN 1024
 
 #include "vlc_ContentQueueList.h"
-
-// --------------------------------------------------------------------------------------------------------------------------------
 
 int mycontentqueuelist_Init(MyContentQueueList_t *p)
 {

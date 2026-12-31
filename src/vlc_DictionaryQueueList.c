@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #include <stdio.h>
 #include <string.h>
@@ -91,7 +92,10 @@ void mydictionaryqueuelist_Free(MyDictionaryQueueList_t *p)
 			n1->myDataItem.pszKey = NULL;
 		}
 
-		if (T_NAME == n1->myDataItem.tok.Type || T_STRING_LITERAL == n1->myDataItem.tok.Type || T_STRING_HEXADECIMAL == n1->myDataItem.tok.Type || T_STRING == n1->myDataItem.tok.Type)
+		if (T_NAME == n1->myDataItem.tok.Type ||
+			T_STRING_LITERAL == n1->myDataItem.tok.Type ||
+			T_STRING_HEXADECIMAL == n1->myDataItem.tok.Type ||
+			T_STRING == n1->myDataItem.tok.Type)
 		{
 			if (NULL != n1->myDataItem.tok.vString)
 			{
@@ -105,6 +109,7 @@ void mydictionaryqueuelist_Free(MyDictionaryQueueList_t *p)
 	}
 
 	mydictionaryqueuelist_GetUserDataParams(p, &bFreeUserDataOnEnqueue, &bAllocUserDataOnDequeue);
+
 	mydictionaryqueuelist_Init(p, bFreeUserDataOnEnqueue, bAllocUserDataOnDequeue);
 }
 
@@ -134,7 +139,7 @@ MyDictionaryQueueItem_t *mydictionaryqueuelist_NewNode(MyData_t *pDataItem)
 		n->myDataItem.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == n->myDataItem.pszKey)
 		{
-			wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for n->myDataItem.pszKey\n");
+			// wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for n->myDataItem.pszKey\n");
 			free(n);
 			n = NULL;
 			return NULL;
@@ -159,7 +164,7 @@ MyDictionaryQueueItem_t *mydictionaryqueuelist_NewNode(MyData_t *pDataItem)
 			n->myDataItem.tok.vString = (char *)malloc(sizeof(char) * len + sizeof(char));
 			if (NULL == n->myDataItem.tok.vString)
 			{
-				wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for n->myDataItem.tok.vString\n");
+				// wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for n->myDataItem.tok.vString\n");
 				free(n);
 				n = NULL;
 				return NULL;
@@ -318,7 +323,7 @@ int mydictionaryqueuelist_Dequeue(MyDictionaryQueueList_t *p, MyData_t *pDataIte
 				pDataItem->tok.vString = (char *)malloc(sizeof(char) * len + sizeof(char));
 				if (NULL == pDataItem->tok.vString)
 				{
-					wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for pDataItem->tok.vString\n");
+					// wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for pDataItem->tok.vString\n");
 					return 0;
 				}
 			}
@@ -405,7 +410,7 @@ int mydictionaryqueuelist_Peek(MyDictionaryQueueList_t *p, MyData_t *pDataItem)
 			pDataItem->pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 			if (NULL == pDataItem->pszKey)
 			{
-				wprintf(L"ERROR mydictionaryqueuelist_Peek -> unable to allocate memory for pDataItem->pszKey\n");
+				// wprintf(L"ERROR mydictionaryqueuelist_Peek -> unable to allocate memory for pDataItem->pszKey\n");
 				return 0;
 			}
 		}
@@ -431,7 +436,7 @@ int mydictionaryqueuelist_Peek(MyDictionaryQueueList_t *p, MyData_t *pDataItem)
 				pDataItem->tok.vString = (char *)malloc(sizeof(char) * len + sizeof(char));
 				if (NULL == pDataItem->tok.vString)
 				{
-					wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for pDataItem->tok.vString\n");
+					// wprintf(L"ERROR mystringqueuelist_NewNode: unable to allocate memory for pDataItem->tok.vString\n");
 					return 0;
 				}
 			}

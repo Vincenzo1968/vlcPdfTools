@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #ifndef MYCRYPT_H_INCLUDED
 #define MYCRYPT_H_INCLUDED
@@ -64,7 +65,7 @@ extern "C"
 		int bPasswordSet; // single candidate; distinguishes empty from absent
 
 		// Optional extra candidates. Each candidate is tested both as user and
-		//   owner password. They are useful if the caller wants to supply them both.
+		// owner password. They are useful if the caller wants to supply them both.
 		const unsigned char *pUserPassword;
 		size_t lenUserPassword;
 		int bUserPasswordSet;
@@ -80,10 +81,10 @@ extern "C"
 		int bUseProvidedFileKey;
 
 		// Parsed Standard Security Handler encryption dictionary values.
-		int V;					// /V
-		int R;					// /R
-		int keyLengthBits;		// /Length, in bits; 40/128/256 as applicable
-		int32_t P;				// /P
+		int V;
+		int R;
+		int keyLengthBits; // /Length, in bits; 40/128/256 as applicable
+		int32_t P;
 		int encryptMetadata;	// /EncryptMetadata value, if present
 		int hasEncryptMetadata; // 0 means absent; PDF default is true
 

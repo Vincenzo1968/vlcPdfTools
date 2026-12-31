@@ -991,8 +991,7 @@ static void vlc_EmitFileSpecAttachment(Params *pParams, ExtrasExecCtx *ex, int f
 			if (NULL == decData)
 			{
 				// Never hand out data that could not be decoded.
-				snprintf(pParams->szError, sizeof(pParams->szError), "ERROR: cannot decode the embedded file '%s'.\n", fname);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR: cannot decode the embedded file '%s'.\n", fname);
 				ex->bFailed = 1;
 				free(fname);
 				return;

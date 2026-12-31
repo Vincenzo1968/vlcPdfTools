@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #ifndef MY_GENERIC_HASHTABLE_INCLUDED
 #define MY_GENERIC_HASHTABLE_INCLUDED
@@ -26,10 +27,10 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
 	extern "C"        \
 	{
 #define END_C_DECLS }
-#else /* ! */
+#else
 #define BEGIN_C_DECLS
 #define END_C_DECLS
-#endif /*  */
+#endif
 
 #ifdef _MSC_VER
 #define INLINE __forceinline /* use   forceinline (VC++ specific) */
@@ -75,8 +76,6 @@ typedef struct tagGenHashTable
 } GenHashTable_t;
 
 BEGIN_C_DECLS
-
-// ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 int genhtInit(GenHashTable_t *p, uint32_t genhtSize, pfnGenHashFunc HashFunc, pfnGenCompareFunc CompareFunc);
 int genhtSetHashFunc(GenHashTable_t *p, pfnGenHashFunc HashFunc);

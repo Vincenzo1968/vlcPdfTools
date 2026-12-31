@@ -1,22 +1,24 @@
-// Copyright (C) 2026 Vincenzo Lo Cicero
-//
-// Author: Vincenzo Lo Cicero.
-// e-mail: vincenzolocicero68@gmail.com
-//
-// This file is part of vlcpdftools.
-//
-// vlcpdftools is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
-//
-// vlcpdftools is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty
-// MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
-// GNU General Public License for details.
-//
-// You should have received a copy of the GNU General Public License
-// along with vlcpdftools. If not, see <http://gnu.org>.
+/*
+Copyright (C) 2026 Vincenzo Lo Cicero
+
+Author: Vincenzo Lo Cicero.
+e-mail: vincenzolocicero68@gmail.com
+
+This file is part of vlcpdftools.
+
+vlcpdftools is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+vlcpdftools is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty
+MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
+GNU General Public License for details.
+
+You should have received a copy of the GNU General Public License
+along with vlcpdftools. If not, see <http://gnu.org>.
+*/
 
 #include "vlc_Crypt_aes.h"
 #include <string.h>
@@ -469,17 +471,10 @@ int my_aes_decrypt_block(const my_aes_ctx_t *ctx, const uint8_t in[MY_AES_BLOCK_
 	return 1;
 }
 
-int my_aes_crypt_buffer(
-	int encrypt,
-	const uint8_t *key,
-	size_t key_len,
-	const uint8_t *iv,
-	const uint8_t *input,
-	size_t input_len,
-	uint8_t *output,
-	size_t *output_len,
-	int padding,
-	int ecb)
+int my_aes_crypt_buffer(int encrypt, const uint8_t *key, size_t key_len, const uint8_t *iv,
+						const uint8_t *input, size_t input_len,
+						uint8_t *output, size_t *output_len,
+						int padding, int ecb)
 {
 	if (key == NULL || output == NULL || (input_len != 0U && input == NULL))
 	{

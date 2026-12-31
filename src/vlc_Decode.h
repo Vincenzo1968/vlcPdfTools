@@ -16,7 +16,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #ifndef MYDECODE_INCLUDED
 #define MYDECODE_INCLUDED
@@ -85,7 +86,13 @@ wchar_t *DecodePdfTextString(const unsigned char *pBytes, size_t nLen);
 uint32_t getDecimalValue(uint32_t nMachineEndianness, unsigned char *pStream, uint32_t nStreamLen);
 
 int PaethPredictor(int a, int b, int c);
-unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize, unsigned char *outBuf, size_t *pOutBufSize, int predictor, int columns, int colors, int bits);
-unsigned char *DecodeStream(unsigned char *pszEncodedStream, size_t EncodedStreamSize, MyContent_t *pContent, struct tagParams *pParams, unsigned char *pszDecodedStream, size_t *pDecodedStreamSize);
+
+unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t DecodedStreamSize,
+								  unsigned char *outBuf, size_t *pOutBufSize,
+								  int predictor, int columns, int colors, int bits);
+
+unsigned char *DecodeStream(unsigned char *pszEncodedStream, size_t EncodedStreamSize,
+							MyContent_t *pContent, struct tagParams *pParams,
+							unsigned char *pszDecodedStream, size_t *pDecodedStreamSize);
 
 #endif // MYDECODE_INCLUDED

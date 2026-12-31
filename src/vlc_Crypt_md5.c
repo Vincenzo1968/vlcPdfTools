@@ -1,22 +1,24 @@
-// Copyright (C) 2026 Vincenzo Lo Cicero
-//
-// Author: Vincenzo Lo Cicero.
-// e-mail: vincenzolocicero68@gmail.com
-//
-// This file is part of vlcpdftools.
-//
-// vlcpdftools is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
-//
-// vlcpdftools is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty
-// MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
-// GNU General Public License for details.
-//
-// You should have received a copy of the GNU General Public License
-// along with vlcpdftools. If not, see <http://gnu.org>.
+/*
+Copyright (C) 2026 Vincenzo Lo Cicero
+
+Author: Vincenzo Lo Cicero.
+e-mail: vincenzolocicero68@gmail.com
+
+This file is part of vlcpdftools.
+
+vlcpdftools is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+vlcpdftools is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty
+MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
+GNU General Public License for details.
+
+You should have received a copy of the GNU General Public License
+along with vlcpdftools. If not, see <http://gnu.org>.
+*/
 
 #include "vlc_Crypt_md5.h"
 #include <string.h>
@@ -66,6 +68,7 @@ static void store_le32(uint8_t *p, uint32_t v)
 static void md5_transform(uint32_t state[4], const uint8_t block[64])
 {
 	uint32_t m[16];
+
 	for (size_t i = 0; i < 16U; ++i)
 	{
 		m[i] = load_le32(block + i * 4U);
@@ -80,6 +83,7 @@ static void md5_transform(uint32_t state[4], const uint8_t block[64])
 	{
 		uint32_t f = 0;
 		uint32_t g = 0;
+
 		if (i < 16U)
 		{
 			f = (b & c) | ((~b) & d);
@@ -147,6 +151,7 @@ int my_md5_init(my_md5_ctx_t *ctx)
 	ctx->state[1] = 0xefcdab89U;
 	ctx->state[2] = 0x98badcfeU;
 	ctx->state[3] = 0x10325476U;
+
 	return 1;
 }
 
@@ -226,12 +231,14 @@ int my_md5_final(my_md5_ctx_t *ctx, uint8_t digest[MY_MD5_DIGEST_SIZE])
 	}
 
 	my_md5_reset(ctx);
+
 	return 1;
 }
 
 int my_md5_process(const uint8_t *data, size_t len, uint8_t digest[MY_MD5_DIGEST_SIZE])
 {
 	my_md5_ctx_t ctx;
+
 	if (!my_md5_init(&ctx))
 	{
 		return 0;
@@ -241,5 +248,6 @@ int my_md5_process(const uint8_t *data, size_t len, uint8_t digest[MY_MD5_DIGEST
 		my_md5_reset(&ctx);
 		return 0;
 	}
+
 	return my_md5_final(&ctx, digest);
 }

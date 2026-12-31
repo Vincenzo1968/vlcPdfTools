@@ -1347,8 +1347,7 @@ int myPrintLastBlock(Params *pParams)
 
 	if (fseek(pParams->fp, 0, SEEK_END))
 	{
-		snprintf(pParams->szError, 8192, "Error ReadTrailer: fseek 1\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ReadTrailer: fseek 1\n");
 		return 0;
 	}
 
@@ -1364,8 +1363,7 @@ int myPrintLastBlock(Params *pParams)
 	{
 		if (fseek(pParams->fp, -BLOCK_SIZE, SEEK_CUR))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailer: fseek 1\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadTrailer: fseek 1\n");
 			return 0;
 		}
 	}
@@ -1373,8 +1371,7 @@ int myPrintLastBlock(Params *pParams)
 	{
 		if (fseek(pParams->fp, 0, SEEK_SET))
 		{
-			snprintf(pParams->szError, 8192, "Error ReadTrailer: fseek 2\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ReadTrailer: fseek 2\n");
 			return 0;
 		}
 	}
@@ -1472,16 +1469,14 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 	fp = fopen(pszFileName, "rb");
 	if (fp == NULL)
 	{
-		snprintf(pParams->szError, 8192, "ERROR getObjsOffsets: fopen failed for file '%s'.\n", pszFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getObjsOffsets: fopen failed for file '%s'.\n", pszFileName);
 		retValue = 0;
 		goto uscita;
 	}
 
 	if (!genhtInit(&myHT, GENHT_SIZE, GenStringHashFunc, GenStringCompareFunc))
 	{
-		snprintf(pParams->szError, 8192, "ERROR getObjsOffsets: genhtInit failed for file '%s'.\n", pszFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getObjsOffsets: genhtInit failed for file '%s'.\n", pszFileName);
 		retValue = 0;
 		goto uscita;
 	}
@@ -1778,10 +1773,8 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 								if (genhtUpdateData(&myHT, key, keyLength,
 													&myHT_Data, sizeof(myHT_Data)) < 0)
 								{
-									snprintf(pParams->szError, 8192,
-											 "ERROR getObjsOffsets: OBJECT(Number: %d, Generation: %d) genhtUpdateData failed for key '%s'.\n",
-											 myHT_Data.Number, myHT_Data.Generation, key);
-									myShowErrorMessage(pParams, pParams->szError, 1);
+									myReportError(pParams, "ERROR getObjsOffsets: OBJECT(Number: %d, Generation: %d) genhtUpdateData failed for key '%s'.\n",
+												  myHT_Data.Number, myHT_Data.Generation, key);
 									retValue = 0;
 									goto uscita;
 								}
@@ -1811,10 +1804,8 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 							if (genhtInsert(&myHT, key, keyLength,
 											&myHT_Data, sizeof(myHT_Data)) < 0)
 							{
-								snprintf(pParams->szError, 8192,
-										 "ERROR getObjsOffsets: OBJECT(Number: %d, Generation: %d) genhtInsert failed for key '%s'.\n\n",
-										 myHT_Data.Number, myHT_Data.Generation, key);
-								myShowErrorMessage(pParams, pParams->szError, 1);
+								myReportError(pParams, "ERROR getObjsOffsets: OBJECT(Number: %d, Generation: %d) genhtInsert failed for key '%s'.\n\n",
+											  myHT_Data.Number, myHT_Data.Generation, key);
 								retValue = 0;
 								goto uscita;
 							}
@@ -1975,10 +1966,8 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 								if (genhtUpdateData(&myHT, key, keyLength,
 													&myHT_Data, sizeof(myHT_Data)) < 0)
 								{
-									snprintf(pParams->szError, 8192,
-											 "ERROR getObjsOffsets: OBJECT(Number: %d, Generation: %d) genhtUpdateData failed for key '%s'.\n",
-											 myHT_Data.Number, myHT_Data.Generation, key);
-									myShowErrorMessage(pParams, pParams->szError, 1);
+									myReportError(pParams, "ERROR getObjsOffsets: OBJECT(Number: %d, Generation: %d) genhtUpdateData failed for key '%s'.\n",
+												  myHT_Data.Number, myHT_Data.Generation, key);
 									retValue = 0;
 									goto uscita;
 								}
@@ -2127,18 +2116,14 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 								if (genhtUpdateData(&myHT, key, keyLength,
 													&myHT_Data, sizeof(myHT_Data)) < 0)
 								{
-									snprintf(pParams->szError, 8192,
-											 "ERROR getObjsOffsets OBJECT(Number: %d, Generation: %d): genhtUpdateData failed for key '%s'.\n",
-											 myHT_Data.Number, myHT_Data.Generation, key);
-									myShowErrorMessage(pParams, pParams->szError, 1);
+									myReportError(pParams, "ERROR getObjsOffsets OBJECT(Number: %d, Generation: %d): genhtUpdateData failed for key '%s'.\n",
+												  myHT_Data.Number, myHT_Data.Generation, key);
 									retValue = 0;
 									goto uscita;
 								}
 
-								snprintf(pParams->szError, 8192,
-										 "\nWARNING OBJECT(Number: %d, Generation: %d): STREAM NOT CLOSED BY 'endstream', but 'endobj' keyword.\n",
-										 myHT_Data.Number, myHT_Data.Generation);
-								myShowErrorMessage(pParams, pParams->szError, 1);
+								myReportWarning(pParams, "\nWARNING OBJECT(Number: %d, Generation: %d): STREAM NOT CLOSED BY 'endstream', but 'endobj' keyword.\n",
+												myHT_Data.Number, myHT_Data.Generation);
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_getObjsOffsets_FN) || defined(MYDEBUG_PRINT_ON_getObjsOffsets2_FN)
 								wprintf(L"\nWARNING OBJECT(Number: %lu, Generation: %lu): STREAM NOT CLOSED BY 'endstream', but 'endobj' keyword.\n",
@@ -2304,9 +2289,7 @@ calcoli:
 		sizeof(PdfObjsTableItem *) * pParams->nObjsTableSizeFromPrescanFile);
 	if (!(pParams->myObjsTable))
 	{
-		snprintf(pParams->szError, 8192,
-				 "ERROR genhtUpdateData: out of memory for the objects table.\n\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR genhtUpdateData: out of memory for the objects table.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2320,10 +2303,8 @@ calcoli:
 		pParams->myObjsTable[k] = (PdfObjsTableItem *)malloc(sizeof(PdfObjsTableItem));
 		if (!(pParams->myObjsTable[k]))
 		{
-			snprintf(pParams->szError, 8192,
-					 "ERROR genhtUpdateData: out of memory while allocating object number %d in the objects table.\n\n",
-					 k);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR genhtUpdateData: out of memory while allocating object number %d in the objects table.\n\n",
+						  k);
 			retValue = 0;
 			goto uscita;
 		}
@@ -2730,8 +2711,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 
 		if (pParams->pCryptoParams == NULL)
 		{
-			snprintf(pParams->szError, 8192, "ERROR Parse: unable to allocate PdfCryptoParams.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR Parse: unable to allocate PdfCryptoParams.\n");
 			return 0;
 		}
 	}
@@ -2754,8 +2734,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 	pParams->lexeme = (char *)malloc(sizeof(char) * MAX_STRING_LENTGTH_IN_CONTENT_STREAM + sizeof(char));
 	if (!(pParams->lexeme))
 	{
-		snprintf(pParams->szError, 8192, "ERROR Parse 1: Out of memory.\n\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR Parse 1: Out of memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2765,8 +2744,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 	pParams->lexemeTemp = (char *)malloc(sizeof(char) * MAX_STRING_LENTGTH_IN_CONTENT_STREAM + sizeof(char));
 	if (!(pParams->lexemeTemp))
 	{
-		snprintf(pParams->szError, 8192, "ERROR Parse 1 bis: Out of memory.\n\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR Parse 1 bis: Out of memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2776,16 +2754,14 @@ int Parse(Params *pParams, FilesList *myFilesList)
 	pParams->pEncodingString = (wchar_t *)malloc(sizeof(wchar_t) * MAX_STRING_LENTGTH_IN_CONTENT_STREAM + sizeof(wchar_t));
 	if (!(pParams->pEncodingString))
 	{
-		snprintf(pParams->szError, 8192, "ERROR Parse 2: Out of memory.\n\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR Parse 2: Out of memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
 	pParams->pUtf8String = (wchar_t *)malloc(sizeof(wchar_t) * MAX_STRING_LENTGTH_IN_CONTENT_STREAM + sizeof(wchar_t));
 	if (!(pParams->pUtf8String))
 	{
-		snprintf(pParams->szError, 8192, "ERROR Parse 2 bis: Out of memory.\n\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR Parse 2 bis: Out of memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2799,8 +2775,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 	pParams->nMyBlockSize = (NULL != pParams->myBlock) ? BLOCK_SIZE : 0;
 	if (!(pParams->myBlock))
 	{
-		snprintf(pParams->szError, 8192, "ERROR Parse 3: Out of memory.\n\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR Parse 3: Out of memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2808,8 +2783,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 	pParams->myBlockLengthObj = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
 	if (!(pParams->myBlockLengthObj))
 	{
-		snprintf(pParams->szError, 8192, "ERROR Parse 4: Out of memory.\n\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR Parse 4: Out of memory.\n\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -2838,8 +2812,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 
 		if (!genhtInit(&pParams->myHT_ImageObjs, GENHT_SIZE, GenStringHashFunc, GenStringCompareFunc))
 		{
-			snprintf(pParams->szError, 8192, "ERROR Parse 4 bis: genhtInit failed for pParams->myHT_ImageObjs. File '%s'.\n", pParams->szFileName);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR Parse 4 bis: genhtInit failed for pParams->myHT_ImageObjs. File '%s'.\n", pParams->szFileName);
 			retValue = 0;
 			goto successivo;
 		}
@@ -2903,8 +2876,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 		pParams->fp = fopen(pParams->szFileName, "rb");
 		if (pParams->fp == NULL)
 		{
-			snprintf(pParams->szError, 8192, "ERROR Parse 5: opening file '%s'.\n\n", pParams->szFileName);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR Parse 5: opening file '%s'.\n\n", pParams->szFileName);
 			retValue = 0;
 			goto successivo;
 		}
@@ -2920,8 +2892,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 
 		if (!ReadHeader(pParams))
 		{
-			snprintf(pParams->szError, 8192, "ERROR Parse 5 tris reading the header of file '%s'.\n\n", pParams->szFileName);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR Parse 5 tris reading the header of file '%s'.\n\n", pParams->szFileName);
 			retValue = 0;
 			goto successivo;
 		}
@@ -2967,8 +2938,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 			{
 				pParams->bRecoveredTrailer = 1;
 				retReadTrailer = 1;
-				snprintf(pParams->szError, 8192, "WARNING Parse: reconstructed xref/trailer from object scan in file '%s'.\n", pParams->szFileName);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportWarning(pParams, "WARNING Parse: reconstructed xref/trailer from object scan in file '%s'.\n", pParams->szFileName);
 			}
 		}
 		else if (1 == retReadTrailer)
@@ -2989,13 +2959,11 @@ int Parse(Params *pParams, FilesList *myFilesList)
 		{
 			if (pParams->isEncrypted)
 			{
-				snprintf(pParams->szError, 8192, "Encrypted file '%s'.\n", pParams->szFileName);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Encrypted file '%s'.\n", pParams->szFileName);
 			}
 			else
 			{
-				snprintf(pParams->szError, 8192, "ERROR Parse 6 reading the trailer of file '%s'.\n\n", pParams->szFileName);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR Parse 6 reading the trailer of file '%s'.\n\n", pParams->szFileName);
 			}
 
 			mynumstacklist_Free(&(pParams->myNumStack));
@@ -3010,8 +2978,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 				requiredSize = pParams->nXRefStreamObjNum + 1;
 			if (!EnsureObjTableSize(pParams, requiredSize))
 			{
-				snprintf(pParams->szError, 8192, "ERROR Parse: unable to expand myObjsTable.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR Parse: unable to expand myObjsTable.\n");
 				retValue = 0;
 				goto successivo;
 			}
@@ -3026,8 +2993,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 				{
 					if (!CheckObjectType(pParams, k))
 					{
-						snprintf(pParams->szError, 8192, "ERROR Parse 6(CheckObjectType) reading the trailer of file '%s'.\n\n", pParams->szFileName);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR Parse 6(CheckObjectType) reading the trailer of file '%s'.\n\n", pParams->szFileName);
 						PrintThisObject(pParams, k, 0, 0, NULL);
 						{
 							if (NULL != pParams->fpErrors)
@@ -3068,8 +3034,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 			{
 				if (!ParseStmObj(pParams, myObjNum))
 				{
-					snprintf(pParams->szError, 8192, "ERROR Parse 6(ParseStmObj) reading the trailer of file '%s'.\n\n", pParams->szFileName);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR Parse 6(ParseStmObj) reading the trailer of file '%s'.\n\n", pParams->szFileName);
 					PrintThisObject(pParams, myObjNum, 0, 0, NULL);
 					{
 						if (NULL != pParams->fpErrors)
@@ -3107,13 +3072,11 @@ int Parse(Params *pParams, FilesList *myFilesList)
 				if (RecoverTrailerFromPrescan(pParams))
 				{
 					pParams->bRecoveredTrailer = 1;
-					snprintf(pParams->szError, 8192, "WARNING Parse: reconstructed xref stream from object scan in file '%s'.\n", pParams->szFileName);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportWarning(pParams, "WARNING Parse: reconstructed xref stream from object scan in file '%s'.\n", pParams->szFileName);
 				}
 				else
 				{
-					snprintf(pParams->szError, 8192, "ERROR Parse 6(ParseTrailerXRefStreamObject) reading the trailer of file '%s'.\n\n", pParams->szFileName);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR Parse 6(ParseTrailerXRefStreamObject) reading the trailer of file '%s'.\n\n", pParams->szFileName);
 					retValue = 0;
 					goto successivo;
 				}
@@ -3128,8 +3091,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 			pParams->bOnParseEncryptObject = 1;
 			if (!ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number))
 			{
-				snprintf(pParams->szError, 8192, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
 			}
 			pParams->bOnParseEncryptObject = 0;
 		}
@@ -3824,7 +3786,6 @@ static const char *GetTokenTypeName(int nType)
 int match(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName)
 {
 	int retValue = 1;
-	char szError[1024];
 
 	if (pParams->myToken.Type == ExpectedToken)
 	{
@@ -3844,8 +3805,7 @@ int match(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName)
 		retValue = 0;
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_MATCH)
-		snprintf(szError, 1024, "\nDEBUG FUNCTION match: nCurrentParsingObj = %u, nObjsTableSizeFromPrescanFile = %u\n", pParams->nCurrentParsingObj, pParams->nObjsTableSizeFromPrescanFile);
-		myShowErrorMessage(pParams, szError, 1);
+		myReportError(pParams, "\nDEBUG FUNCTION match: nCurrentParsingObj = %u, nObjsTableSizeFromPrescanFile = %u\n", pParams->nCurrentParsingObj, pParams->nObjsTableSizeFromPrescanFile);
 #endif
 
 		if (NULL != pParams &&
@@ -3867,13 +3827,11 @@ int match(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFunctionName)
 
 		if (NULL != pszFunctionName)
 		{
-			snprintf(szError, 1024, "\nERROR(OBJ num = %d, gen = %d): FUNCTION match(called by function '%s' -> syntax error: Expected token no. %d -> (%s), found token no. %d -> (%s)\n", objNum, objGen, pszFunctionName, ExpectedToken, GetTokenTypeName(ExpectedToken), pParams->myToken.Type, GetTokenTypeName(pParams->myToken.Type));
-			myShowErrorMessage(pParams, szError, 1);
+			myReportError(pParams, "\nERROR(OBJ num = %d, gen = %d): FUNCTION match(called by function '%s' -> syntax error: Expected token no. %d -> (%s), found token no. %d -> (%s)\n", objNum, objGen, pszFunctionName, ExpectedToken, GetTokenTypeName(ExpectedToken), pParams->myToken.Type, GetTokenTypeName(pParams->myToken.Type));
 		}
 		else
 		{
-			snprintf(szError, 1024, "\nERROR(OBJ num = %d, gen = %d): FUNCTION match -> syntax error: Expected token no. %d -> (%s), found token no. %d -> (%s)\n", objNum, objGen, ExpectedToken, GetTokenTypeName(ExpectedToken), pParams->myToken.Type, GetTokenTypeName(pParams->myToken.Type));
-			myShowErrorMessage(pParams, szError, 1);
+			myReportError(pParams, "\nERROR(OBJ num = %d, gen = %d): FUNCTION match -> syntax error: Expected token no. %d -> (%s), found token no. %d -> (%s)\n", objNum, objGen, ExpectedToken, GetTokenTypeName(ExpectedToken), pParams->myToken.Type, GetTokenTypeName(pParams->myToken.Type));
 		}
 
 		if (bValidObj)
@@ -3990,13 +3948,11 @@ int matchLengthObj(Params *pParams, TokenTypeEnum ExpectedToken, char *pszFuncti
 
 		if (NULL != pszFunctionName)
 		{
-			snprintf(pParams->szError, 8192, "\nERROR(OBJ num = %d, gen = %d): FUNCTION matchLengthObj(called by function '%s' -> syntax error: Expected token no. %d, found token no. %d\n", pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Generation, pszFunctionName, ExpectedToken, pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "\nERROR(OBJ num = %d, gen = %d): FUNCTION matchLengthObj(called by function '%s' -> syntax error: Expected token no. %d, found token no. %d\n", pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Generation, pszFunctionName, ExpectedToken, pParams->myToken.Type);
 		}
 		else
 		{
-			snprintf(pParams->szError, 8192, "\nERROR(OBJ num = %d, gen = %d): FUNCTION matchLengthObj -> syntax error: Expected token no. %d, found token no. %d\n", pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Generation, ExpectedToken, pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "\nERROR(OBJ num = %d, gen = %d): FUNCTION matchLengthObj -> syntax error: Expected token no. %d, found token no. %d\n", pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingLengthObj]->Obj.Generation, ExpectedToken, pParams->myToken.Type);
 		}
 	}
 
@@ -8081,8 +8037,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 	pszString = (unsigned char *)malloc(MAX_STRING_LENTGTH_IN_CONTENT_STREAM + sizeof(unsigned char));
 	if (NULL == pszString)
 	{
-		snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: unable to allocate memory for pszString.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ManageDecodedContent: unable to allocate memory for pszString.\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -8206,8 +8161,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 				pParams->pLastRawStringBytes = (unsigned char *)malloc(len + 1);
 				if (pParams->pLastRawStringBytes == NULL)
 				{
-					snprintf(pParams->szError, 8192, "ManageDecodedContent: malloc failed for pLastRawStringBytes.\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ManageDecodedContent: malloc failed for pLastRawStringBytes.\n");
 					retValue = 0;
 					goto uscita;
 				}
@@ -8222,8 +8176,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					pActualTextRawBytes = (unsigned char *)malloc(len > 0 ? len : 1);
 					if (pActualTextRawBytes == NULL)
 					{
-						snprintf(pParams->szError, 8192, "ManageDecodedContent: malloc failed for ActualText raw bytes.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ManageDecodedContent: malloc failed for ActualText raw bytes.\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -8247,8 +8200,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					nTJStackTop++;
 					if (nTJStackTop >= 1024)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: TJStack full.\n\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: TJStack full.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 						wprintf(L"ERROR ManageDecodedContent: TJStack full.\n\n");
 #endif
@@ -8261,8 +8213,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					TJStack[nTJStackTop].pEncodingString = (wchar_t *)malloc(sizeof(wchar_t) * pParams->lenUtf8String + sizeof(wchar_t));
 					if (NULL == TJStack[nTJStackTop].pEncodingString)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: malloc failed for TJStack[%d].pUtf8String.\n\n", nTJStackTop);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: malloc failed for TJStack[%d].pUtf8String.\n\n", nTJStackTop);
 						retValue = 0;
 						goto uscita;
 					}
@@ -8270,8 +8221,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					TJStack[nTJStackTop].pUtf8String = (wchar_t *)malloc(sizeof(wchar_t) * pParams->lenUtf8String + sizeof(wchar_t));
 					if (NULL == TJStack[nTJStackTop].pUtf8String)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: malloc failed for TJStack[%d].pUtf8String.\n\n", nTJStackTop);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: malloc failed for TJStack[%d].pUtf8String.\n\n", nTJStackTop);
 						retValue = 0;
 						goto uscita;
 					}
@@ -8290,8 +8240,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					TJStack[nTJStackTop].pRawBytes = (unsigned char *)malloc(len);
 					if (TJStack[nTJStackTop].pRawBytes == NULL)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: malloc failed for TJStack[%d].pRawBytes.\n", nTJStackTop);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: malloc failed for TJStack[%d].pRawBytes.\n", nTJStackTop);
 						retValue = 0;
 						goto uscita;
 					}
@@ -8322,8 +8271,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 #endif
 					if (nNumsStackTop >= 1024)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack full.\n\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack full.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 						wprintf(L"ERROR ManageDecodedContent: dNumbersStack full.\n\n");
 #endif
@@ -8337,8 +8285,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					nTJStackTop++;
 					if (nTJStackTop >= 1024)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: TJStack full.\n\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: TJStack full.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 						wprintf(L"ERROR ManageDecodedContent: TJStack full.\n\n");
 #endif
@@ -8370,8 +8317,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 #endif
 					if (nNumsStackTop >= 1024)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack full.\n\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack full.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 						wprintf(L"ERROR ManageDecodedContent: dNumbersStack full.\n\n");
 #endif
@@ -8385,8 +8331,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					nTJStackTop++;
 					if (nTJStackTop >= 1024)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: TJStack full.\n\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: TJStack full.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 						wprintf(L"ERROR ManageDecodedContent: TJStack full.\n\n");
 #endif
@@ -8446,8 +8391,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			{
 				if (nMarkedContentStackTop + 1 >= 1024)
 				{
-					snprintf(pParams->szError, 8192, "ManageDecodedContent: stack BMC/BDC pieno.\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ManageDecodedContent: stack BMC/BDC pieno.\n");
 					retValue = 0;
 					goto uscita;
 				}
@@ -8593,8 +8537,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 				if (nNumsStackTop < 1)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Td': the stack holds fewer than 2 numbers: %d.\n\n", nNumsStackTop);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Td': the stack holds fewer than 2 numbers: %d.\n\n", nNumsStackTop);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Td': the stack holds fewer than 2 numbers : %d.\n\n", nNumsStackTop);
 #endif
@@ -8688,8 +8631,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 				if (nNumsStackTop < 1)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Td': the stack holds fewer than 2 numbers: %d.\n\n", nNumsStackTop);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Td': the stack holds fewer than 2 numbers: %d.\n\n", nNumsStackTop);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Td': the stack holds fewer than 2 numbers : %d.\n\n", nNumsStackTop);
 #endif
@@ -8780,8 +8722,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 				if (nNumsStackTop < 5)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'cm': the stack holds fewer than 6 numbers: %d.\n\n", nNumsStackTop);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'cm': the stack holds fewer than 6 numbers: %d.\n\n", nNumsStackTop);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'cm': the stack holds fewer than 6 numbers : %d.\n\n", nNumsStackTop);
 #endif
@@ -9007,8 +8948,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 				if (nNumsStackTop < 1)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator '\"': the stack holds fewer than 2 numbers: %d.\n\n", nNumsStackTop);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator '\"': the stack holds fewer than 2 numbers: %d.\n\n", nNumsStackTop);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator '\"': the stack holds fewer than 2 numbers : %d.\n\n", nNumsStackTop);
 #endif
@@ -9116,8 +9056,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			{
 				if (nNumsStackTop < 0)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Tc': the stack is empty.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Tc': the stack is empty.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Tc': the stack is empty.\n\n");
 #endif
@@ -9169,8 +9108,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			{
 				if (nNumsStackTop < 0)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Tw': the stack is empty.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Tw': the stack is empty.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Tw': the stack is empty.\n\n");
 #endif
@@ -9222,8 +9160,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			{
 				if (nNumsStackTop < 0)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Tz': the stack is empty.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Tz': the stack is empty.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Tz': the stack is empty.\n\n");
 #endif
@@ -9275,8 +9212,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			{
 				if (nNumsStackTop < 0)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'TL': the stack is empty.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'TL': the stack is empty.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'TL': the stack is empty.\n\n");
 #endif
@@ -9328,8 +9264,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 			{
 				if (nNumsStackTop < 0)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Ts': the stack is empty.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Ts': the stack is empty.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Ts': the stack is empty.\n\n");
 #endif
@@ -9383,8 +9318,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 					pParams->dsTextState.Tr = (int)dNumbersStack[nNumsStackTop];
 				if (nNumsStackTop < 0)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Tr': the stack is empty.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Tr': the stack is empty.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Tr': the stack is empty.\n\n");
 #endif
@@ -9470,8 +9404,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 								bContentAlreadyProcessed = 1;
 								if (!scopeUpdateValue(&(pParams->pPagesArray[nPageNumber].myScopeHT_XObjRef), szName, len + sizeof(char), (void *)&nTemp, nDataSize, bContentAlreadyProcessed, 1, 0))
 								{
-									snprintf(pParams->szError, 8192, "\nERROR ManageDecodedContent scopeUpdateValue 1 : unable to update bContentAlreadyProcessed\n");
-									myShowErrorMessage(pParams, pParams->szError, 1);
+									myReportError(pParams, "\nERROR ManageDecodedContent scopeUpdateValue 1 : unable to update bContentAlreadyProcessed\n");
 									retValue = 0;
 									goto uscita;
 								}
@@ -9493,17 +9426,14 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 								if (!ParseStreamXObject(pParams, nTemp))
 								{
-									snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent ParseStreamXObject.\n");
-									myShowErrorMessage(pParams, pParams->szError, 1);
+									myReportError(pParams, "ERROR ManageDecodedContent ParseStreamXObject.\n");
 
-									snprintf(pParams->szError, 8192, "\n***** START OF INVALID OBJECT DUMP:\n");
-									myShowErrorMessage(pParams, pParams->szError, 1);
+									myReportError(pParams, "\n***** START OF INVALID OBJECT DUMP:\n");
 									{
 										if (NULL != pParams->fpErrors)
 											PrintThisObject(pParams, nTemp, 0, 0, pParams->fpErrors);
 									}
-									snprintf(pParams->szError, 8192, "\n***** END OF INVALID OBJECT DUMP:\n");
-									myShowErrorMessage(pParams, pParams->szError, 1);
+									myReportError(pParams, "\n***** END OF INVALID OBJECT DUMP:\n");
 
 									retValue = 0;
 									goto uscita;
@@ -9578,8 +9508,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 				}
 				else
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: found command 'Do' but it is not preceded by the Resource name!\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: found command 'Do' but it is not preceded by the Resource name!\n");
 					retValue = 0;
 					goto uscita;
 				}
@@ -9597,8 +9526,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 					if (nNumsStackTop < 0)
 					{
-						snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'Tf': the stack holds fewer than 1 number: %d.\n\n", nNumsStackTop);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'Tf': the stack holds fewer than 1 number: %d.\n\n", nNumsStackTop);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 						wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'Tf': the stack holds fewer than 1 number: %d.\n\n", nNumsStackTop);
 #endif
@@ -9690,8 +9618,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 				}
 				else
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: found operator 'Tf' but it is not preceded by the Resource name!\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: found operator 'Tf' but it is not preceded by the Resource name!\n");
 					retValue = 0;
 					goto uscita;
 				}
@@ -9727,18 +9654,15 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 						if (!ParseGsObject(pParams, nTemp))
 						{
-							snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent ParseGsObject.\n");
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "ERROR ManageDecodedContent ParseGsObject.\n");
 
-							snprintf(pParams->szError, 8192, "\n***** HERE IS THE WRONG OBJECT:\n");
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "\n***** HERE IS THE WRONG OBJECT:\n");
 
 							{
 								if (NULL != pParams->fpErrors)
 									PrintThisObject(pParams, nTemp, 0, 0, pParams->fpErrors);
 							}
-							snprintf(pParams->szError, 8192, "\n***** END OF WRONG OBJECT:\n");
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "\n***** END OF WRONG OBJECT:\n");
 							retValue = 0;
 							goto uscita;
 						}
@@ -9813,8 +9737,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 				}
 				else
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: found command 'Do' but it is not preceded by the Resource name!\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: found command 'Do' but it is not preceded by the Resource name!\n");
 					retValue = 0;
 					goto uscita;
 				}
@@ -9890,8 +9813,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 				if (nNumsStackTop < 5)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dNumbersStack operator 'cm': the stack holds fewer than 6 numbers: %d.\n\n", nNumsStackTop);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dNumbersStack operator 'cm': the stack holds fewer than 6 numbers: %d.\n\n", nNumsStackTop);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dNumbersStack operator 'cm': the stack holds fewer than 6 numbers: %d.\n\n", nNumsStackTop);
 #endif
@@ -9966,8 +9888,7 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 #endif
 				if (pParams->nCTM_StackTop >= 1024)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent: dCTM_Stack operator 'q': stack full.\n\n");
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageDecodedContent: dCTM_Stack operator 'q': stack full.\n\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_TOKENS)
 					wprintf(L"ERROR ManageDecodedContent: dCTM_Stack operator 'cm': stack full.\n\n");
 #endif
@@ -10753,18 +10674,15 @@ int ManageContent(Params *pParams, int nPageNumber)
 		pParams->bOnParseEncryptObject = 1;
 		if (!ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number))
 		{
-			snprintf(pParams->szError, 8192, "ERROR ManageDecodedContent ParseEncryptObject.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ManageDecodedContent ParseEncryptObject.\n");
 
-			snprintf(pParams->szError, 8192, "\n***** HERE IS THE WRONG OBJECT:\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "\n***** HERE IS THE WRONG OBJECT:\n");
 
 			{
 				if (NULL != pParams->fpErrors)
 					PrintThisObject(pParams, pParams->myPdfTrailer.Encrypt.Number, 0, 0, pParams->fpErrors);
 			}
-			snprintf(pParams->szError, 8192, "\n***** END OF WRONG OBJECT:\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "\n***** END OF WRONG OBJECT:\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -10821,8 +10739,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 		pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream = (unsigned char *)malloc(DecodedStreamSize);
 		if (NULL == pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream)
 		{
-			snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to allocate memory for pszDecodedStream on stack %d.\n", pParams->nStreamsStackTop);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ManageContent: unable to allocate memory for pszDecodedStream on stack %d.\n", pParams->nStreamsStackTop);
 			pParams->nStreamsStackTop--;
 			retValue = 0;
 			goto uscita;
@@ -10859,8 +10776,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 				pszDecodedStreamNew = (unsigned char *)realloc(pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream, bytesAllocatedForDecodedStreamOnStack);
 				if (NULL == pszDecodedStreamNew)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to reallocate %lu bytes to read the stream\n", bytesAllocatedForDecodedStreamOnStack);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ManageContent: unable to reallocate %lu bytes to read the stream\n", bytesAllocatedForDecodedStreamOnStack);
 
 					retValue = 0;
 					goto uscita;
@@ -10984,8 +10900,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 		pParams->pText = (wchar_t *)calloc((size_t)numChars + 1, sizeof(wchar_t));
 		if (NULL == pParams->pText)
 		{
-			snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to allocate bytes for the text\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ManageContent: unable to allocate bytes for the text\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -10993,8 +10908,7 @@ int ManageContent(Params *pParams, int nPageNumber)
 		pParams->pTextFromActualText = (unsigned char *)calloc((size_t)numChars + 1, sizeof(unsigned char));
 		if (NULL == pParams->pTextFromActualText)
 		{
-			snprintf(pParams->szError, 8192, "ERROR ManageContent: unable to allocate the ActualText origins buffer\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ManageContent: unable to allocate the ActualText origins buffer\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -11478,12 +11392,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 	if (NULL == pwszAsianRun)
 	{
-		snprintf(
-			pParams->szError,
-			8192,
-			"ERROR ManageExtractedText: unable to allocate memory for pwszAsianRun.\n");
-
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ManageExtractedText: unable to allocate memory for pwszAsianRun.\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -11494,12 +11403,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 	if (NULL == pParams->pwszCurrentWord)
 	{
-		snprintf(
-			pParams->szError,
-			8192,
-			"ERROR ManageExtractedText: unable to allocate memory for pParams->pwszCurrentWord.\n");
-
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ManageExtractedText: unable to allocate memory for pParams->pwszCurrentWord.\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -11509,12 +11413,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 	if (NULL == pParams->pwszPreviousWord)
 	{
-		snprintf(
-			pParams->szError,
-			8192,
-			"ERROR ManageExtractedText: unable to allocate memory for pParams->pwszPreviousWord.\n");
-
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ManageExtractedText: unable to allocate memory for pParams->pwszPreviousWord.\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -11545,12 +11444,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 		if (textLength > (((size_t)-1) / sizeof(wchar_t)) - 1)
 		{
-			snprintf(
-				pParams->szError,
-				8192,
-				"ERROR ManageExtractedText: text too large for NFC normalization.\n");
-
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ManageExtractedText: text too large for NFC normalization.\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -11560,12 +11454,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 		if (NULL == pSearchInput)
 		{
-			snprintf(
-				pParams->szError,
-				8192,
-				"ERROR ManageExtractedText: unable to allocate the temporary buffer for NFC normalization.\n");
-
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ManageExtractedText: unable to allocate the temporary buffer for NFC normalization.\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -11606,8 +11495,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 		if (MY_UNICODE_NFC_OK != nfcStatus)
 		{
-			snprintf(pParams->szError, 8192, "ERROR ManageExtractedText: NFC normalization failed: %s.\n", myUnicodeNFC_StatusString(nfcStatus));
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ManageExtractedText: NFC normalization failed: %s.\n", myUnicodeNFC_StatusString(nfcStatus));
 			retValue = 0;
 			goto uscita;
 		}
@@ -12408,8 +12296,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 				pParams->nMyBlockSize = (NULL != pParams->myBlock) ? nBlockSize : 0;
 				if (!(pParams->myBlock))
 				{
-					snprintf(pParams->szError, 8192, "ERROR LoadFirstBlock(%s): malloc failed for pParams->myBlock.\n\n", pszFunctionName);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR LoadFirstBlock(%s): malloc failed for pParams->myBlock.\n\n", pszFunctionName);
 					retValue = 0;
 					goto uscita;
 				}
@@ -12443,8 +12330,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 				pParams->nMyBlockSize = (NULL != pParams->myBlock) ? nBlockSize : 0;
 				if (!(pParams->myBlock))
 				{
-					snprintf(pParams->szError, 8192, "ERROR LoadFirstBlock(%s): malloc failed for pParams->myBlock.\n\n", pszFunctionName);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR LoadFirstBlock(%s): malloc failed for pParams->myBlock.\n\n", pszFunctionName);
 					retValue = 0;
 					goto uscita;
 				}
@@ -12467,8 +12353,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 
 		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset - 1, SEEK_SET))
 		{
-			snprintf(pParams->szError, 8192, "Error LoadFirstBlock(%s) fseek\n", pszFunctionName);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error LoadFirstBlock(%s) fseek\n", pszFunctionName);
 			retValue = 0;
 			goto uscita;
 		}
@@ -12477,8 +12362,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 
 		if (pParams->blockLen < 3)
 		{
-			snprintf(pParams->szError, 8192, "Error LoadFirstBlock(%s): wrong offset of object no. %d -> %d\n", pszFunctionName, objNum, pParams->myObjsTable[objNum]->Obj.Offset);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error LoadFirstBlock(%s): wrong offset of object no. %d -> %d\n", pszFunctionName, objNum, pParams->myObjsTable[objNum]->Obj.Offset);
 			retValue = 0;
 			goto uscita;
 		}
@@ -12488,8 +12372,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 		c = pParams->myBlock[pParams->blockCurPos++];
 		if ((c != '\n' && c != '\r' && c != ' ' && c != '\t' && c != '\f' && c != '\b' && c != '\0'))
 		{
-			snprintf(pParams->szError, 8192, "Error LoadFirstBlock(%s): object no. %d; expected space, found '%c'\n", pszFunctionName, objNum, c);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error LoadFirstBlock(%s): object no. %d; expected space, found '%c'\n", pszFunctionName, objNum, c);
 			retValue = 0;
 			goto uscita;
 		}
@@ -12498,8 +12381,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 	{
 		if (NULL == pParams->myObjsTable[objNum]->Obj.pszDecodedStream)
 		{
-			snprintf(pParams->szError, 8192, "LoadFirstBlock(%s): obj n. %d ha pszDecodedStream NULL.\n", pszFunctionName, objNum);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "LoadFirstBlock(%s): obj n. %d ha pszDecodedStream NULL.\n", pszFunctionName, objNum);
 			retValue = 0;
 			goto uscita;
 		}
@@ -12532,8 +12414,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 			pParams->nMyBlockSize = (NULL != pParams->myBlock) ? nBlockSize : 0;
 			if (!(pParams->myBlock))
 			{
-				snprintf(pParams->szError, 8192, "ERROR LoadFirstBlock(%s): malloc failed for pParams->myBlock.\n\n", pszFunctionName);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR LoadFirstBlock(%s): malloc failed for pParams->myBlock.\n\n", pszFunctionName);
 				retValue = 0;
 				goto uscita;
 			}
@@ -12558,8 +12439,7 @@ int LoadFirstBlock(Params *pParams, int objNum, const char *pszFunctionName)
 	{
 		pParams->pReadNextChar = ReadNextChar;
 
-		snprintf(pParams->szError, 8192, "ERROR LoadFirstBlock(%s): INVALID OBJ TYPE.\n\n", pszFunctionName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR LoadFirstBlock(%s): INVALID OBJ TYPE.\n\n", pszFunctionName);
 		retValue = 0;
 		goto uscita;
 	}
@@ -13228,9 +13108,7 @@ static void EmitExtractedWordsFromTst(Params *pParams)
 	}
 	if (scriptCount > 1)
 	{
-		snprintf(pParams->szError, sizeof(pParams->szError),
-				 "WARNING: multiple scripts/languages detected during word extraction; continuing.");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportWarning(pParams, "WARNING: multiple scripts/languages detected during word extraction; continuing.");
 	}
 
 	if (col.count > 1)
@@ -13276,8 +13154,7 @@ int ParseObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -13333,8 +13210,7 @@ int ParseObject(Params *pParams, int objNum)
 
 	if (!ParseNextObject(pParams, pParams->ObjPageTreeRoot.Number))
 	{
-		snprintf(pParams->szError, 8192, "ERROR!!! ParseNextObject\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR!!! ParseNextObject\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -13343,8 +13219,7 @@ int ParseObject(Params *pParams, int objNum)
 	if (NULL == pParams->pPagesTree)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseObject: treeNewNode failed for pParams->pPagesTree ROOT NODE.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseObject: treeNewNode failed for pParams->pPagesTree ROOT NODE.\n");
 		goto uscita;
 	}
 	pParams->myObjsTable[pParams->ObjPageTreeRoot.Number]->Obj.pTreeNode = pParams->pPagesTree;
@@ -13370,8 +13245,7 @@ int ParseObject(Params *pParams, int objNum)
 	{
 		if (!ParseDictionaryObject(pParams, pParams->nCurrentPageResources))
 		{
-			snprintf(pParams->szError, 8192, "ERROR ParseObject ROOT -> ParseDictionaryObject\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ParseObject ROOT -> ParseDictionaryObject\n");
 		}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseObject_FN)
@@ -13447,8 +13321,7 @@ int ParseObject(Params *pParams, int objNum)
 		pParams->pPagesArray = (Page *)malloc(sizeof(Page) * (pParams->nCountPagesFromPdf + 1));
 		if (NULL == pParams->pPagesArray)
 		{
-			snprintf(pParams->szError, 8192, "ERROR!!! ParseObject. Unable to allocate memory for the pages array for %d pages\n", pParams->nCountPagesFromPdf);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR!!! ParseObject. Unable to allocate memory for the pages array for %d pages\n", pParams->nCountPagesFromPdf);
 			retValue = 0;
 			goto uscita;
 		}
@@ -13485,8 +13358,7 @@ int ParseObject(Params *pParams, int objNum)
 			pParams->eCurrentObjType = OBJ_TYPE_GENERIC;
 			if (!ParseNextObject(pParams, nInt))
 			{
-				snprintf(pParams->szError, 8192, "ERROR!!! ParseNextObject 2\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR!!! ParseNextObject 2\n");
 				retValue = 0;
 				goto uscita;
 			}
@@ -13494,8 +13366,7 @@ int ParseObject(Params *pParams, int objNum)
 			pParentNode = pParams->myObjsTable[pParams->nCurrentPageParent]->Obj.pTreeNode;
 			if (NULL == pParentNode)
 			{
-				snprintf(pParams->szError, 8192, "ERROR!!! ParseObject: pParentNode is NULL! -> pParams->nCurrentPageParent = %d\n", pParams->nCurrentPageParent);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR!!! ParseObject: pParentNode is NULL! -> pParams->nCurrentPageParent = %d\n", pParams->nCurrentPageParent);
 				retValue = 0;
 				goto uscita;
 			}
@@ -13506,8 +13377,7 @@ int ParseObject(Params *pParams, int objNum)
 				if (NULL == pParentNode->firstchild)
 				{
 					retValue = 0;
-					snprintf(pParams->szError, 8192, "Error ParseObject: treeNewNode failed for pParentNode->firstchild NODE FIRST CHILD %d.\n", nInt);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "Error ParseObject: treeNewNode failed for pParentNode->firstchild NODE FIRST CHILD %d.\n", nInt);
 					goto uscita;
 				}
 
@@ -13531,8 +13401,7 @@ int ParseObject(Params *pParams, int objNum)
 					if (NULL == pSiblingNode->sibling)
 					{
 						retValue = 0;
-						snprintf(pParams->szError, 8192, "Error ParseObject: treeNewNode failed for pSiblingNode->sibling NODE SIBLING %d.\n", nInt);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error ParseObject: treeNewNode failed for pSiblingNode->sibling NODE SIBLING %d.\n", nInt);
 						goto uscita;
 					}
 
@@ -13550,8 +13419,7 @@ int ParseObject(Params *pParams, int objNum)
 					if (NULL == pFirstChildNode->sibling)
 					{
 						retValue = 0;
-						snprintf(pParams->szError, 8192, "Error ParseObject: treeNewNode failed for pFirstChildNode->sibling NODE SIBLING %d.\n", nInt);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error ParseObject: treeNewNode failed for pFirstChildNode->sibling NODE SIBLING %d.\n", nInt);
 						goto uscita;
 					}
 
@@ -13765,18 +13633,15 @@ int ParseObject(Params *pParams, int objNum)
 			{
 				numObjQueueContent = nFailedContentObj;
 
-				snprintf(pParams->szError, 8192, "ERROR ParseStreamObject streamobj number %d\n", numObjQueueContent);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR ParseStreamObject streamobj number %d\n", numObjQueueContent);
 
-				snprintf(pParams->szError, 8192, "START OF DUMP OF THE FAILED OBJECT:\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "START OF DUMP OF THE FAILED OBJECT:\n");
 
 				{
 					if (NULL != pParams->fpErrors)
 						PrintThisObject(pParams, numObjQueueContent, 0, 0, pParams->fpErrors);
 				}
-				snprintf(pParams->szError, 8192, "END OF DUMP OF THE FAILED OBJECT.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "END OF DUMP OF THE FAILED OBJECT.\n");
 
 				retValue = 0;
 				goto uscita;
@@ -13937,10 +13802,8 @@ int ParseInfoObject(Params *pParams, int objNum)
 
 		if (!PdfCryptoParams_Authenticate(pParams->pCryptoParams))
 		{
-			snprintf(pParams->szError, 8192,
-					 "[ParseInfoObject] WARNING: authentication failed: %s\n",
-					 pParams->pCryptoParams->szError);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "[ParseInfoObject] WARNING: authentication failed: %s\n",
+						  pParams->pCryptoParams->szError);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseInfoObject_FN)
 			wprintf(L"[ParseInfoObject] WARNING: authentication failed: %s\n",
 					pParams->pCryptoParams->szError);
@@ -14032,10 +13895,8 @@ int ParseInfoObject(Params *pParams, int objNum)
 
 						if (cp == NULL)
 						{
-							snprintf(pParams->szError, 8192,
-									 "[ParseInfoObject]   /%-12s : (error: cryptographic parameters missing)\n",
-									 szKey);
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "[ParseInfoObject]   /%-12s : (error: cryptographic parameters missing)\n",
+										  szKey);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseInfoObject_FN)
 							wprintf(L"  /%-12s : (error: cryptographic parameters missing)\n", szKey);
 #endif
@@ -14058,13 +13919,11 @@ int ParseInfoObject(Params *pParams, int objNum)
 
 							if (!bDecryptOK)
 							{
-								snprintf(pParams->szError, 8192,
-										 "[ParseInfoObject]   /%-12s : (decryption error: %s)\n",
-										 szKey,
-										 (cp != NULL && cp->szError[0] != '\0')
-											 ? cp->szError
-											 : "ignoto");
-								myShowErrorMessage(pParams, pParams->szError, 1);
+								myReportError(pParams, "[ParseInfoObject]   /%-12s : (decryption error: %s)\n",
+											  szKey,
+											  (cp != NULL && cp->szError[0] != '\0')
+												  ? cp->szError
+												  : "ignoto");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseInfoObject_FN)
 								wprintf(L"  /%-12s : (decryption error: %s)\n",
 										szKey,
@@ -14104,8 +13963,7 @@ int ParseInfoObject(Params *pParams, int objNum)
 							}
 							else
 							{
-								snprintf(pParams->szError, 8192, "[ParseInfoObject]   /%-12s : (string decoding error)\n", szKey);
-								myShowErrorMessage(pParams, pParams->szError, 1);
+								myReportError(pParams, "[ParseInfoObject]   /%-12s : (string decoding error)\n", szKey);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_ParseInfoObject_FN)
 								wprintf(L"  /%-12s : (string decoding error)\n", szKey);
 #endif
@@ -14216,8 +14074,7 @@ int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNum
 		}
 		else
 		{
-			snprintf(pParams->szError, 8192, "Error PrintThisObject: invalid objNum -> %d\n", objNum);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error PrintThisObject: invalid objNum -> %d\n", objNum);
 		}
 		goto uscita;
 	}
@@ -14330,8 +14187,7 @@ int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNum
 		{
 			if (fseek(pParams->fp, uStreamOffset + uStreamLength, SEEK_SET) != 0)
 			{
-				snprintf(pParams->szError, 8192, "ERROR PrintThisObject: fseek\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR PrintThisObject: fseek\n");
 				retValue = 0;
 				goto uscita;
 			}
@@ -14395,8 +14251,7 @@ int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNum
 
 		if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET) != 0)
 		{
-			snprintf(pParams->szError, 8192, "ERROR PrintThisObject: fseek\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR PrintThisObject: fseek\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -14415,8 +14270,7 @@ int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNum
 
 		if (!contentobj(pParams))
 		{
-			snprintf(pParams->szError, 8192, "\n\nERRORE PrintThisObject -> contentobj: objNum = %d; pParams->myObjsTable[%d]->Obj.Offset = %d\n\n", objNum, objNum, pParams->myObjsTable[objNum]->Obj.Offset);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "\n\nERRORE PrintThisObject -> contentobj: objNum = %d; pParams->myObjsTable[%d]->Obj.Offset = %d\n\n", objNum, objNum, pParams->myObjsTable[objNum]->Obj.Offset);
 			retValue = 0;
 			goto uscita;
 		}
@@ -14429,8 +14283,7 @@ int PrintThisObject(Params *pParams, int objNum, int bDecodeStream, int nPageNum
 		pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, NULL);
 		if (NULL == pszDecodedStream)
 		{
-			snprintf(pParams->szError, 8192, "ERROR PrintThisObject: getDecodedStream\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR PrintThisObject: getDecodedStream\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -14526,8 +14379,7 @@ int PrintThisObjectFontFile(Params *pParams, int objNum, FILE *fpOutput)
 		}
 		else
 		{
-			snprintf(pParams->szError, 8192, "Error PrintThisObjectFontFile: invalid objNum -> %d\n", objNum);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error PrintThisObjectFontFile: invalid objNum -> %d\n", objNum);
 		}
 		goto uscita;
 	}
@@ -14578,8 +14430,7 @@ int PrintThisObjectFontFile(Params *pParams, int objNum, FILE *fpOutput)
 
 					if (fseek(pParams->fp, uStreamOffset, SEEK_SET) != 0)
 					{
-						snprintf(pParams->szError, 8192, "ERROR PrintThisObjectFontFile: fseek\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR PrintThisObjectFontFile: fseek\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -14589,8 +14440,7 @@ int PrintThisObjectFontFile(Params *pParams, int objNum, FILE *fpOutput)
 					myStreamBlock = (unsigned char *)malloc(sizeof(unsigned char) * uStreamLength);
 					if (NULL == myStreamBlock)
 					{
-						snprintf(pParams->szError, 8192, "ERROR PrintThisObjectFontFile: malloc failed for myStreamBlock.\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR PrintThisObjectFontFile: malloc failed for myStreamBlock.\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -14670,8 +14520,7 @@ int PrintThisObjectFontFile(Params *pParams, int objNum, FILE *fpOutput)
 		{
 			if (fseek(pParams->fp, uStreamOffset + uStreamLength, SEEK_SET) != 0)
 			{
-				snprintf(pParams->szError, 8192, "ERROR PrintThisObjectFontFile: fseek\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR PrintThisObjectFontFile: fseek\n");
 				retValue = 0;
 				goto uscita;
 			}
@@ -14749,8 +14598,7 @@ int ParseNextObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseNextObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseNextObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -14809,8 +14657,7 @@ unsigned char *getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyC
 
 	if (0 == pContent->Offset)
 	{
-		snprintf(pParams->szError, 8192, "ERROR getDecodedStream: pContent->Offset = 0\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getDecodedStream: pContent->Offset = 0\n");
 		goto uscita;
 	}
 
@@ -14822,9 +14669,7 @@ unsigned char *getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyC
 
 	if (pszEncodedStream == NULL)
 	{
-		snprintf(pParams->szError, 8192, "ERROR getDecodedStream: unable to allocate %lu bytes to read the stream.\n", (unsigned long)EncodedStreamSize + 1UL);
-
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getDecodedStream: unable to allocate %lu bytes to read the stream.\n", (unsigned long)EncodedStreamSize + 1UL);
 		goto uscita;
 	}
 
@@ -14833,8 +14678,7 @@ unsigned char *getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyC
 	bytesRead = fread(pszEncodedStream, 1, pContent->LengthFromPdf, pParams->fp);
 	if (bytesRead < pContent->LengthFromPdf)
 	{
-		snprintf(pParams->szError, 8192, "\nERROR getDecodedStream: fread read %zu bytes while the pdf specifies %lu\n", bytesRead, pContent->LengthFromPdf);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "\nERROR getDecodedStream: fread read %zu bytes while the pdf specifies %lu\n", bytesRead, pContent->LengthFromPdf);
 		goto uscita;
 	}
 	pszEncodedStream[bytesRead] = '\0';
@@ -14891,16 +14735,11 @@ unsigned char *getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyC
 
 		if (!bDecryptOK)
 		{
-			snprintf(
-				pParams->szError,
-				8192,
-				"ERROR getDecodedStream: Decrypt failed for object "
-				"%u %u R: %s\n",
-				(unsigned int)pContent->ObjectNumber,
-				(unsigned int)pContent->GenerationNumber,
-				cp->szError);
-
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR getDecodedStream: Decrypt failed for object "
+								   "%u %u R: %s\n",
+						  (unsigned int)pContent->ObjectNumber,
+						  (unsigned int)pContent->GenerationNumber,
+						  cp->szError);
 			goto uscita;
 		}
 
@@ -14921,12 +14760,7 @@ unsigned char *getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyC
 
 	if (pszDecodedStream == NULL)
 	{
-		snprintf(
-			pParams->szError,
-			8192,
-			"ERROR getDecodedStream: DecodeStream failed.\n");
-
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getDecodedStream: DecodeStream failed.\n");
 		goto uscita;
 	}
 
@@ -14959,8 +14793,7 @@ int CheckObjectType(Params *pParams, int objNum)
 	if (objNum < 1 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error CheckObjectType: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error CheckObjectType: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -14980,8 +14813,7 @@ int CheckObjectType(Params *pParams, int objNum)
 
 	if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error CheckObjectType fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error CheckObjectType fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -15014,8 +14846,7 @@ int ParseStmObj(Params *pParams, int objNum)
 	if (objNum < 1 || (uint32_t)objNum >= pParams->nObjsTableSizeFromPrescanFile)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseStmObj: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStmObj: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -15031,8 +14862,7 @@ int ParseStmObj(Params *pParams, int objNum)
 
 	if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseStmObj fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStmObj fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -15095,8 +14925,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 
 	if (fseek(pParams->fp, pParams->offsetXRefObjStream, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseTrailerXRefStreamObject fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseTrailerXRefStreamObject fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -15106,8 +14935,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 
 	if (pParams->blockLen < 3)
 	{
-		snprintf(pParams->szError, 8192, "Error ParseTrailerXRefStreamObject: wrong offset of object no. %d -> %d\n", pParams->nXRefStreamObjNum, pParams->offsetXRefObjStream);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseTrailerXRefStreamObject: wrong offset of object no. %d -> %d\n", pParams->nXRefStreamObjNum, pParams->offsetXRefObjStream);
 		retValue = 0;
 		goto uscita;
 	}
@@ -15127,8 +14955,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 
 	if (!xrefstream_obj(pParams))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseTrailerXRefStreamObject: xrefstream_obj failed\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseTrailerXRefStreamObject: xrefstream_obj failed\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -15136,8 +14963,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 	pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, NULL);
 	if (NULL == pszDecodedStream)
 	{
-		snprintf(pParams->szError, 8192, "Error ParseTrailerXRefStreamObject: getDecodedStream failed\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseTrailerXRefStreamObject: getDecodedStream failed\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -15206,11 +15032,9 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 		// bounds check on nObjNum to avoid SIGSEGV
 		if (nObjNum < 0 || nObjNum >= (int)pParams->nObjsTableSizeFromPrescanFile)
 		{
-			snprintf(pParams->szError, 8192,
-					 "ParseTrailerXRefStreamObject: nObjNum = %d fuori dai limiti [0..%u]. "
-					 "Probable wrong /Index or /Size. Skipping the entry.\n",
-					 nObjNum, pParams->nObjsTableSizeFromPrescanFile - 1);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ParseTrailerXRefStreamObject: nObjNum = %d fuori dai limiti [0..%u]. "
+								   "Probable wrong /Index or /Size. Skipping the entry.\n",
+						  nObjNum, pParams->nObjsTableSizeFromPrescanFile - 1);
 
 			// Consume the W3 bytes lacking (the cycle for outdoor only makes y++)
 			y += pParams->trailerW3 - 1;
@@ -15332,8 +15156,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 
 		if (fseek(pParams->fp, pParams->myPdfTrailer.Prev, SEEK_SET))
 		{
-			snprintf(pParams->szError, 8192, "Error ParseTrailerXRefStreamObject fseek\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ParseTrailerXRefStreamObject fseek\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -15345,8 +15168,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 
 		if (!xrefstream_obj(pParams))
 		{
-			snprintf(pParams->szError, 8192, "Error ParseTrailerXRefStreamObject: xrefstream_obj failed\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ParseTrailerXRefStreamObject: xrefstream_obj failed\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -15354,8 +15176,7 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 		pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, NULL);
 		if (NULL == pszDecodedStream)
 		{
-			snprintf(pParams->szError, 8192, "Error ParseTrailerXRefStreamObject: getDecodedStream failed\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error ParseTrailerXRefStreamObject: getDecodedStream failed\n");
 			retValue = 0;
 			goto uscita;
 		}
@@ -15424,11 +15245,9 @@ int ParseTrailerXRefStreamObject(Params *pParams)
 			// bounds check on nObjNum to avoid SIGSEGV
 			if (nObjNum < 0 || nObjNum >= (int)pParams->nObjsTableSizeFromPrescanFile)
 			{
-				snprintf(pParams->szError, 8192,
-						 "ParseTrailerXRefStreamObject: nObjNum = %d fuori dai limiti [0..%u]. "
-						 "Probable wrong /Index or /Size. Skipping the entry.\n",
-						 nObjNum, pParams->nObjsTableSizeFromPrescanFile - 1);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ParseTrailerXRefStreamObject: nObjNum = %d fuori dai limiti [0..%u]. "
+									   "Probable wrong /Index or /Size. Skipping the entry.\n",
+							  nObjNum, pParams->nObjsTableSizeFromPrescanFile - 1);
 
 				// Consume the W3 bytes lacking (the cycle for outdoor only makes y++)
 				y += pParams->trailerW3 - 1;
@@ -15549,8 +15368,7 @@ int ParseStreamObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseStreamObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -15566,8 +15384,7 @@ int ParseStreamObject(Params *pParams, int objNum)
 
 	if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset - 1, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseStreamObject: fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamObject: fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -15576,8 +15393,7 @@ int ParseStreamObject(Params *pParams, int objNum)
 
 	if (pParams->blockLen < 3)
 	{
-		snprintf(pParams->szError, 8192, "Error ParseStreamObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
 		retValue = 0;
 		goto uscita;
 	}
@@ -15587,8 +15403,7 @@ int ParseStreamObject(Params *pParams, int objNum)
 	c = pParams->myBlock[pParams->blockCurPos++];
 	if ((c != '\n' && c != '\r' && c != ' ' && c != '\t' && c != '\f' && c != '\b' && c != '\0'))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseStreamObject: object no. %d; expected space, found '%c'\n", objNum, c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamObject: object no. %d; expected space, found '%c'\n", objNum, c);
 		retValue = 0;
 		goto uscita;
 	}
@@ -15619,8 +15434,7 @@ int ParseStreamXObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseStreamXObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamXObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -15636,8 +15450,7 @@ int ParseStreamXObject(Params *pParams, int objNum)
 
 	if (fseek(pParams->fp, pParams->myObjsTable[objNum]->Obj.Offset - 1, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseStreamXObject fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamXObject fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -15646,8 +15459,7 @@ int ParseStreamXObject(Params *pParams, int objNum)
 
 	if (pParams->blockLen < 3)
 	{
-		snprintf(pParams->szError, 8192, "Error ParseStreamXObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamXObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
 		retValue = 0;
 		goto uscita;
 	}
@@ -15657,8 +15469,7 @@ int ParseStreamXObject(Params *pParams, int objNum)
 	c = pParams->myBlock[pParams->blockCurPos++];
 	if ((c != '\n' && c != '\r' && c != ' ' && c != '\t' && c != '\f' && c != '\b' && c != '\0'))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseStreamXObject: object no. %d; expected space, found '%c'\n", objNum, c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseStreamXObject: object no. %d; expected space, found '%c'\n", objNum, c);
 		retValue = 0;
 		goto uscita;
 	}
@@ -15799,8 +15610,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 			pParams->pCodeSpaceRangeArray = (CodeSpaceRange_t *)malloc(sizeof(CodeSpaceRange_t) * lastInteger);
 			if (NULL == pParams->pCodeSpaceRangeArray)
 			{
-				snprintf(pParams->szError, 8192, "ParseCMapStream: unable to allocate memory for pParams->pCodeSpaceRangeArray\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ParseCMapStream: unable to allocate memory for pParams->pCodeSpaceRangeArray\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_CMAP_STREAM)
 				wprintf(L"ParseCMapStream: unable to allocate memory for pParams->pCodeSpaceRangeArray\n");
 #endif
@@ -16056,8 +15866,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_CMAP_STREAM)
 						wprintf(L"ERROR ParseCMapStream 1: expected T_INT_LITERAL\n");
 #endif
-						snprintf(pParams->szError, 8192, "ERROR ParseCMapStream 1: expected T_INT_LITERAL\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ParseCMapStream 1: expected T_INT_LITERAL\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -16106,8 +15915,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_CMAP_STREAM)
 						wprintf(L"ERROR ParseCMapStream 2: expected T_INT_LITERAL\n");
 #endif
-						snprintf(pParams->szError, 8192, "ERROR ParseCMapStream 2: expected T_INT_LITERAL\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ParseCMapStream 2: expected T_INT_LITERAL\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -16154,8 +15962,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_CMAP_STREAM)
 						wprintf(L"ERROR ParseCMapStream 3: expected T_INT_LITERAL\n");
 #endif
-						snprintf(pParams->szError, 8192, "ERROR ParseCMapStream 3: expected T_INT_LITERAL\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ParseCMapStream 3: expected T_INT_LITERAL\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -16204,8 +16011,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_CMAP_STREAM)
 						wprintf(L"ERROR ParseCMapStream 4: expected T_INT_LITERAL\n");
 #endif
-						snprintf(pParams->szError, 8192, "ERROR ParseCMapStream 4: expected T_INT_LITERAL\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ParseCMapStream 4: expected T_INT_LITERAL\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -16310,8 +16116,7 @@ int ParseCMapStream(Params *pParams, int objNum, unsigned char *pszDecodedStream
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_CMAP_STREAM)
 						wprintf(L"ERROR ParseCMapStream: expected T_STRING_HEXADECIMAL or T_NAME\n");
 #endif
-						snprintf(pParams->szError, 8192, "ERROR ParseCMapStream: expected T_STRING_HEXADECIMAL or T_NAME\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ParseCMapStream: expected T_STRING_HEXADECIMAL or T_NAME\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -16563,8 +16368,7 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 			pParams->pCodeSpaceRangeArray = (CodeSpaceRange_t *)malloc(sizeof(CodeSpaceRange_t) * lastInteger);
 			if (NULL == pParams->pCodeSpaceRangeArray)
 			{
-				snprintf(pParams->szError, 8192, "ParseToUnicodeStream: unable to allocate memory for pParams->pCodeSpaceRangeArray\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ParseToUnicodeStream: unable to allocate memory for pParams->pCodeSpaceRangeArray\n");
 // fwprintf(pParams->fpErrors, L"ParseToUnicodeStream: impossible to allocate memory for pParams->pCodeSpaceRangeArray\n");
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_TOUNICODE_STREAM)
 				wprintf(L"ParseToUnicodeStream: unable to allocate memory for pParams->pCodeSpaceRangeArray\n");
@@ -16795,8 +16599,7 @@ int ParseToUnicodeStream(Params *pParams, int objNum, unsigned char *pszDecodedS
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_TOUNICODE_STREAM)
 						wprintf(L"ERROR ParseToUnicodeStream: expected T_STRING_HEXADECIMAL or T_NAME\n");
 #endif
-						snprintf(pParams->szError, 8192, "ERROR ParseToUnicodeStream: expected T_STRING_HEXADECIMAL or T_NAME\n");
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR ParseToUnicodeStream: expected T_STRING_HEXADECIMAL or T_NAME\n");
 						retValue = 0;
 						goto uscita;
 					}
@@ -17006,8 +16809,7 @@ int ParseCMapObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseCMapObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseCMapObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17103,8 +16905,7 @@ int ParseCIDFontObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseCIDFontObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseCIDFontObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17154,8 +16955,7 @@ int ParseEncryptObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseEncryptObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseEncryptObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17626,8 +17426,7 @@ int ParseFontObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseFontObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseFontObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17715,8 +17514,7 @@ int ParseGsObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseGsObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseGsObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17762,8 +17560,7 @@ int ParseFontWidthsArray(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseFontWidthsArray: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseFontWidthsArray: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17807,8 +17604,7 @@ int ParseFontDescriptorObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseFontDescriptorObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseFontDescriptorObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17852,8 +17648,7 @@ int ParseEncodingObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseEncodingObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseEncodingObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17897,8 +17692,7 @@ int ParseDictionaryObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseDictionaryObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseDictionaryObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17925,9 +17719,7 @@ int ParseDictionaryObject(Params *pParams, int objNum)
 
 	if (!resourcesdictionary(pParams))
 	{
-		snprintf(pParams->szError, 8192, "\nERRORE ParseDictionaryObject resourcesdictionary -> pParams->nObjToParse = %d\n", pParams->nObjToParse);
-
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "\nERRORE ParseDictionaryObject resourcesdictionary -> pParams->nObjToParse = %d\n", pParams->nObjToParse);
 
 		if (NULL != pParams->fpErrors)
 			PrintThisObject(pParams, pParams->nObjToParse, 0, pParams->nCurrentPageNum, pParams->fpErrors);
@@ -17952,8 +17744,7 @@ int ParseLengthObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseLengthObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseLengthObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -17969,8 +17760,7 @@ int ParseLengthObject(Params *pParams, int objNum)
 	pParams->fpLengthObjRef = fopen(pParams->szFileName, "rb");
 	if (pParams->fpLengthObjRef == NULL)
 	{
-		snprintf(pParams->szError, 8192, "Error opening file '%s'.\n\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error opening file '%s'.\n\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita;
 	}
@@ -17979,8 +17769,7 @@ int ParseLengthObject(Params *pParams, int objNum)
 
 	if (fseek(pParams->fpLengthObjRef, pParams->myObjsTable[objNum]->Obj.Offset - 1, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseLengthObject fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseLengthObject fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -17989,8 +17778,7 @@ int ParseLengthObject(Params *pParams, int objNum)
 
 	if (pParams->blockLenLengthObj < 3)
 	{
-		snprintf(pParams->szError, 8192, "Error ParseLengthObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseLengthObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
 		retValue = 0;
 		goto uscita;
 	}
@@ -18000,8 +17788,7 @@ int ParseLengthObject(Params *pParams, int objNum)
 	c = pParams->myBlockLengthObj[pParams->blockCurPosLengthObj++];
 	if ((c != '\n' && c != '\r' && c != ' ' && c != '\t' && c != '\f' && c != '\b' && c != '\0'))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseLengthObject: object no. %d; expected space, found '%c'\n", objNum, c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseLengthObject: object no. %d; expected space, found '%c'\n", objNum, c);
 		retValue = 0;
 		goto uscita;
 	}
@@ -18016,8 +17803,7 @@ int ParseLengthObject(Params *pParams, int objNum)
 
 	if (!lengthobj(pParams))
 	{
-		snprintf(pParams->szError, 8192, "\nERRORE ParseLengthObject lengthobj -> pParams->nObjToParse = %d\n", pParams->nObjToParse);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "\nERRORE ParseLengthObject lengthobj -> pParams->nObjToParse = %d\n", pParams->nObjToParse);
 		retValue = 0;
 		goto uscita;
 	}
@@ -18046,8 +17832,7 @@ int ParseIntegerObject(Params *pParams, int objNum)
 	if (objNum < 1 || objNum >= pParams->myPdfTrailer.Size)
 	{
 		retValue = 0;
-		snprintf(pParams->szError, 8192, "Error ParseLengthObject: invalid objNum -> %d\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseLengthObject: invalid objNum -> %d\n", objNum);
 		goto uscita;
 	}
 
@@ -18062,8 +17847,7 @@ int ParseIntegerObject(Params *pParams, int objNum)
 	pParams->fpLengthObjRef = fopen(pParams->szFileName, "rb");
 	if (pParams->fpLengthObjRef == NULL)
 	{
-		snprintf(pParams->szError, 8192, "Error opening file '%s'.\n\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error opening file '%s'.\n\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita;
 	}
@@ -18072,8 +17856,7 @@ int ParseIntegerObject(Params *pParams, int objNum)
 
 	if (fseek(pParams->fpLengthObjRef, pParams->myObjsTable[objNum]->Obj.Offset - 1, SEEK_SET))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseIntegerObject fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseIntegerObject fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -18082,8 +17865,7 @@ int ParseIntegerObject(Params *pParams, int objNum)
 
 	if (pParams->blockLenLengthObj < 3)
 	{
-		snprintf(pParams->szError, 8192, "Error ParseIntegerObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseIntegerObject: wrong offset of object no. %d -> %d\n", objNum, pParams->myObjsTable[objNum]->Obj.Offset);
 		retValue = 0;
 		goto uscita;
 	}
@@ -18093,8 +17875,7 @@ int ParseIntegerObject(Params *pParams, int objNum)
 	c = pParams->myBlockLengthObj[pParams->blockCurPosLengthObj++];
 	if ((c != '\n' && c != '\r' && c != ' ' && c != '\t' && c != '\f' && c != '\b' && c != '\0'))
 	{
-		snprintf(pParams->szError, 8192, "Error ParseIntegerObject: object no. %d; expected space, found '%c'\n", objNum, c);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error ParseIntegerObject: object no. %d; expected space, found '%c'\n", objNum, c);
 		retValue = 0;
 		goto uscita;
 	}
@@ -18109,8 +17890,7 @@ int ParseIntegerObject(Params *pParams, int objNum)
 
 	if (!integer_obj(pParams))
 	{
-		snprintf(pParams->szError, 8192, "\nERRORE ParseIntegerObject lengthobj -> pParams->nObjToParse = %d\n", pParams->nObjToParse);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "\nERRORE ParseIntegerObject lengthobj -> pParams->nObjToParse = %d\n", pParams->nObjToParse);
 		retValue = 0;
 		goto uscita;
 	}
@@ -18137,8 +17917,7 @@ int obj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR obj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR obj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
@@ -18156,8 +17935,7 @@ int obj(Params *pParams)
 
 	if (pParams->nObjToParse != pParams->nCurrentObjNum)
 	{
-		snprintf(pParams->szError, 8192, "ERROR parsing obj: the number %d specified in the trailer does not match the current number -> %d\n", pParams->nObjToParse, pParams->nCurrentObjNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR parsing obj: the number %d specified in the trailer does not match the current number -> %d\n", pParams->nObjToParse, pParams->nCurrentObjNum);
 		return 0;
 	}
 
@@ -18317,8 +18095,7 @@ int objitem(Params *pParams)
 		// GetNextToken(pParams);
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "Error parsing objitem: pParams->myToken.Type = %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing objitem: pParams->myToken.Type = %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -18572,8 +18349,7 @@ int pagetree(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR pagetree: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR pagetree: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -18591,8 +18367,7 @@ int pagetree(Params *pParams)
 
 	if (pParams->nObjToParse != pParams->nCurrentObjNum)
 	{
-		snprintf(pParams->szError, 8192, "ERROR parsing pagetree: the number %d specified in the trailer does not match the current number -> %d\n", pParams->nObjToParse, pParams->nCurrentObjNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR parsing pagetree: the number %d specified in the trailer does not match the current number -> %d\n", pParams->nObjToParse, pParams->nCurrentObjNum);
 		return 0;
 	}
 
@@ -18668,8 +18443,7 @@ int pagetree(Params *pParams)
 			pParams->myObjsTable[pParams->nCurrentPageParsingObj]->pszDirectFontResourceString = (unsigned char *)malloc(pParams->lenDirectFontResourceString + sizeof(unsigned char));
 			if (NULL == pParams->myObjsTable[pParams->nCurrentPageParsingObj]->pszDirectFontResourceString)
 			{
-				snprintf(pParams->szError, 8192, "ERROR parsing pagetree: malloc failed for pParams->myObjsTable[%u]->pszDirectFontResourceString\n", pParams->nCurrentPageParsingObj);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR parsing pagetree: malloc failed for pParams->myObjsTable[%u]->pszDirectFontResourceString\n", pParams->nCurrentPageParsingObj);
 				wprintf(L"ERROR parsing pagetree: malloc failed for pParams->myObjsTable[%u]->pszDirectFontResourceString\n", pParams->nCurrentPageParsingObj);
 				return 0;
 			}
@@ -18690,8 +18464,7 @@ int pagetree(Params *pParams)
 			pParams->myObjsTable[pParams->nCurrentPageParsingObj]->pszDirectGsResourceString = (unsigned char *)malloc(pParams->lenDirectGsResourceString + sizeof(unsigned char));
 			if (NULL == pParams->myObjsTable[pParams->nCurrentPageParsingObj]->pszDirectGsResourceString)
 			{
-				snprintf(pParams->szError, 8192, "ERROR parsing pagetree: malloc failed for pParams->myObjsTable[%u]->pszDirectGsResourceString\n", pParams->nCurrentPageParsingObj);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR parsing pagetree: malloc failed for pParams->myObjsTable[%u]->pszDirectGsResourceString\n", pParams->nCurrentPageParsingObj);
 				wprintf(L"ERROR parsing pagetree: malloc failed for pParams->myObjsTable[%u]->pszDirectGsResourceString\n", pParams->nCurrentPageParsingObj);
 				return 0;
 			}
@@ -19041,8 +18814,7 @@ int pagetreeobj(Params *pParams)
 		pParams->bFontsKeys = 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "Error parsing pagetreeobj: invalid token: %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing pagetreeobj: invalid token: %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\0', ' ', 1);
 #endif
@@ -19138,8 +18910,7 @@ int pagetreearrayobjs(Params *pParams)
 
 			if (pParams->myToken.Type == T_ERROR || pParams->myToken.Type == T_EOF)
 			{
-				snprintf(pParams->szError, 8192, "Error parsing pagetreearrayobjs: invalid token: %d\n", pParams->myToken.Type);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "Error parsing pagetreearrayobjs: invalid token: %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), '\0', ' ', 1);
 #endif
@@ -19226,8 +18997,7 @@ int contentobj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -19274,8 +19044,7 @@ int contentobj(Params *pParams)
 
 	if (!(pParams->bStreamLengthIsPresent))
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentobj: the 'Length' key is missing.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentobj: the 'Length' key is missing.\n");
 		return 0;
 	}
 
@@ -19337,8 +19106,7 @@ int contentobjbody(Params *pParams)
 
 	if (pParams->myToken.Type != T_KW_STREAM)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentobjbody: Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentobjbody: Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -19354,8 +19122,7 @@ int contentobjbody(Params *pParams)
 
 	if (fseek(pParams->fp, pParams->CurrentContent.Offset + pParams->CurrentContent.LengthFromPdf, SEEK_SET) != 0)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentobjbody: fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentobjbody: fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -19416,8 +19183,7 @@ int contentobjbody(Params *pParams)
 	{
 		if (pParams->nCountDecodeParams != pParams->nCountFilters)
 		{
-			snprintf(pParams->szError, 8192, "ERROR parsing contentobjbody: the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->nCountDecodeParams, pParams->nCountFilters);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR parsing contentobjbody: the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->nCountDecodeParams, pParams->nCountFilters);
 			retValue = 0;
 			goto uscita;
 		}
@@ -19445,8 +19211,7 @@ int streamdictitems(Params *pParams)
 {
 	if (pParams->myToken.Type != T_NAME)
 	{
-		snprintf(pParams->szError, 8192, "ERROR streamdictitems: Expected token T_NAME, found TOKEN no. %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR streamdictitems: Expected token T_NAME, found TOKEN no. %d\n", pParams->myToken.Type);
 		return 0;
 	}
 	strncpy(pParams->szCurrKeyName, pParams->myToken.vString, strnlen(pParams->myToken.vString, 4096) + 1);
@@ -19549,8 +19314,7 @@ int contentkeyvalue(Params *pParams)
 
 				if (!ParseLengthObject(pParams, n1))
 				{
-					snprintf(pParams->szError, 8192, "ERROR contentkeyvalue streamobj number %d\n", n1);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR contentkeyvalue streamobj number %d\n", n1);
 					return 0;
 				}
 
@@ -19567,8 +19331,7 @@ int contentkeyvalue(Params *pParams)
 		{
 			if ((strncmp(pParams->myToken.vString, "FlateDecode", 1024) != 0) && pParams->bStreamStateToUnicode && !pParams->bSingleObjectParse)
 			{
-				snprintf(pParams->szError, 8192, "ERROR contentkeyvalue(bStreamStateToUnicode): Filters other than FlateDecode are not supported in this version of the program.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR contentkeyvalue(bStreamStateToUnicode): Filters other than FlateDecode are not supported in this version of the program.\n");
 				return 0;
 			}
 
@@ -19622,8 +19385,7 @@ int contentkeyvalue(Params *pParams)
 			pParams->nCountDecodeParams++;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR contentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -19710,8 +19472,7 @@ int contentkeyarray(Params *pParams)
 	case T_QCPAREN:
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR contentkeyarray: Expected one of these tokens: T_NAME, T_KW_NULL, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentkeyarray: Expected one of these tokens: T_NAME, T_KW_NULL, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -19752,8 +19513,7 @@ int contentkeydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 	if (NULL == pParams->myDataDecodeParams.pszKey)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 		return 0;
 	}
 	strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -19778,8 +19538,7 @@ int contentkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			snprintf(pParams->szError, 8192, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 			return 0;
 		}
 		strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -19908,8 +19667,7 @@ int contentkeyvalueinternal(Params *pParams)
 			return 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR contentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -19970,8 +19728,7 @@ int lengthobj(Params *pParams)
 
 	if (pParams->myTokenLengthObj.Type != T_INT_LITERAL)
 	{
-		snprintf(pParams->szError, 8192, "\nERROR lengthobj -> syntax error: Expected token T_INT_LITERAL, found token no. %d\n", pParams->myTokenLengthObj.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "\nERROR lengthobj -> syntax error: Expected token T_INT_LITERAL, found token no. %d\n", pParams->myTokenLengthObj.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myTokenLengthObj), '\0', ' ', 1);
 #endif
@@ -19990,8 +19747,7 @@ int lengthobj(Params *pParams)
 	// that this scanner knows.
 	if (T_KW_ENDOBJ != pParams->myTokenLengthObj.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR lengthobj -> syntax error: expected 'endobj', found token no. %d\n", pParams->myTokenLengthObj.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR lengthobj -> syntax error: expected 'endobj', found token no. %d\n", pParams->myTokenLengthObj.Type);
 		return 0;
 	}
 
@@ -20014,8 +19770,7 @@ int integer_obj(Params *pParams)
 
 	if (pParams->myTokenLengthObj.Type != T_INT_LITERAL)
 	{
-		snprintf(pParams->szError, 8192, "\nERROR integer_obj -> syntax error: Expected token T_INT_LITERAL, found token no. %d\n", pParams->myTokenLengthObj.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "\nERROR integer_obj -> syntax error: Expected token T_INT_LITERAL, found token no. %d\n", pParams->myTokenLengthObj.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myTokenLengthObj), '\0', ' ', 1);
 #endif
@@ -20034,8 +19789,7 @@ int integer_obj(Params *pParams)
 	// that this scanner knows.
 	if (T_KW_ENDOBJ != pParams->myTokenLengthObj.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR integer_obj -> syntax error: expected 'endobj', found token no. %d\n", pParams->myTokenLengthObj.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR integer_obj -> syntax error: expected 'endobj', found token no. %d\n", pParams->myTokenLengthObj.Type);
 		return 0;
 	}
 
@@ -20319,8 +20073,7 @@ int resourcesdictionary(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR resourcesdictionary: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR resourcesdictionary: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -20927,8 +20680,7 @@ int resourcesdictionaryitems(Params *pParams)
 			pParams->pszDirectFontResourceString = (unsigned char *)malloc(sizeof(unsigned char) * pParams->nSizeDirectResourceString);
 			if (NULL == pParams->pszDirectFontResourceString)
 			{
-				snprintf(pParams->szError, 8192, "ERROR resourcesdictionaryitems: malloc failed for pParams->pszDirectFontResourceString\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR resourcesdictionaryitems: malloc failed for pParams->pszDirectFontResourceString\n");
 				wprintf(L"ERROR resourcesdictionaryitems: malloc failed for pParams->pszDirectFontResourceString\n");
 				return 0;
 			}
@@ -20955,8 +20707,7 @@ int resourcesdictionaryitems(Params *pParams)
 			pParams->pszDirectGsResourceString = (unsigned char *)malloc(sizeof(unsigned char) * pParams->nSizeDirectResourceString);
 			if (NULL == pParams->pszDirectGsResourceString)
 			{
-				snprintf(pParams->szError, 8192, "ERROR resourcesdictionaryitems: malloc failed for pParams->pszDirectGsResourceString\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR resourcesdictionaryitems: malloc failed for pParams->pszDirectGsResourceString\n");
 				wprintf(L"ERROR resourcesdictionaryitems: malloc failed for pParams->pszDirectGsResourceString\n");
 				return 0;
 			}
@@ -21007,8 +20758,7 @@ int resourcesdictionaryitems(Params *pParams)
 		pParams->bGsKeys = 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "Error parsing resourcesdictionaryitems: invalid token: %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing resourcesdictionaryitems: invalid token: %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\0', ' ', 1);
 #endif
@@ -21031,8 +20781,7 @@ int resourcesarrayobjs(Params *pParams)
 
 		if (pParams->myToken.Type == T_ERROR || pParams->myToken.Type == T_EOF)
 		{
-			snprintf(pParams->szError, 8192, "Error parsing resourcesarrayobjs: invalid token: %d\n", pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "Error parsing resourcesarrayobjs: invalid token: %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 			PrintToken(&(pParams->myToken), '\0', ' ', 1);
 #endif
@@ -21145,8 +20894,7 @@ int contentxobj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentxobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentxobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -21205,8 +20953,7 @@ int contentxobj(Params *pParams)
 
 	if (!(pParams->bStreamLengthIsPresent))
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentxobj: the 'Length' key is missing.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentxobj: the 'Length' key is missing.\n");
 		return 0;
 	}
 
@@ -21344,8 +21091,7 @@ int contentxobjbody(Params *pParams)
 
 	if (pParams->myToken.Type != T_KW_STREAM)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentxobjbody: Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentxobjbody: Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -21363,8 +21109,7 @@ int contentxobjbody(Params *pParams)
 
 	if (fseek(pParams->fp, pParams->CurrentContent.Offset + pParams->CurrentContent.LengthFromPdf, SEEK_SET) != 0)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentxobjbody: fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentxobjbody: fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -21395,8 +21140,7 @@ int contentxobjbody(Params *pParams)
 	{
 		if (pParams->nCountDecodeParams != pParams->nCountFilters)
 		{
-			snprintf(pParams->szError, 8192, "ERROR parsing contentxobjbody: the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->nCountDecodeParams, pParams->nCountFilters);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR parsing contentxobjbody: the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->nCountDecodeParams, pParams->nCountFilters);
 			retValue = 0;
 			goto uscita;
 		}
@@ -21496,8 +21240,7 @@ int xobjcontentkeyvalue(Params *pParams)
 
 				if (!ParseLengthObject(pParams, n1))
 				{
-					snprintf(pParams->szError, 8192, "ERROR xobjcontentkeyvalue streamobj number %d\n", n1);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR xobjcontentkeyvalue streamobj number %d\n", n1);
 					return 0;
 				}
 
@@ -21722,8 +21465,7 @@ int xobjcontentkeyvalue(Params *pParams)
 		wprintf(L"ERROR xobjcontentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #endif
 
-		snprintf(pParams->szError, 8192, "ERROR xobjcontentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xobjcontentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
@@ -21858,8 +21600,7 @@ int xobjcontentkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			snprintf(pParams->szError, 8192, "ERROR xobjcontentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR xobjcontentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 			return 0;
 		}
 		strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -21904,8 +21645,7 @@ int gsobj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR gsobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR gsobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -22025,8 +21765,7 @@ ricomincia:
 			}
 			else
 			{
-				snprintf(pParams->szError, 8192, "ERROR gsobjbody: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR gsobjbody: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -22104,8 +21843,7 @@ int widthsarrayobj(Params *pParams)
 {
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR widthsarrayobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR widthsarrayobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -22254,8 +21992,7 @@ int widthsarrayobjbody(Params *pParams)
 
 					if (T_QCPAREN != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22333,8 +22070,7 @@ int widthsarrayobjbody(Params *pParams)
 					break;
 					default:
 					{
-						snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22346,8 +22082,7 @@ int widthsarrayobjbody(Params *pParams)
 				break;
 				default:
 				{
-					snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 					PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22454,8 +22189,7 @@ int widthsarrayobjbody(Params *pParams)
 						GetNextToken(pParams);
 						if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 						{
-							snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 							PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22467,8 +22201,7 @@ int widthsarrayobjbody(Params *pParams)
 						GetNextToken(pParams);
 						if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 						{
-							snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 							PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22478,8 +22211,7 @@ int widthsarrayobjbody(Params *pParams)
 
 					if (T_QCPAREN != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22532,8 +22264,7 @@ int widthsarrayobjbody(Params *pParams)
 						GetNextToken(pParams);
 						if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 						{
-							snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 							PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22545,8 +22276,7 @@ int widthsarrayobjbody(Params *pParams)
 						GetNextToken(pParams);
 						if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 						{
-							snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 							PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22587,8 +22317,7 @@ int widthsarrayobjbody(Params *pParams)
 						GetNextToken(pParams);
 						if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 						{
-							snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 							PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22600,8 +22329,7 @@ int widthsarrayobjbody(Params *pParams)
 						GetNextToken(pParams);
 						if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 						{
-							snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-							myShowErrorMessage(pParams, pParams->szError, 1);
+							myReportError(pParams, "ERROR widthsarrayobjbody: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 							PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22611,8 +22339,7 @@ int widthsarrayobjbody(Params *pParams)
 					break;
 					default:
 					{
-						snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22624,8 +22351,7 @@ int widthsarrayobjbody(Params *pParams)
 				break;
 				default:
 				{
-					snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 					PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22655,8 +22381,7 @@ int widthsarrayobjbody(Params *pParams)
 			}
 			else
 			{
-				snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22681,8 +22406,7 @@ int widthsarrayobjbody(Params *pParams)
 			}
 			else
 			{
-				snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR widthsarrayobjbody: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -22703,8 +22427,7 @@ int widthsarrayobjbody(Params *pParams)
 
 			if (x >= pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize)
 			{
-				snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: index %d out of range.\n", x);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR widthsarrayobjbody: index %d out of range.\n", x);
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -22743,8 +22466,7 @@ int widthsarrayobjbody(Params *pParams)
 
 			if (x >= pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize)
 			{
-				snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: index %d out of range.\n", x);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR widthsarrayobjbody: index %d out of range.\n", x);
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -22779,8 +22501,7 @@ int widthsarrayobjbody(Params *pParams)
 		break;
 		default:
 		{
-			snprintf(pParams->szError, 8192, "ERROR widthsarrayobjbody: expected T_INT_LITERAL or T_REAL_LITERAL; found token no. pParams->myToken.Type.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR widthsarrayobjbody: expected T_INT_LITERAL or T_REAL_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 			PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -22815,8 +22536,7 @@ int fontdescriptorobj(Params *pParams)
 {
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR fontdescriptorobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR fontdescriptorobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -23012,8 +22732,7 @@ int fontdescriptorobjkeyvalue(Params *pParams)
 			return 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR fontdescriptorobjkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, found TOKEN no. %d instead:\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR fontdescriptorobjkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -23080,8 +22799,7 @@ int encryptobj(Params *pParams)
 {
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR encryptobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR encryptobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -23097,8 +22815,7 @@ int encryptobj(Params *pParams)
 
 	if (pParams->nObjToParse != pParams->nCurrentObjNum)
 	{
-		snprintf(pParams->szError, 8192, "ERROR parsing encryptobj: the number %d specified in the trailer does not match the current number -> %d\n", pParams->nObjToParse, pParams->nCurrentObjNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR parsing encryptobj: the number %d specified in the trailer does not match the current number -> %d\n", pParams->nObjToParse, pParams->nCurrentObjNum);
 		return 0;
 	}
 
@@ -23382,13 +23099,8 @@ valore_non_valido:
 	if (pNewBytes != NULL)
 		free(pNewBytes);
 
-	snprintf(
-		pParams->szError,
-		sizeof(pParams->szError),
-		"ParseEncryptObject: invalid value or copy failed for /%s.\n",
-		pszKey);
-
-	myShowErrorMessage(pParams, pParams->szError, 1);
+	myReportError(pParams, "ParseEncryptObject: invalid value or copy failed for /%s.\n",
+				  pszKey);
 
 	return 0;
 }
@@ -23509,8 +23221,7 @@ int encryptobjkeyvalue(Params *pParams)
 		break;
 
 	default:
-		snprintf(pParams->szError, 8192, "Error parsing encryptobjkeyvalue: pParams->myToken.Type = %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "Error parsing encryptobjkeyvalue: pParams->myToken.Type = %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -23568,12 +23279,7 @@ int encryptobjkeydict(Params *pParams)
 				pParams->myToken.Type != T_NAME ||
 				pParams->myToken.vString == NULL)
 			{
-				snprintf(
-					pParams->szError,
-					sizeof(pParams->szError),
-					"ParseEncryptObject: invalid value for /CFM.\n");
-
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ParseEncryptObject: invalid value for /CFM.\n");
 				return 0;
 			}
 
@@ -23590,13 +23296,8 @@ int encryptobjkeydict(Params *pParams)
 				cp->streamMethod = PDF_CRYPT_AESV3;
 			else
 			{
-				snprintf(
-					pParams->szError,
-					sizeof(pParams->szError),
-					"ParseEncryptObject: unsupported /CFM method: /%s.\n",
-					pszCFM);
-
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ParseEncryptObject: unsupported /CFM method: /%s.\n",
+							  pszCFM);
 				return 0;
 			}
 		}
@@ -23678,8 +23379,7 @@ int contentfontobj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentfontobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentfontobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -23706,8 +23406,7 @@ int contentfontobj(Params *pParams)
 		pParams->sequences = (wchar_t **)calloc(0x10000, sizeof(wchar_t *));
 		if (pParams->sequences == NULL)
 		{
-			snprintf(pParams->szError, 8192, "ERROR contentfontobj: calloc failed for pParams->sequences.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR contentfontobj: calloc failed for pParams->sequences.\n");
 			return 0;
 		}
 	}
@@ -23727,8 +23426,7 @@ int contentfontobj(Params *pParams)
 	pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths = (GlyphsWidths *)malloc(sizeof(GlyphsWidths));
 	if (NULL == pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths)
 	{
-		snprintf(pParams->szError, 8192, "ERROR contentfontobj: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths.\n", pParams->nCurrentParsingFontObjNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR contentfontobj: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths.\n", pParams->nCurrentParsingFontObjNum);
 		wprintf(L"ERROR contentfontobj: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths.\n", pParams->nCurrentParsingFontObjNum);
 		return 0;
 	}
@@ -24348,8 +24046,7 @@ uscita:
 
 		if (pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize <= 0)
 		{
-			snprintf(pParams->szError, 8192, "ERROR contentfontobj: WidthsArraySize = %d -> pParams->myObjsTable[%d]->pGlyphsWidths->FirstChar = %d; pParams->myObjsTable[%d]->pGlyphsWidths->LastChar = %d.\n", pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize, pParams->nCurrentParsingFontObjNum, pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->FirstChar, pParams->nCurrentParsingFontObjNum, pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->LastChar);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR contentfontobj: WidthsArraySize = %d -> pParams->myObjsTable[%d]->pGlyphsWidths->FirstChar = %d; pParams->myObjsTable[%d]->pGlyphsWidths->LastChar = %d.\n", pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize, pParams->nCurrentParsingFontObjNum, pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->FirstChar, pParams->nCurrentParsingFontObjNum, pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->LastChar);
 			return 0;
 		}
 
@@ -24357,8 +24054,7 @@ uscita:
 		pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsPhysSize = pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize;
 		if (NULL == pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths)
 		{
-			snprintf(pParams->szError, 8192, "ERROR contentfontobj: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR contentfontobj: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
 			wprintf(L"ERROR contentfontobj: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
 			return 0;
 		}
@@ -24509,8 +24205,7 @@ uscita:
 
 		if (0 == pParams->nDescendantFontRef)
 		{
-			snprintf(pParams->szError, 8192, "ERROR contentfontobj: pParams->nDescendantFontRef = 0 for Type0 Font.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR contentfontobj: pParams->nDescendantFontRef = 0 for Type0 Font.\n");
 			return 0;
 		}
 
@@ -24864,8 +24559,7 @@ int fontobjcontentkeyvalue(Params *pParams)
 			return 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR fontobjcontentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR fontobjcontentkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -24907,8 +24601,7 @@ int fontdirectencodingobjarray(Params *pParams)
 
 		if (pParams->myToken.Type != T_NAME)
 		{
-			snprintf(pParams->szError, 8192, "ERROR fontdirectencodingobjarray: Expected T_NAME, found TOKEN no. %d instead:\n", pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR fontdirectencodingobjarray: Expected T_NAME, found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 			PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -25173,8 +24866,7 @@ int cidfontobj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR cidfontobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR cidfontobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -25487,8 +25179,7 @@ int cidfontobjdictitems(Params *pParams)
 			pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsPhysSize = pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize;
 			if (NULL == pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths)
 			{
-				snprintf(pParams->szError, 8192, "ERROR cidfontobjdictitems: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR cidfontobjdictitems: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
 				wprintf(L"ERROR cidfontobjdictitems: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
 				return 0;
 			}
@@ -25510,8 +25201,7 @@ int cidfontobjdictitems(Params *pParams)
 			pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsPhysSize = pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->WidthsArraySize;
 			if (NULL == pParams->myObjsTable[pParams->nCurrentParsingFontObjNum]->pGlyphsWidths->pWidths)
 			{
-				snprintf(pParams->szError, 8192, "ERROR cidfontobjdictitems: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR cidfontobjdictitems: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
 				wprintf(L"ERROR cidfontobjdictitems: malloc failed for pParams->myObjsTable[%d]->pGlyphsWidths->pWidths.\n", pParams->nCurrentParsingFontObjNum);
 				return 0;
 			}
@@ -25670,8 +25360,7 @@ int cidfontobjkeyvalue(Params *pParams)
 			pParams->bParsingCIDSystemInfo = 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_STRING_LITERAL, T_STRING_HEXADECIMAL, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR cidfontobjkeyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_STRING_LITERAL, T_STRING_HEXADECIMAL, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -25791,8 +25480,7 @@ int cidfontobjkeyarray(Params *pParams)
 
 				if (T_QCPAREN != pParams->myToken.Type)
 				{
-					snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 					PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -25870,8 +25558,7 @@ int cidfontobjkeyarray(Params *pParams)
 				break;
 				default:
 				{
-					snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 					PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -25883,8 +25570,7 @@ int cidfontobjkeyarray(Params *pParams)
 			break;
 			default:
 			{
-				snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -25991,8 +25677,7 @@ int cidfontobjkeyarray(Params *pParams)
 					GetNextToken(pParams);
 					if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26004,8 +25689,7 @@ int cidfontobjkeyarray(Params *pParams)
 					GetNextToken(pParams);
 					if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26015,8 +25699,7 @@ int cidfontobjkeyarray(Params *pParams)
 
 				if (T_QCPAREN != pParams->myToken.Type)
 				{
-					snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_QCPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 					PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26069,8 +25752,7 @@ int cidfontobjkeyarray(Params *pParams)
 					GetNextToken(pParams);
 					if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26082,8 +25764,7 @@ int cidfontobjkeyarray(Params *pParams)
 					GetNextToken(pParams);
 					if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26124,8 +25805,7 @@ int cidfontobjkeyarray(Params *pParams)
 					GetNextToken(pParams);
 					if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26137,8 +25817,7 @@ int cidfontobjkeyarray(Params *pParams)
 					GetNextToken(pParams);
 					if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 					{
-						snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "ERROR cidfontobjkeyarray: Expected NUMBER; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 						PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26148,8 +25827,7 @@ int cidfontobjkeyarray(Params *pParams)
 				break;
 				default:
 				{
-					snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 					PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26161,8 +25839,7 @@ int cidfontobjkeyarray(Params *pParams)
 			break;
 			default:
 			{
-				snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_QOPAREN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 				PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26192,8 +25869,7 @@ int cidfontobjkeyarray(Params *pParams)
 		}
 		else
 		{
-			snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 			PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26208,8 +25884,7 @@ int cidfontobjkeyarray(Params *pParams)
 
 		if (T_INT_LITERAL != pParams->myToken.Type && T_REAL_LITERAL != pParams->myToken.Type)
 		{
-			snprintf(pParams->szError, 8192, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR cidfontobjkeyarray: Expected T_INT_LITERAL or T_REAL_LITERAL; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 			return 0;
 		}
 
@@ -26290,8 +25965,7 @@ int encodingobj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR encodingobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR encodingobj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -26425,8 +26099,7 @@ int encodingobjbody(Params *pParams)
 	}
 	else
 	{
-		snprintf(pParams->szError, 8192, "ERROR encodingobjbody: Expected one of these tokens: T_NAME, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR encodingobjbody: Expected one of these tokens: T_NAME, TDICT_BEGIN; found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26526,8 +26199,7 @@ int encodingobjarray(Params *pParams)
 
 		if (pParams->myToken.Type != T_NAME)
 		{
-			snprintf(pParams->szError, 8192, "ERROR encodingobjarray: Expected T_NAME, found TOKEN no. %d instead:\n", pParams->myToken.Type);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR encodingobjarray: Expected T_NAME, found TOKEN no. %d instead:\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 			PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26612,8 +26284,7 @@ int xrefstream_obj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_obj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_obj: expected T_INT_LITERAL; found token no. pParams->myToken.Type.\n");
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -26664,8 +26335,7 @@ int xrefstream_obj(Params *pParams)
 		wprintf(L"ERROR xrefstream_obj: the 'Lenght' key is missing.\n");
 #endif
 
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_obj: the 'Length' key is missing.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_obj: the 'Length' key is missing.\n");
 		return 0;
 	}
 
@@ -26685,8 +26355,7 @@ int xrefstream_obj(Params *pParams)
 		wprintf(L"ERROR xrefstream_obj: the 'W' key is missing.\n");
 #endif
 
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_obj: the 'W' key is missing.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_obj: the 'W' key is missing.\n");
 		return 0;
 	}
 	myintqueuelist_Dequeue(&(pParams->queueTrailerW), &(pParams->trailerW3));
@@ -26712,16 +26381,14 @@ int xrefstream_obj(Params *pParams)
 		pParams->myPdfTrailer.pIndexArray = (TrailerIndex **)malloc(sizeof(TrailerIndex *));
 		if (NULL == pParams->myPdfTrailer.pIndexArray)
 		{
-			snprintf(pParams->szError, 8192, "ERROR refstream_obj: unable to allocate memory for pParams->myPdfTrailer.pIndexArray.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR refstream_obj: unable to allocate memory for pParams->myPdfTrailer.pIndexArray.\n");
 			return 0;
 		}
 
 		pParams->myPdfTrailer.pIndexArray[0] = (TrailerIndex *)malloc(sizeof(TrailerIndex));
 		if (NULL == pParams->myPdfTrailer.pIndexArray[0])
 		{
-			snprintf(pParams->szError, 8192, "ERROR refstream_obj: unable to allocate memory for pParams->myPdfTrailer.pIndexArray[0].\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR refstream_obj: unable to allocate memory for pParams->myPdfTrailer.pIndexArray[0].\n");
 			return 0;
 		}
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMOBJ) || defined(MYDEBUG_PRINT_ON_PARSE_XREF_STREAMOBJ)
@@ -26753,8 +26420,7 @@ int xrefstream_obj(Params *pParams)
 			wprintf(L"ERROR refstream_obj: pParams->myPdfTrailer.pIndexArray must contain an even number of integer pairs.\n");
 #endif
 
-			snprintf(pParams->szError, 8192, "ERROR refstream_obj: pParams->myPdfTrailer.pIndexArray must contain an even number of integer pairs.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR refstream_obj: pParams->myPdfTrailer.pIndexArray must contain an even number of integer pairs.\n");
 			return 0;
 		}
 
@@ -26773,8 +26439,7 @@ int xrefstream_obj(Params *pParams)
 		pParams->myPdfTrailer.pIndexArray = (TrailerIndex **)malloc(sizeof(TrailerIndex *) * pParams->myPdfTrailer.indexArraySize);
 		if (NULL == pParams->myPdfTrailer.pIndexArray)
 		{
-			snprintf(pParams->szError, 8192, "ERROR refstream_obj 1: unable to allocate memory for pParams->myPdfTrailer.pIndexArray.\n");
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR refstream_obj 1: unable to allocate memory for pParams->myPdfTrailer.pIndexArray.\n");
 			return 0;
 		}
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMOBJ) || defined(MYDEBUG_PRINT_ON_PARSE_XREF_STREAMOBJ)
@@ -26796,8 +26461,7 @@ int xrefstream_obj(Params *pParams)
 			pParams->myPdfTrailer.pIndexArray[myIdx] = (TrailerIndex *)malloc(sizeof(TrailerIndex));
 			if (NULL == pParams->myPdfTrailer.pIndexArray[myIdx])
 			{
-				snprintf(pParams->szError, 8192, "ERROR refstream_obj 2: unable to allocate memory for pParams->myPdfTrailer.pIndexArray.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR refstream_obj 2: unable to allocate memory for pParams->myPdfTrailer.pIndexArray.\n");
 				return 0;
 			}
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMOBJ) || defined(MYDEBUG_PRINT_ON_PARSE_XREF_STREAMOBJ)
@@ -26897,8 +26561,7 @@ int xrefstream_objbody(Params *pParams)
 
 	if (pParams->myToken.Type != T_KW_STREAM)
 	{
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_objbody: Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_objbody: Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -26916,8 +26579,7 @@ int xrefstream_objbody(Params *pParams)
 	// GetNextToken(pParams);
 	if (fseek(pParams->fp, pParams->CurrentContent.Offset + pParams->CurrentContent.LengthFromPdf, SEEK_SET) != 0)
 	{
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_objbody: fseek\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_objbody: fseek\n");
 		retValue = 0;
 		goto uscita;
 	}
@@ -26947,8 +26609,7 @@ int xrefstream_objbody(Params *pParams)
 	{
 		if (pParams->nCountDecodeParams != pParams->nCountFilters)
 		{
-			snprintf(pParams->szError, 8192, "ERROR parsing xrefstream_objbody: the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->nCountDecodeParams, pParams->nCountFilters);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR parsing xrefstream_objbody: the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->nCountDecodeParams, pParams->nCountFilters);
 			retValue = 0;
 			goto uscita;
 		}
@@ -27061,8 +26722,7 @@ int xrefstream_keyvalue(Params *pParams)
 
 				if (!ParseLengthObject(pParams, n1))
 				{
-					snprintf(pParams->szError, 8192, "ERROR xrefstream_keyvalue: ParseLengthObject: streamobj number %d\n", n1);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR xrefstream_keyvalue: ParseLengthObject: streamobj number %d\n", n1);
 					return 0;
 				}
 
@@ -27088,8 +26748,7 @@ int xrefstream_keyvalue(Params *pParams)
 		{
 			if (strncmp(pParams->myToken.vString, "FlateDecode", 1024) != 0)
 			{
-				snprintf(pParams->szError, 8192, "ERROR xrefstream_keyvalue(bStreamStateToUnicode): Filters other than FlateDecode are not supported in this version of the program.\n");
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR xrefstream_keyvalue(bStreamStateToUnicode): Filters other than FlateDecode are not supported in this version of the program.\n");
 				return 0;
 			}
 
@@ -27146,8 +26805,7 @@ int xrefstream_keyvalue(Params *pParams)
 			pParams->nCountDecodeParams++;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_keyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_keyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -27257,8 +26915,7 @@ int xrefstream_keyarray(Params *pParams)
 		}
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_keyarray: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_KW_NULL, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_keyarray: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_KW_NULL, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -27303,8 +26960,7 @@ int xrefstream_keydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 	if (NULL == pParams->myDataDecodeParams.pszKey)
 	{
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 		return 0;
 	}
 	strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -27329,8 +26985,7 @@ int xrefstream_keydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			snprintf(pParams->szError, 8192, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
 			return 0;
 		}
 		strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -27457,8 +27112,7 @@ int xrefstream_keyvalueinternal(Params *pParams)
 			return 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR xrefstream_keyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR xrefstream_keyvalue: Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -27581,8 +27235,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 	pArray = (PdfIndirectObject *)malloc(sizeof(PdfIndirectObject) * pParams->currentObjStm.N);
 	if (NULL == pArray)
 	{
-		snprintf(pParams->szError, 8192, "\n\nERRORE getObjStmDataFromDecodedStream(num = %u, gen = %u): malloc failed\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "\n\nERRORE getObjStmDataFromDecodedStream(num = %u, gen = %u): malloc failed\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 		retValue = 0;
 		goto uscita;
 	}
@@ -27590,8 +27243,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 	cPrev = pParams->currentObjStm.pszDecodedStream[0];
 	if (cPrev < '0' || cPrev > '9')
 	{
-		snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): expected T_INT_LITERAL; found character(hex) %X.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, cPrev);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): expected T_INT_LITERAL; found character(hex) %X.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, cPrev);
 		{
 			if (NULL != pParams->fpErrors)
 				PrintThisObject(pParams, pParams->nCurrentParsingObj, 1, 0, pParams->fpErrors);
@@ -27616,8 +27268,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 		{
 			if (cPrev == ' ' || cPrev == '\n' || cPrev == '\r' || cPrev == '\t' || cPrev == '\f')
 			{
-				snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): expected T_INT_LITERAL; found SPACE.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): expected T_INT_LITERAL; found SPACE.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 
 				if (NULL != pParams->fpErrors)
 					PrintThisObject(pParams, pParams->nCurrentParsingObj, 1, 0, pParams->fpErrors);
@@ -27635,8 +27286,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 
 				if (objNum < 1)
 				{
-					snprintf(pParams->szError, 8192, "Error getObjStmDataFromDecodedStream: invalid objNum -> %d\n", objNum);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "Error getObjStmDataFromDecodedStream: invalid objNum -> %d\n", objNum);
 					retValue = 0;
 					goto uscita;
 				}
@@ -27645,8 +27295,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 				{
 					if (!EnsureObjTableSize(pParams, (uint32_t)objNum + 1))
 					{
-						snprintf(pParams->szError, 8192, "Error getObjStmDataFromDecodedStream: unable to expand the objects table for objNum -> %d\n", objNum);
-						myShowErrorMessage(pParams, pParams->szError, 1);
+						myReportError(pParams, "Error getObjStmDataFromDecodedStream: unable to expand the objects table for objNum -> %d\n", objNum);
 						retValue = 0;
 						goto uscita;
 					}
@@ -27688,8 +27337,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 				}
 				else
 				{
-					snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): N = %d; idx = %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->currentObjStm.N, idx);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): N = %d; idx = %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->currentObjStm.N, idx);
 					retValue = 0;
 					goto uscita;
 				}
@@ -27736,12 +27384,10 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 
 			wprintf(L"\n=== END DUMP ===\n\n");
 
-			snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): expected T_INT_LITERAL or SPACE; found character(hex) %X.\n",
-					 pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number,
-					 pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation,
-					 pParams->currentObjStm.pszDecodedStream[k]);
-
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): expected T_INT_LITERAL or SPACE; found character(hex) %X.\n",
+						  pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number,
+						  pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation,
+						  pParams->currentObjStm.pszDecodedStream[k]);
 
 			retValue = 0;
 			goto uscita;
@@ -27750,8 +27396,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 
 	if (objNum != 0 || objOffset != 0)
 	{
-		snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): odd numer of integer in ObjStm Decoded Stream.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): odd numer of integer in ObjStm Decoded Stream.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 		{
 			if (NULL != pParams->fpErrors)
 				PrintThisObject(pParams, pParams->nCurrentParsingObj, 1, 0, pParams->fpErrors);
@@ -27762,8 +27407,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 
 	if ((int)idx != pParams->currentObjStm.N)
 	{
-		snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): OBJECT COUNT MISMATCH -> N = %d; idx = %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->currentObjStm.N, idx);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): OBJECT COUNT MISMATCH -> N = %d; idx = %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->currentObjStm.N, idx);
 		retValue = 0;
 		goto uscita;
 	}
@@ -27808,8 +27452,7 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 			pParams->myObjsTable[itemNum]->Obj.pszDecodedStream = (unsigned char *)malloc(sizeof(unsigned char) * pArray[i].StreamLength);
 			if (NULL == pParams->myObjsTable[itemNum]->Obj.pszDecodedStream)
 			{
-				snprintf(pParams->szError, 8192, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): malloc 2 failed.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-				myShowErrorMessage(pParams, pParams->szError, 1);
+				myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): malloc 2 failed.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 				retValue = 0;
 				goto uscita;
 			}
@@ -27838,8 +27481,7 @@ int stmobj(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR stmobj(num = %u, gen = %u): expected T_INT_LITERAL; found token no. %d.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobj(num = %u, gen = %u): expected T_INT_LITERAL; found token no. %d.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -27890,8 +27532,7 @@ int stmobj(Params *pParams)
 
 	if (!(pParams->bStreamLengthIsPresent))
 	{
-		snprintf(pParams->szError, 8192, "ERROR stmobj(num = %u, gne = %u): 'Length' key not found.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobj(num = %u, gne = %u): 'Length' key not found.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 
 		if (NULL != pParams->fpErrors)
 			PrintThisObject(pParams, pParams->nCurrentParsingObj, 0, 0, pParams->fpErrors);
@@ -27901,8 +27542,7 @@ int stmobj(Params *pParams)
 
 	if (0 == pParams->currentObjStm.N)
 	{
-		snprintf(pParams->szError, 8192, "ERROR parsing stmobj(num = %u, gen = %u): 'N' key not found.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR parsing stmobj(num = %u, gen = %u): 'N' key not found.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 		{
 			if (NULL != pParams->fpErrors)
 				PrintThisObject(pParams, pParams->nCurrentParsingObj, 0, 0, pParams->fpErrors);
@@ -27912,8 +27552,7 @@ int stmobj(Params *pParams)
 
 	if (0 == pParams->currentObjStm.First)
 	{
-		snprintf(pParams->szError, 8192, "ERROR parsing stmobj(num = %u, gen = %u): 'First' key not found.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR parsing stmobj(num = %u, gen = %u): 'First' key not found.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 		{
 			if (NULL != pParams->fpErrors)
 				PrintThisObject(pParams, pParams->nCurrentParsingObj, 0, 0, pParams->fpErrors);
@@ -27989,8 +27628,7 @@ int stmobjbody(Params *pParams)
 
 	if (pParams->myToken.Type != T_KW_STREAM)
 	{
-		snprintf(pParams->szError, 8192, "ERROR stmobjbody(OBJ num = %u, gen = %u): Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobjbody(OBJ num = %u, gen = %u): Expected token T_KW_STREAM, found TOKEN no. %d\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -28007,8 +27645,7 @@ int stmobjbody(Params *pParams)
 
 	if (fseek(pParams->fp, pParams->CurrentContent.Offset + pParams->CurrentContent.LengthFromPdf, SEEK_SET) != 0)
 	{
-		snprintf(pParams->szError, 8192, "ERROR stmobjbody(OBJ num = %u, gen = %u): fseek\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobjbody(OBJ num = %u, gen = %u): fseek\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 		wprintf(L"ERROR stmobjbody(OBJ num = %lu, gen = %lu): fseek\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 		//
 		retValue = 0;
@@ -28040,8 +27677,7 @@ int stmobjbody(Params *pParams)
 	{
 		if (pParams->nCountDecodeParams != pParams->nCountFilters)
 		{
-			snprintf(pParams->szError, 8192, "ERROR parsing stmobjbody(OBJ num = %u, gen = %u): the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->nCountDecodeParams, pParams->nCountFilters);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR parsing stmobjbody(OBJ num = %u, gen = %u): the number of DecodeParams(%d) does not match the number of Filters(%d)\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->nCountDecodeParams, pParams->nCountFilters);
 			retValue = 0;
 			goto uscita;
 		}
@@ -28050,8 +27686,7 @@ int stmobjbody(Params *pParams)
 	pParams->currentObjStm.pszDecodedStream = getDecodedStream(pParams, &(pParams->currentObjStm.nDecodedStreamSize), &(pParams->CurrentContent));
 	if (NULL == pParams->currentObjStm.pszDecodedStream)
 	{
-		snprintf(pParams->szError, 8192, "ERROR parsing stmobjbody(OBJ num = %u, gen = %u): getDecodedStream failed.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR parsing stmobjbody(OBJ num = %u, gen = %u): getDecodedStream failed.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 		retValue = 0;
 		goto uscita;
 	}
@@ -28151,8 +27786,7 @@ int stmobjkeyvalue(Params *pParams)
 
 				if (!ParseLengthObject(pParams, n1))
 				{
-					snprintf(pParams->szError, 8192, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u) streamobj number %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, n1);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u) streamobj number %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, n1);
 					//
 					//
 					return 0;
@@ -28164,8 +27798,7 @@ int stmobjkeyvalue(Params *pParams)
 			{
 				if (!ParseLengthObject(pParams, n1))
 				{
-					snprintf(pParams->szError, 8192, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u) streamobj number %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, n1);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u) streamobj number %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, n1);
 					//
 					//
 					return 0;
@@ -28177,8 +27810,7 @@ int stmobjkeyvalue(Params *pParams)
 			{
 				if (!ParseLengthObject(pParams, n1))
 				{
-					snprintf(pParams->szError, 8192, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u) streamobj number %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, n1);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u) streamobj number %u\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, n1);
 					//
 					//
 					return 0;
@@ -28242,8 +27874,7 @@ int stmobjkeyvalue(Params *pParams)
 			pParams->nCountDecodeParams++;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u): Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u): Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -28346,8 +27977,7 @@ int stmobjkeyarray(Params *pParams)
 		}
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u): Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u): Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -28388,8 +28018,7 @@ int stmobjkeydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 	if (NULL == pParams->myDataDecodeParams.pszKey)
 	{
-		snprintf(pParams->szError, 8192, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
 		return 0;
 	}
 	strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -28414,8 +28043,7 @@ int stmobjkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			snprintf(pParams->szError, 8192, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
 			//
 			//
 			return 0;
@@ -28540,8 +28168,7 @@ int stmobjkeyvalueinternal(Params *pParams)
 			return 0;
 		break;
 	default:
-		snprintf(pParams->szError, 8192, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u): Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR stmobjkeyvalue(OBJ num = %u, gen = %u): Expected one of these tokens: T_INT_LITERAL, T_NAME, T_QOPAREN, TDICT_BEGIN; found TOKEN no. %d instead\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), ' ', ' ', 1);
 #endif
@@ -28594,8 +28221,7 @@ int cot(Params *pParams)
 
 	if (T_INT_LITERAL != pParams->myToken.Type)
 	{
-		snprintf(pParams->szError, 8192, "ERROR cot: expected T_INT_LITERAL; found token no. %d.\n", pParams->myToken.Type);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR cot: expected T_INT_LITERAL; found token no. %d.\n", pParams->myToken.Type);
 #if defined(MYDEBUG_PRINT_ALL)
 		PrintToken(&(pParams->myToken), '\t', ' ', 1);
 #endif
@@ -30679,8 +30305,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 	pParams->fp = fopen(pParams->szFileName, "rb");
 	if (pParams->fp == NULL)
 	{
-		snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: cannot open file '%s'.\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ParseSingleObject: cannot open file '%s'.\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita_single;
 	}
@@ -30689,8 +30314,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 
 	if (!ReadHeader(pParams))
 	{
-		snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: invalid PDF header in '%s'.\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ParseSingleObject: invalid PDF header in '%s'.\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita_single;
 	}
@@ -30737,8 +30361,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 		pParams->bOnParseEncryptObject = 1;
 		if (!ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number))
 		{
-			snprintf(pParams->szError, 8192, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
 		}
 		pParams->bOnParseEncryptObject = 0;
 	}
@@ -30837,8 +30460,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 		NULL == pParams->myObjsTable[objNum] ||
 		(OBJ_TYPE_IN_USE != pParams->myObjsTable[objNum]->Obj.Type && OBJ_TYPE_STREAM != pParams->myObjsTable[objNum]->Obj.Type))
 	{
-		snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: object %d not found or not in use.\n", objNum);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ParseSingleObject: object %d not found or not in use.\n", objNum);
 		retValue = 0;
 		goto uscita_single;
 	}
@@ -30936,8 +30558,7 @@ int ParseSingleObject(Params *pParams, const char *pszFileName, int32_t objNum, 
 				pszDecodedStream = getDecodedStream(pParams, &DecodedStreamSize, NULL);
 				if (NULL == pszDecodedStream)
 				{
-					snprintf(pParams->szError, 8192, "ERROR ParseSingleObject: failed to decode stream for obj %d.\n", objNum);
-					myShowErrorMessage(pParams, pParams->szError, 1);
+					myReportError(pParams, "ERROR ParseSingleObject: failed to decode stream for obj %d.\n", objNum);
 					retValue = 0;
 					goto uscita_single;
 				}
@@ -31533,8 +31154,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	pParams->fp = fopen(pParams->szFileName, "rb");
 	if (pParams->fp == NULL)
 	{
-		snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: cannot open file '%s'.\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ExportPdfToQdf: cannot open file '%s'.\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita_qdf;
 	}
@@ -31543,8 +31163,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 
 	if (!ReadHeader(pParams))
 	{
-		snprintf(pParams->szError, 8192, "ERROR ExportPdfToQdf: invalid PDF header in '%s'.\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR ExportPdfToQdf: invalid PDF header in '%s'.\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita_qdf;
 	}
@@ -31591,8 +31210,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 		pParams->bOnParseEncryptObject = 1;
 		if (!ParseEncryptObject(pParams, pParams->myPdfTrailer.Encrypt.Number))
 		{
-			snprintf(pParams->szError, 8192, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
-			myShowErrorMessage(pParams, pParams->szError, 1);
+			myReportError(pParams, "ERROR ParseEncryptObject for object %d.\n", pParams->myPdfTrailer.Encrypt.Number);
 		}
 		pParams->bOnParseEncryptObject = 0;
 	}
@@ -31691,8 +31309,7 @@ int ExportPdfToQdf(Params *pParams, const char *pszFileName, int32_t bDecodeStre
 	 * the /Encrypt dictionary, so the result would be an unreadable file: refuse. */
 	if (!bDecodeStreams && (pParams->myPdfTrailer.Encrypt.Number > 0 || pParams->isEncrypted))
 	{
-		snprintf(pParams->szError, 8192, "ERROR: --raw-stream cannot be used with an encrypted PDF (the streams would be copied still encrypted). Use --qdf without --raw-stream to get a decrypted file.\n");
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR: --raw-stream cannot be used with an encrypted PDF (the streams would be copied still encrypted). Use --qdf without --raw-stream to get a decrypted file.\n");
 		retValue = 0;
 		goto uscita_qdf;
 	}
@@ -32767,8 +32384,7 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 	pParams->fp = fopen(pParams->szFileName, "rb");
 	if (pParams->fp == NULL)
 	{
-		snprintf(pParams->szError, 8192, "ERROR GetPdfInfoText: cannot open file '%s'.\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR GetPdfInfoText: cannot open file '%s'.\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita_info;
 	}
@@ -32793,8 +32409,7 @@ int GetPdfInfoText(Params *pParams, const char *pszFileName, char **ppszOutInfo)
 
 	if (!ReadHeader(pParams))
 	{
-		snprintf(pParams->szError, 8192, "ERROR GetPdfInfoText: invalid PDF header in '%s'.\n", pParams->szFileName);
-		myShowErrorMessage(pParams, pParams->szError, 1);
+		myReportError(pParams, "ERROR GetPdfInfoText: invalid PDF header in '%s'.\n", pParams->szFileName);
 		retValue = 0;
 		goto uscita_info;
 	}

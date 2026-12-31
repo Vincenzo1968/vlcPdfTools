@@ -307,8 +307,7 @@ unsigned char *ManageDecodeParams(const unsigned char *pszDecodedStream, size_t 
 	return outBuf;
 }
 
-unsigned char *DecodeStream(unsigned char *pszEncodedStream,
-							size_t EncodedStreamSize,
+unsigned char *DecodeStream(unsigned char *pszEncodedStream, size_t EncodedStreamSize,
 							MyContent_t *pContent, Params *pParams,
 							unsigned char *pszDecodedStream, size_t *pDecodedStreamSize)
 {
@@ -436,11 +435,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 					DecodedStreamSizeTemp = *pDecodedStreamSize;
 					*pDecodedStreamSize = 0;
 
-					ret = myInflate(
-						&(pszDecodedStream),
-						(size_t *)pDecodedStreamSize,
-						pszDecodedStreamTemp,
-						DecodedStreamSizeTemp);
+					ret = myInflate(&(pszDecodedStream), (size_t *)pDecodedStreamSize, pszDecodedStreamTemp, DecodedStreamSizeTemp);
 
 					if (MY_FLATE_OK != ret)
 					{
@@ -464,11 +459,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 			{
 				if (bFirstDecoding)
 				{
-					pszDecodedStream = ascii85Decode(
-						pszEncodedStream,
-						EncodedStreamSize,
-						(size_t *)pDecodedStreamSize,
-						&ErrorCode);
+					pszDecodedStream = ascii85Decode(pszEncodedStream, EncodedStreamSize, (size_t *)pDecodedStreamSize, &ErrorCode);
 
 					if (ASCII85_ERROR_NONE != ErrorCode)
 					{
@@ -505,11 +496,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 					DecodedStreamSizeTemp = *pDecodedStreamSize;
 					*pDecodedStreamSize = 0;
 
-					pszDecodedStream = ascii85Decode(
-						pszDecodedStreamTemp,
-						DecodedStreamSizeTemp,
-						(size_t *)pDecodedStreamSize,
-						&ErrorCode);
+					pszDecodedStream = ascii85Decode(pszDecodedStreamTemp, DecodedStreamSizeTemp, (size_t *)pDecodedStreamSize, &ErrorCode);
 
 					if (ASCII85_ERROR_NONE != ErrorCode)
 					{
@@ -524,12 +511,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 			{
 				if (0 == *pDecodedStreamSize)
 				{
-					pszDecodedStream = lzwDecode(
-						pszEncodedStream,
-						EncodedStreamSize,
-						BITS_ORDER_MSB_FIRST,
-						(size_t *)pDecodedStreamSize,
-						&ErrorCode);
+					pszDecodedStream = lzwDecode(pszEncodedStream, EncodedStreamSize, BITS_ORDER_MSB_FIRST, (size_t *)pDecodedStreamSize, &ErrorCode);
 
 					if (LZW_ERROR_NONE != ErrorCode)
 					{
@@ -542,9 +524,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 
 							if (NULL != pszDecodedStream)
 							{
-								while (*pDecodedStreamSize &&
-									   (pszDecodedStream[*pDecodedStreamSize] > 127 ||
-										pszDecodedStream[*pDecodedStreamSize] < 32))
+								while (*pDecodedStreamSize && (pszDecodedStream[*pDecodedStreamSize] > 127 || pszDecodedStream[*pDecodedStreamSize] < 32))
 								{
 									(*pDecodedStreamSize)--;
 								}
@@ -584,12 +564,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 					DecodedStreamSizeTemp = *pDecodedStreamSize;
 					*pDecodedStreamSize = 0;
 
-					pszDecodedStream = lzwDecode(
-						pszDecodedStreamTemp,
-						DecodedStreamSizeTemp,
-						BITS_ORDER_MSB_FIRST,
-						(size_t *)pDecodedStreamSize,
-						&ErrorCode);
+					pszDecodedStream = lzwDecode(pszDecodedStreamTemp, DecodedStreamSizeTemp, BITS_ORDER_MSB_FIRST, (size_t *)pDecodedStreamSize, &ErrorCode);
 
 					if (LZW_ERROR_NONE != ErrorCode)
 					{
@@ -602,9 +577,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 
 							if (NULL != pszDecodedStream)
 							{
-								while (*pDecodedStreamSize &&
-									   (pszDecodedStream[*pDecodedStreamSize] > 127 ||
-										pszDecodedStream[*pDecodedStreamSize] < 32))
+								while (*pDecodedStreamSize && (pszDecodedStream[*pDecodedStreamSize] > 127 || pszDecodedStream[*pDecodedStreamSize] < 32))
 								{
 									(*pDecodedStreamSize)--;
 								}
@@ -622,11 +595,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 			{
 				if (0 == *pDecodedStreamSize)
 				{
-					pszDecodedStream = asciiHexDecode(
-						pszEncodedStream,
-						EncodedStreamSize,
-						(size_t *)pDecodedStreamSize,
-						&ErrorCode);
+					pszDecodedStream = asciiHexDecode(pszEncodedStream, EncodedStreamSize, (size_t *)pDecodedStreamSize, &ErrorCode);
 
 					if (ASCIIHEX_ERROR_NONE != ErrorCode)
 					{
@@ -663,11 +632,7 @@ unsigned char *DecodeStream(unsigned char *pszEncodedStream,
 					DecodedStreamSizeTemp = *pDecodedStreamSize;
 					*pDecodedStreamSize = 0;
 
-					pszDecodedStream = asciiHexDecode(
-						pszDecodedStreamTemp,
-						DecodedStreamSizeTemp,
-						(size_t *)pDecodedStreamSize,
-						&ErrorCode);
+					pszDecodedStream = asciiHexDecode(pszDecodedStreamTemp, DecodedStreamSizeTemp, (size_t *)pDecodedStreamSize, &ErrorCode);
 
 					if (ASCIIHEX_ERROR_NONE != ErrorCode)
 					{
@@ -844,16 +809,13 @@ uscita:
 	// If retValue matches one of the pointers,
 	// That memory must remain valid.
 
-	if (NULL != pszDecodedStreamTemp &&
-		pszDecodedStreamTemp != pszDecodedStream &&
-		pszDecodedStreamTemp != retValue)
+	if (NULL != pszDecodedStreamTemp && pszDecodedStreamTemp != pszDecodedStream && pszDecodedStreamTemp != retValue)
 	{
 		free(pszDecodedStreamTemp);
 		pszDecodedStreamTemp = NULL;
 	}
 
-	if (NULL != pszDecodedStream &&
-		pszDecodedStream != retValue)
+	if (NULL != pszDecodedStream && pszDecodedStream != retValue)
 	{
 		free(pszDecodedStream);
 		pszDecodedStream = NULL;
