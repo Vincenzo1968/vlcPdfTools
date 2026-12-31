@@ -1,4 +1,5 @@
-/*    Copyright (C) 2026 Vincenzo Lo Cicero
+/*
+Copyright (C) 2013-2026 Vincenzo Lo Cicero
 
 Author: Vincenzo Lo Cicero.
 e-mail: vincenzolocicero68@gmail.com
@@ -16,7 +17,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #include "vlc_UnicodeNFC.h"
 #include "cmap/cmap_UnicodeNfcData.h"

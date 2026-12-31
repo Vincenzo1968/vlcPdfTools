@@ -1,11 +1,12 @@
-/*    Copyright (C) 2026 Vincenzo Lo Cicero
+/*
+Copyright (C) 2013-2026 Vincenzo Lo Cicero
 
 Author: Vincenzo Lo Cicero.
 e-mail: vincenzolocicero68@gmail.com
 
 This file is part of vlcpdftools.
 
-vlcpdftools is free software: you can redistribute it and/or modif
+vlcpdftools is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any side version.
@@ -16,7 +17,8 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
 #include <stdarg.h>
 #include <stdio.h>

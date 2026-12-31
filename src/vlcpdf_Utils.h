@@ -1,4 +1,5 @@
-/*    Copyright (C) 2026 Vincenzo Lo Cicero
+/*
+Copyright (C) 2013-2026 Vincenzo Lo Cicero
 
 Author: Vincenzo Lo Cicero.
 e-mail: vincenzolocicero68@gmail.com
@@ -16,10 +17,11 @@ MERCHANTABILITY or FITNESS FOR PARTICULAR PURPOSE. See the
 GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License
-along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>. */
+along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
+*/
 
-/* Funzioni di utilita' condivise tra la libreria e il programma a riga di comando:
-   lista dei file da elaborare, conversione di stringhe, spezzatura delle parole da cercare. */
+// Funzioni di utilita' condivise tra la libreria e il programma a riga di comando:
+// lista dei file da elaborare, conversione di stringhe, spezzatura delle parole da cercare.
 
 #ifndef VLCPDF_UTILS_INCLUDED
 #define VLCPDF_UTILS_INCLUDED
