@@ -106,6 +106,16 @@ With \fB\-\-extractwordsfrom\fR, show only words occurring at least \fIN\fR time
 .BI \-l= N ", " \-\-min\-length= N
 With \fB\-\-extractwordsfrom\fR, show only words with at least \fIN\fR characters (\fIN\fR >= 1).
 .TP
+.BI \-\-min\-max\-count= MIN\-MAX
+With \fB\-\-extractwordsfrom\fR, show only words occurring from \fIMIN\fR to \fIMAX\fR times,
+both included (1 <= \fIMIN\fR <= \fIMAX\fR).
+Cannot be used with \fB\-\-min\-count\fR.
+.TP
+.BI \-\-min\-max\-length= MIN\-MAX
+With \fB\-\-extractwordsfrom\fR, show only words from \fIMIN\fR to \fIMAX\fR characters long,
+both included (1 <= \fIMIN\fR <= \fIMAX\fR).
+Cannot be used with \fB\-\-min\-length\fR.
+.TP
 .B \-\-outline
 With \fB\-e\fR, print the document bookmarks.
 .TP

@@ -16,7 +16,7 @@ VlcPdfTools is a command-line program and shared C library (`libvlcpdftools`). I
 
 ## Project status
 
-**Stable release — version 1.7.0**
+**Stable release — version 1.7.2**
 
 VlcPdfTools is actively maintained. While the core parsing engine, memory safety, and CMap/ToUnicode extraction have been validated against the Isartor PDF/A-1b test suite and multilingual documents, support for complex layouts and non-standard font encodings continues to evolve.
 
@@ -208,6 +208,12 @@ Filter extracted words with `-c` / `--min-count=N` (minimum number of occurrence
 ```sh
 vlcpdftools --extractwordsfrom="/path/to/document.pdf" -c=2 -l=5
 vlcpdftools --extractwordsfrom="/path/to/document.pdf" --min-count=3 --min-length=6
+```
+
+Use `--min-max-count=MIN-MAX` and `--min-max-length=MIN-MAX` to keep only the words inside a range (bounds included):
+
+```sh
+vlcpdftools --extractwordsfrom="/path/to/document.pdf" --min-max-count=2-5 --min-max-length=8-13
 ```
 
 Add `--by-page` to output per-page word counts along with 0-based token positions (ideal for building an external Inverted Index):

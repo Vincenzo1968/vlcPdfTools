@@ -393,6 +393,12 @@ readlongname:
 					wprintf(L"\n\nError: invalid integer value in '%s'\n\n", pszOption);
 					goto uscita;
 				}
+				if (val > (INT_MAX - (pwszOption[k] - L'0')) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
+					goto uscita;
+				}
 				val = val * 10 + (pwszOption[k] - L'0');
 			}
 			if (val < 1)
@@ -428,6 +434,12 @@ readlongname:
 					wprintf(L"\n\nError: invalid integer value in '%s'\n\n", pszOption);
 					goto uscita;
 				}
+				if (val > (INT_MAX - (pwszOption[k] - L'0')) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
+					goto uscita;
+				}
 				val = val * 10 + (pwszOption[k] - L'0');
 			}
 			if (val < 1)
@@ -458,6 +470,12 @@ readlongname:
 			}
 			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
 			{
+				if (minVal > (INT_MAX - (pwszOption[k] - L'0')) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
+					goto uscita;
+				}
 				minVal = minVal * 10 + (pwszOption[k] - L'0');
 				k++;
 			}
@@ -470,6 +488,12 @@ readlongname:
 			k++;
 			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
 			{
+				if (maxVal > (INT_MAX - (pwszOption[k] - L'0')) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
+					goto uscita;
+				}
 				maxVal = maxVal * 10 + (pwszOption[k] - L'0');
 				k++;
 			}
@@ -508,6 +532,12 @@ readlongname:
 			}
 			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
 			{
+				if (minVal > (INT_MAX - (pwszOption[k] - L'0')) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
+					goto uscita;
+				}
 				minVal = minVal * 10 + (pwszOption[k] - L'0');
 				k++;
 			}
@@ -520,6 +550,12 @@ readlongname:
 			k++;
 			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
 			{
+				if (maxVal > (INT_MAX - (pwszOption[k] - L'0')) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
+					goto uscita;
+				}
 				maxVal = maxVal * 10 + (pwszOption[k] - L'0');
 				k++;
 			}
@@ -751,6 +787,12 @@ readlongname:
 				{
 					retValue = 0;
 					wprintf(L"\n\nError: invalid object number in '%s'\n\n", pszOption);
+					goto uscita;
+				}
+				if (val > (INT_MAX - (pwszOption[k] - L'0')) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
 					goto uscita;
 				}
 				val = val * 10 + (pwszOption[k] - L'0');

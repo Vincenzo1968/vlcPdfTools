@@ -737,6 +737,14 @@ else
 	result "-c and --min-max-count together fails" 1 ""
 fi
 
+for bad in --min-count=99999999999 --min-max-count=1-99999999999 --min-max-length=4294967298-4294967299; do
+	if "$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" "$bad" >/dev/null 2>&1; then
+		result "$bad is rejected" 0 "unexpected success"
+	else
+		result "$bad is rejected" 1 ""
+	fi
+done
+
 if "$EXE" -e="$WORK/sentence_words.pdf" --min-count=2 >/dev/null 2>&1; then
 	result "--min-count without --extractwordsfrom fails" 0 "unexpected success"
 else

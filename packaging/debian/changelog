@@ -1,3 +1,11 @@
+vlcpdftools (1.7.2-1) unstable; urgency=medium
+
+  * Fix -s row order on OCR layers: jittered baselines are grouped into visual lines
+  * Reject integer overflow in the word count and length filters
+  * Document --min-max-count and --min-max-length
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Fri, 01 Jan 2027 21:00:00 +0100
+
 vlcpdftools (1.7.1-1) unstable; urgency=medium
 
   * Unify -c/-l option parsing without requiring '=' across all CLI clients
