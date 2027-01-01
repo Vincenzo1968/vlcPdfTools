@@ -32,6 +32,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
 #include <unistd.h>
 #endif
 
+#include "vlc_Locale.h"
 #include "vlcpdf_Utils.h"
 #include "vlc_Parser.h"
 #include "vlc_PdfImages.h"
@@ -254,8 +255,8 @@ static void ComputeMatchBBoxByNeedle(Params *pParams, const wchar_t *needle, siz
 		size_t ti = i, pi = 0;
 		while (ti < tLen && pi < patLen)
 		{
-			wchar_t tc = towlower(pParams->pText[ti]);
-			wchar_t pc = towlower(needle[pi]);
+			wchar_t tc = vlc_towlower(pParams->pText[ti]);
+			wchar_t pc = vlc_towlower(needle[pi]);
 			if (L' ' == pc && (L' ' == tc || L'\t' == tc || L'\n' == tc || L'\r' == tc))
 			{
 				while (ti < tLen && (L' ' == pParams->pText[ti] || L'\t' == pParams->pText[ti] || L'\n' == pParams->pText[ti] || L'\r' == pParams->pText[ti]))
@@ -273,7 +274,7 @@ static void ComputeMatchBBoxByNeedle(Params *pParams, const wchar_t *needle, siz
 						return;
 					}
 					size_t nextLine = FindLineBreakAfterHyphen(pParams->pText, tLen, ti);
-					if (nextLine > 0 && nextLine < tLen && iswlower(pParams->pText[nextLine]))
+					if (nextLine > 0 && nextLine < tLen && vlc_iswlower(pParams->pText[nextLine]))
 					{
 						ti = nextLine;
 						continue;
@@ -4643,7 +4644,7 @@ static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps
 		int bAllAlpha = 1;
 		for (i = 0; i <= nGaps; i++)
 		{
-			if (!iswalpha((wint_t)run[i]->c))
+			if (!vlc_iswalpha((wint_t)run[i]->c))
 			{
 				bAllAlpha = 0;
 				break;
@@ -4846,7 +4847,7 @@ static int FillHolesOfLine(const GlyphRef *refs, size_t first, size_t last, size
 		for (size_t i = s; i < e; i++)
 		{
 			wint_t c = (wint_t)refs[i].d->c;
-			if (!iswspace(c) && (c < 0x0590 || (c >= 0x2000 && c <= 0x20CF) || (c >= 0xFB00 && c <= 0xFB06)))
+			if (!vlc_iswspace(c) && (c < 0x0590 || (c >= 0x2000 && c <= 0x20CF) || (c >= 0xFB00 && c <= 0xFB06)))
 				bCheck = 1;
 		}
 		if (!bCheck)
@@ -5158,7 +5159,7 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 			// space; a CID font only before a one-letter lowercase word, not inside "A3" or "COM".
 			int bOtherLine = fabs(kn->row - kl->row) > 0.5 * dl->fEmSize;
 			double nextGap = kn->col - (kl->col + dl->widthScaled);
-			if (bOtherLine ? (0 == dl->nCurrentCIDFontSubtype || iswlower((wint_t)dl->c))
+			if (bOtherLine ? (0 == dl->nCurrentCIDFontSubtype || vlc_iswlower((wint_t)dl->c))
 						   : (nextGap < -0.5 * tc || (3 == dl->bWordGapViaTc && nextGap < 0.5 * tc) || (fabs(nextGap) < 1e-3 && dn->Tc < 0.5 * dl->Tc)))
 				bKeep = 1;
 			else if (last == i && i > 0 && 0 == dl->nCurrentCIDFontSubtype)
@@ -6531,8 +6532,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		// excluding single-letter vowels/articles (A, E, I, O, U, Y and accented forms).
 		if (pMyDataPredecessor != NULL &&
 			pMyDataPredecessor->nStringLen == 1 &&
-			iswupper(prevChar) &&
-			iswupper(pMyData->c) &&
+			vlc_iswupper(prevChar) &&
+			vlc_iswupper(pMyData->c) &&
 			NULL == wcschr(L"AEIOUY\u00C0\u00C1\u00C2\u00C3\u00C4\u00C8\u00C9\u00CA\u00CB\u00CC\u00CD\u00CE\u00CF\u00D2\u00D3\u00D4\u00D5\u00D6\u00D9\u00DA\u00DB\u00DC", prevChar))
 		{
 			double initialCapSpace = pMyData->Tfs * 0.115;
@@ -6730,7 +6731,7 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			{
 				int bHadRtlBefore = 0;
 				double ltrMinCol = bPrevIsRtl ? pMyKeyPredecessor->col : GetLtrRunMinColBack(pPredecessor, prevRow, walkTol, maxGap, &bHadRtlBefore);
-				int bAllowRtlAdj = (bPrevIsRtl != bCurrIsRtl) || (!bPrevIsRtl && !bCurrIsRtl && bHadRtlBefore && (!iswalnum((wint_t)pMyData->c) || prevChar == L'-' || prevChar == 0x2010));
+				int bAllowRtlAdj = (bPrevIsRtl != bCurrIsRtl) || (!bPrevIsRtl && !bCurrIsRtl && bHadRtlBefore && (!vlc_iswalnum((wint_t)pMyData->c) || prevChar == L'-' || prevChar == 0x2010));
 
 				if (bAllowRtlAdj)
 				{
@@ -6838,11 +6839,11 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			pMyData->pParams->TextLength++;
 		}
 		else if ((xDiff > sogliaSpazio ||
-				  (pMyData->c == L'&' && iswalnum((wint_t)prevChar) && xDiff > GetGlyphEmSize(pMyData) * 0.08) ||
+				  (pMyData->c == L'&' && vlc_iswalnum((wint_t)prevChar) && xDiff > GetGlyphEmSize(pMyData) * 0.08) ||
 				  ((prevChar == 0x25CF || prevChar == 0x2022 || prevChar == 0x25A0 || prevChar == 0x25AA ||
 					prevChar == 0x25B6 || prevChar == 0x25B8 || prevChar == 0x25C6) &&
 				   xDiff >= pMyData->Tfs * 0.07) ||
-				  (iswlower(prevChar) && iswupper(pMyData->c) &&
+				  (vlc_iswlower(prevChar) && vlc_iswupper(pMyData->c) &&
 				   ((xDiff > 0.01 && TcCurr > 0.0) ||
 					(pMyDataPredecessor != NULL && FontObjRefCurr != FontObjRefPrev && pMyData->Tfs > pMyDataPredecessor->Tfs + 1.0)))) &&
 				 (!(bPrevCJK && bCurrCJK) || bBothHangul))
@@ -7897,7 +7898,7 @@ int ManageShowTextOperator(Params *pParams, const char *szOpName,
 					(pszString[0] == L'è' || pszString[0] == L'È' || pszString[0] == L'é' || pszString[0] == L'É' ||
 					 ((pszString[0] == L'a' || pszString[0] == L'A' || pszString[0] == L'e' || pszString[0] == L'E' || pszString[0] == L'D') &&
 					  ((pszString[1] >= L'0' && pszString[1] <= L'9') || (pszString[1] >= L'A' && pszString[1] <= L'Z'))))))) ||
-				 (0 == strcmp(szOpName, "TJ") && (iswlower((wint_t)finalChar) || (1 == i && NULL != wcschr(L".,;:?!", pszString[0]))) &&
+				 (0 == strcmp(szOpName, "TJ") && (vlc_iswlower((wint_t)finalChar) || (1 == i && NULL != wcschr(L".,;:?!", pszString[0]))) &&
 				  (lenString <= 3 || finalChar >= 0x00C0 || pszString[i - 1] >= 0x00C0) && pParams->dsTextState.Tc >= 0.25 * pParams->dsTextState.Tfs)))
 				pParams->myRedBlackTreeData.bWordGapViaTc = (0 == strcmp(szOpName, "TJ")) ? 3 : ((2 == lenString) ? 1 : 2);
 			pParams->myRedBlackTreeData.Tfs = pParams->dsTextState.Tfs;
@@ -11168,7 +11169,7 @@ static int FindPageEndHyphen(const wchar_t *pText, size_t len, int mode, size_t 
 	int bHasDigit = 0;
 	int bOnlyNumber = 1;
 
-	while (end > 0 && iswspace(pText[end - 1]))
+	while (end > 0 && vlc_iswspace(pText[end - 1]))
 		end--;
 
 	lineStart = end;
@@ -11187,7 +11188,7 @@ static int FindPageEndHyphen(const wchar_t *pText, size_t len, int mode, size_t 
 	if (bHasDigit && bOnlyNumber && (end - lineStart) <= 16)
 	{
 		end = lineStart;
-		while (end > 0 && iswspace(pText[end - 1]))
+		while (end > 0 && vlc_iswspace(pText[end - 1]))
 			end--;
 	}
 
@@ -11195,7 +11196,7 @@ static int FindPageEndHyphen(const wchar_t *pText, size_t len, int mode, size_t 
 		return 0;
 
 	j = end - 1;
-	while (j > 0 && iswalpha(pText[j - 1]))
+	while (j > 0 && vlc_iswalpha(pText[j - 1]))
 		j--;
 	if (j == end - 1)
 		return 0;
@@ -11256,10 +11257,10 @@ static void EmitPageText(Params *pParams, wchar_t *pOut, size_t nOut, int mode)
 	{
 		size_t first = 0;
 
-		while (first < nOut && iswspace(pOut[first]))
+		while (first < nOut && vlc_iswspace(pOut[first]))
 			first++;
 
-		if (first < nOut && iswlower(pOut[first]) &&
+		if (first < nOut && vlc_iswlower(pOut[first]) &&
 			FindPageEndHyphen(pParams->pHeldPageText, pParams->nHeldPageLen, mode, &wordStart, &hyphen))
 		{
 			size_t wordLen = hyphen - wordStart;
@@ -11654,7 +11655,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 					{
 						size_t nextLineIdx = FindLineBreakAfterHyphen(pParams->pText, (size_t)pParams->TextLength, k);
 
-						if (nextLineIdx > 0 && nOut > 0 && iswalpha(pOut[nOut - 1]))
+						if (nextLineIdx > 0 && nOut > 0 && vlc_iswalpha(pOut[nOut - 1]))
 						{
 							size_t nextWordIdx = nextLineIdx;
 							while (nextWordIdx < (size_t)pParams->TextLength &&
@@ -11670,7 +11671,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 								nScanPos++;
 							}
 
-							if (nextWordIdx < (size_t)pParams->TextLength && iswlower(pParams->pText[nextWordIdx]) &&
+							if (nextWordIdx < (size_t)pParams->TextLength && vlc_iswlower(pParams->pText[nextWordIdx]) &&
 								DehyphenateSameBlock(pParams, nNewLinesBefore, nNewLinesTotal))
 							{
 								deferredNewlines++;
@@ -11772,7 +11773,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 					pOut[w++] = pOut[r];
 
 					// A, E, I, O, E' (U+00C8) are also whole words in Italian ("I presidenti"): never join them, it would be ambiguous.
-					if (bLineStart && iswupper(pOut[w - 1]) && L'A' != pOut[w - 1] && L'E' != pOut[w - 1] && L'I' != pOut[w - 1] &&
+					if (bLineStart && vlc_iswupper(pOut[w - 1]) && L'A' != pOut[w - 1] && L'E' != pOut[w - 1] && L'I' != pOut[w - 1] &&
 						L'O' != pOut[w - 1] && 0x00C8 != pOut[w - 1])
 					{
 						size_t q = r + 1;
@@ -11786,7 +11787,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 							q++;
 							while (q < nOut && (L' ' == pOut[q] || L'\t' == pOut[q]))
 								q++;
-							if (q < nOut && iswlower(pOut[q]))
+							if (q < nOut && vlc_iswlower(pOut[q]))
 								r = q - 1;
 						}
 					}
@@ -11822,13 +11823,13 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 			{
 				size_t first = 0;
 
-				while (first < searchTextLength && iswspace(pSearchText[first]))
+				while (first < searchTextLength && vlc_iswspace(pSearchText[first]))
 					first++;
-				if (first < searchTextLength && iswlower(pSearchText[first]) && !IS_ASIAN_SCRIPT(pSearchText[first]))
+				if (first < searchTextLength && vlc_iswlower(pSearchText[first]) && !IS_ASIAN_SCRIPT(pSearchText[first]))
 				{
 					size_t contEnd = first;
 
-					while (contEnd < searchTextLength && iswalpha(pSearchText[contEnd]) && !IS_ASIAN_SCRIPT(pSearchText[contEnd]))
+					while (contEnd < searchTextLength && vlc_iswalpha(pSearchText[contEnd]) && !IS_ASIAN_SCRIPT(pSearchText[contEnd]))
 						contEnd++;
 					if (NULL != pParams->pSentenceToSearch && pParams->nSentenceToSearchLen > 0 && NULL != pParams->pfnWordFound)
 					{
@@ -11860,7 +11861,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 
 							wmemcpy(pJoined, pParams->pHeldSearchPrefix, prefLen);
 							for (ci = 0; ci < contLen; ci++)
-								pJoined[prefLen + ci] = towlower(pSearchText[first + ci]);
+								pJoined[prefLen + ci] = vlc_towlower(pSearchText[first + ci]);
 							pJoined[prefLen + contLen] = L'\0';
 							InsertWordIntoHeldOrCurrentTst(pParams, pJoined, pParams->bHeldSearchDeferred);
 							free(pJoined);
@@ -11899,7 +11900,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 					pParams->pHeldSearchNormText[holdLen] = L'\0';
 					pParams->nHeldSearchNormTextLen = holdLen;
 					for (pi = 0; pi < prefLen; pi++)
-						pParams->pHeldSearchPrefix[pi] = towlower(pSearchText[endWordStart + pi]);
+						pParams->pHeldSearchPrefix[pi] = vlc_towlower(pSearchText[endWordStart + pi]);
 					pParams->pHeldSearchPrefix[prefLen] = L'\0';
 					pParams->nHeldSearchPage = pParams->nCurrentPage;
 				}
@@ -11947,9 +11948,9 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 					wchar_t cPrev = pSearchText[k - 1];
 					int bAtLineStart = (k == 1 || pSearchText[k - 2] == L'\n' || pSearchText[k - 2] == L'\r');
 
-					if (bAtLineStart && iswupper(cPrev) && !IS_ASIAN_SCRIPT(cPrev))
+					if (bAtLineStart && vlc_iswupper(cPrev) && !IS_ASIAN_SCRIPT(cPrev))
 					{
-						wchar_t cUp = towupper(cPrev);
+						wchar_t cUp = vlc_towupper(cPrev);
 						int bStandaloneVowel = (cUp == L'A' || cUp == L'E' || cUp == L'I' || cUp == L'O' ||
 												cUp == 0x00C0 || cUp == 0x00C1 || cUp == 0x00C8 || cUp == 0x00C9 ||
 												cUp == 0x00CC || cUp == 0x00CD || cUp == 0x00D2 || cUp == 0x00D3);
@@ -11967,16 +11968,16 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 								j++;
 							}
 
-							if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+							if (j < searchTextLength && vlc_iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
 							{
 								wchar_t wszMerged[128];
 								size_t m = 0;
 
-								wszMerged[m++] = towlower(cPrev);
+								wszMerged[m++] = vlc_towlower(cPrev);
 								while (j < searchTextLength && m < (sizeof(wszMerged) / sizeof(wszMerged[0])) - 1 &&
-									   iswalpha(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+									   vlc_iswalpha(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
 								{
-									wszMerged[m++] = towlower(pSearchText[j]);
+									wszMerged[m++] = vlc_towlower(pSearchText[j]);
 									j++;
 								}
 								wszMerged[m] = L'\0';
@@ -11995,7 +11996,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 								j++;
 							}
 
-							if (j < searchTextLength && iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
+							if (j < searchTextLength && vlc_iswlower(pSearchText[j]) && !IS_ASIAN_SCRIPT(pSearchText[j]))
 							{
 								pParams->pwszPreviousWord[0] = pParams->pwszCurrentWord[0];
 								pParams->pwszPreviousWord[1] = L'\0';
@@ -12010,7 +12011,7 @@ int ManageExtractedText(Params *pParams, int bPrint, int bSearch)
 					}
 				}
 
-				c = towlower(c);
+				c = vlc_towlower(c);
 
 				// BUG C: flush of the CJK run before entering a branch
 				// Not-CJK. Cover in one point the "Western" branches,
@@ -12918,7 +12919,7 @@ static int HasAsianChar(const wchar_t *pwsz)
 {
 	for (; L'\0' != *pwsz; pwsz++)
 	{
-		if (IS_ASIAN_SCRIPT(towlower(*pwsz)))
+		if (IS_ASIAN_SCRIPT(vlc_towlower(*pwsz)))
 			return 1;
 	}
 	return 0;
@@ -13016,7 +13017,7 @@ static wchar_t *PrepareSentenceBuffer(const wchar_t *src, size_t srcLen, int bEx
 		{
 			c = L' ';
 		}
-		dst[outLen++] = towlower(c);
+		dst[outLen++] = vlc_towlower(c);
 	}
 
 	if (!bExactSpaces && bTrimEdges && outLen > 0 && L' ' == dst[outLen - 1])

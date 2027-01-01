@@ -33,7 +33,7 @@ libvlcpdftools_la_SOURCES = \
     vlc_StringQueueList.c vlc_StringQueueList.h \
     vlc_TernarySearchTree.c vlc_TernarySearchTree.h \
     vlc_Tree.c vlc_Tree.h \
-    vlc_UnicodeNFC.c vlc_UnicodeNFC.h \
+    vlc_UnicodeNFC.c vlc_UnicodeNFC.h vlc_Locale.c vlc_Locale.h \
     vlc_Parser.c vlc_Parser.h \
     vlc_Scanner.c vlc_Scanner.h \
     vlEncoding.c vlEncoding.h \

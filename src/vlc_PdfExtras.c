@@ -25,6 +25,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 #include <ctype.h>
 
+#include "vlc_Locale.h"
 #include "vlc_PdfExtras.h"
 #include "vlc_Crypt.h"
 #include "vlc_Decode.h"
@@ -809,7 +810,7 @@ static void vlc_ParseRectArray(const char *p, const char *end, vlcpdf_Rect *r)
 	{
 		char *ep = NULL;
 		p = vlc_SkipWs(p, end);
-		v[idx] = strtod(p, &ep);
+		v[idx] = vlc_strtod(p, &ep);
 		if (ep == p)
 			break;
 		p = ep;

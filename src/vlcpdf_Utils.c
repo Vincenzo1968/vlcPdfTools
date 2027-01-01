@@ -46,6 +46,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
 #include <windows.h>
 #endif
 
+#include "vlc_Locale.h"
 #include "vlcpdf_Internal.h"
 #include "vlc_Scanner.h"
 #include "vlc_UnicodeNFC.h"
@@ -429,7 +430,7 @@ int mySplitWords(Params *pParams, wchar_t *pwszOption)
 
 			if (L'\0' != c && L' ' != c && !IsWordSeparator(c))
 			{
-				wchar_t cLower = towlower(c);
+				wchar_t cLower = vlc_towlower(c);
 
 				if (IS_ASIAN_SCRIPT(cLower))
 				{

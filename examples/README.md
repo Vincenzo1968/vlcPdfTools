@@ -17,6 +17,8 @@ The installed library is described by `pkg-config`:
 
     cc main.c $(pkg-config --cflags --libs vlcpdftools) -o prog
 
+Extracted text and words do not depend on the locale of your program: you do not need `setlocale`.
+
 ## Word filters
 
 With `--extractwordsfrom` every console example accepts `-c=N` / `--min-count=N`, `-l=N` / `--min-length=N`,

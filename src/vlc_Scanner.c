@@ -32,6 +32,7 @@ along with vlcpdftools. If not, see <http://www.gnu.org/licenses/>.
 #include <windows.h>
 #endif
 
+#include "vlc_Locale.h"
 #include "vlc_Octal.h"
 #include "vlc_Scanner.h"
 
@@ -5063,7 +5064,7 @@ void GetNextToken(Params *pParams)
 				pParams->lexeme[k] = '\0';
 
 				pParams->myToken.Type = T_REAL_LITERAL;
-				pParams->myToken.vDouble = atof(pParams->lexeme);
+				pParams->myToken.vDouble = vlc_atof(pParams->lexeme);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_GetNextToken_FN)
 				wprintf(L"GetNextTOken: T_REAL_LITERAL -> %lf\n", pParams->myToken.vDouble);
 #endif
@@ -6919,7 +6920,7 @@ void GetNextTokenFromToUnicodeStream(Params *pParams)
 				pParams->lexeme[k] = '\0';
 
 				pParams->myToken.Type = T_REAL_LITERAL;
-				pParams->myToken.vDouble = atof(pParams->lexeme);
+				pParams->myToken.vDouble = vlc_atof(pParams->lexeme);
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_GetNextTokenFromToUnicodeStream_FN)
 				wprintf(L"GetNextTOken: T_REAL_LITERAL -> %lf\n", pParams->myToken.vDouble);
 #endif
@@ -7446,7 +7447,7 @@ void GetNextTokenFromToUnicodeStreamFast(Params *pParams)
 		if (strchr(pParams->lexeme, '.'))
 		{
 			pParams->myToken.Type = T_REAL_LITERAL;
-			pParams->myToken.vDouble = atof(pParams->lexeme);
+			pParams->myToken.vDouble = vlc_atof(pParams->lexeme);
 		}
 		else
 		{
