@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.7.0
+Version:        1.7.1
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,10 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Fri Jan 01 2027 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.7.1-1
+- Unify -c/-l option parsing without requiring '=' across all CLI clients
+- Fix stream and QDF callbacks in C++, C#, Python, and Rust examples
+- Add Ruby (Fiddle) and Java (JNI) bindings and examples
 * Fri Jan 01 2027 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.7.0-1
 - Standardize library error/warning reporting via myReportError/myReportWarning
 - Add --min-max-count and --min-max-length options to --extractwordsfrom

@@ -1,3 +1,11 @@
+vlcpdftools (1.7.1-1) unstable; urgency=medium
+
+  * Unify -c/-l option parsing without requiring '=' across all CLI clients
+  * Fix stream and QDF callbacks in C++, C#, Python, and Rust examples
+  * Add Ruby (Fiddle) and Java (JNI) bindings and examples
+
+ -- Vincenzo Lo Cicero <vincenzolocicero68@gmail.com>  Fri, 01 Jan 2027 17:03:07 +0100
+
 vlcpdftools (1.7.0-1) unstable; urgency=medium
 
   * Standardize library error/warning reporting via myReportError/myReportWarning
