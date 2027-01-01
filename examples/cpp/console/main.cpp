@@ -142,7 +142,7 @@ int main(int argc, char **argv)
 	}
 
 	const std::string path = posArgs[0];
-	const std::string arg2 = (posArgs.size() == 2) ? posArgs[1] : "";
+	const std::string arg2 = (posArgs.size() >= 2) ? posArgs[1] : "";
 	const bool isShowObj = (arg2.rfind("--show-object=", 0) == 0);
 	const bool isQdf = (arg2 == "--qdf");
 	const bool isInfo = (arg2 == "--info");
@@ -171,21 +171,21 @@ int main(int argc, char **argv)
 
 		ctx.onFileStart([](const std::string &file) { std::cout << "== " << file << "\n"; });
 
-		if (words.empty())
-		{
-			ctx.onPageText([](const std::string &, int page, const std::string &text)
-			{
-				std::cout << "--- page " << page << " ---\n" << text << "\n";
-				return true;                // false would stop the processing
-			});
-		}
-		else
+		if (!words.empty())
 		{
 			ctx.setSearchWords(words);
 			ctx.onWordFound([&ctx](const std::string &, int page, const std::string &word)
 			{
 				std::uint32_t n = ctx.lastMatchCount();
 				std::cout << "\xE2\x80\x8E  '" << word << "' found on page " << page << " (" << n << (n == 1 ? " occurrence" : " occurrences") << ")\n";
+				return true;
+			});
+		}
+		else if (!isInfo && !isShowObj && !isQdf && !isListImgs && !isExtractWords)
+		{
+			ctx.onPageText([](const std::string &, int page, const std::string &text)
+			{
+				std::cout << "--- page " << page << " ---\n" << text << "\n";
 				return true;
 			});
 		}
@@ -265,9 +265,12 @@ int main(int argc, char **argv)
 			st = isDirectory(path) ? ctx.processDirectory(path, true) : ctx.processFile(path);
 		}
 
-		std::int64_t done = 0, withErrors = 0, withWarnings = 0;
-		ctx.stats(done, withErrors, withWarnings);
-		std::cerr << done << " file(s), " << withErrors << " with errors, " << withWarnings << " with warnings\n";
+		if (!isInfo && !isShowObj && !isQdf && !isListImgs && !isExtractWords)
+		{
+			std::int64_t done = 0, withErrors = 0, withWarnings = 0;
+			ctx.stats(done, withErrors, withWarnings);
+			std::cerr << done << " file(s), " << withErrors << " with errors, " << withWarnings << " with warnings\n";
+		}
 
 		if (st != VLCPDF_OK && st != VLCPDF_ERR_ENCRYPTED)
 		{

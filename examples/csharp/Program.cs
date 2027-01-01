@@ -84,7 +84,7 @@ if (posArgs.Count < 1 || posArgs.Count > 4)
 
 Console.OutputEncoding = new UTF8Encoding(false);
 string path = posArgs[0];
-string arg2 = posArgs.Count == 2 ? posArgs[1] : "";
+string arg2 = posArgs.Count >= 2 ? posArgs[1] : "";
 bool isShowObj = arg2.StartsWith("--show-object=", StringComparison.Ordinal);
 bool isQdf = arg2 == "--qdf";
 bool isInfo = arg2 == "--info";
@@ -112,7 +112,7 @@ if (words.Length > 0)
     ctx.SetSearchWords(words);
     ctx.OnWordFound((file, page, word) => { uint n = ctx.LastMatchCount; Console.WriteLine($"\u200E  '{word}' found on page {page} ({n} {(n == 1 ? "occurrence" : "occurrences")})"); return true; });
 }
-else
+else if (!isInfo && !isShowObj && !isQdf && !isListImgs && !isExtractWords)
 {
     ctx.OnPageText((file, page, text) => { Console.WriteLine($"--- page {page} ---\n{text}"); return true; });
 }
@@ -177,8 +177,11 @@ else
     st = Directory.Exists(path) ? ctx.ProcessDirectory(path) : ctx.ProcessFile(path);
 }
 
-var (done, withErrors, withWarnings) = ctx.Stats();
-Console.Error.WriteLine($"{done} file(s), {withErrors} with errors, {withWarnings} with warnings");
+if (!isInfo && !isShowObj && !isQdf && !isListImgs && !isExtractWords)
+{
+    var (done, withErrors, withWarnings) = ctx.Stats();
+    Console.Error.WriteLine($"{done} file(s), {withErrors} with errors, {withWarnings} with warnings");
+}
 
 if (st != Status.Ok && st != Status.Encrypted)
 {

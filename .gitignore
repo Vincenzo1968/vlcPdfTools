@@ -97,3 +97,7 @@ src/vlcpdftools.h
 /examples/c/gtk4/vlcpdftools-gtk4-advanced
 
 examples/rust/target/
+
+# Java build artifacts
+*.class
+*.jar

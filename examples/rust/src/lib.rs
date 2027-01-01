@@ -5,15 +5,34 @@ use std::os::raw::{c_char, c_int, c_void};
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Status {
     Ok = 0,
-    ErrNullArg = 1,
-    ErrInvalidArg = 2,
-    ErrIo = 3,
-    ErrMemory = 4,
-    ErrParse = 5,
-    ErrEncrypted = 6,
-    ErrWrongPassword = 7,
-    ErrAborted = 8,
-    ErrInternal = 9,
+    InvalidArgument = 1,
+    OutOfMemory = 2,
+    FileOpen = 3,
+    NotAPdf = 4,
+    Corrupted = 5,
+    Encrypted = 6,
+    Unsupported = 7,
+    Cancelled = 8,
+    FileErrors = 9,
+    Internal = 99,
+}
+
+impl Status {
+    pub fn from_code(code: c_int) -> Self {
+        match code {
+            0 => Status::Ok,
+            1 => Status::InvalidArgument,
+            2 => Status::OutOfMemory,
+            3 => Status::FileOpen,
+            4 => Status::NotAPdf,
+            5 => Status::Corrupted,
+            6 => Status::Encrypted,
+            7 => Status::Unsupported,
+            8 => Status::Cancelled,
+            9 => Status::FileErrors,
+            _ => Status::Internal,
+        }
+    }
 }
 
 #[repr(C)]
@@ -58,31 +77,31 @@ pub struct Context {
 
 pub type PageTextCallback = extern "C" fn(*mut c_void, *const c_char, i32, *const c_char, usize) -> c_int;
 pub type WordFoundCallback = extern "C" fn(*mut c_void, *const c_char, i32, *const c_char) -> c_int;
-pub type MessageCallback = extern "C" fn(*mut c_void, MessageLevel, *const c_char, *const c_char);
-pub type ObjectDataCallback = extern "C" fn(*mut c_void, *const c_char, u32, u32, *const u8, usize) -> c_int;
+pub type MessageCallback = extern "C" fn(*mut c_void, c_int, *const c_char, *const c_char);
+pub type ObjectDataCallback = extern "C" fn(*mut c_void, *const c_char, i32, i32, *const u8, usize) -> c_int;
 pub type QdfDataCallback = extern "C" fn(*mut c_void, *const c_char, *const u8, usize) -> c_int;
 pub type WordCountCallback = extern "C" fn(*mut c_void, *const c_char, *const c_char, u32) -> c_int;
 
 #[link(name = "vlcpdftools")]
 extern "C" {
     pub fn vlcpdf_GetVersion() -> *const c_char;
-    pub fn vlcpdf_StatusString(status: Status) -> *const c_char;
+    pub fn vlcpdf_StatusString(status: c_int) -> *const c_char;
     pub fn vlcpdf_GetLastError(ctx: *const Context) -> *const c_char;
-    pub fn vlcpdf_Init() -> Status;
+    pub fn vlcpdf_Init() -> c_int;
     pub fn vlcpdf_Shutdown();
     pub fn vlcpdf_CreateContext() -> *mut Context;
     pub fn vlcpdf_DestroyContext(ctx: *mut Context);
     pub fn vlcpdf_SetPageTextCallback(ctx: *mut Context, cb: Option<PageTextCallback>, user_data: *mut c_void);
     pub fn vlcpdf_SetWordFoundCallback(ctx: *mut Context, cb: Option<WordFoundCallback>, user_data: *mut c_void);
     pub fn vlcpdf_SetMessageCallback(ctx: *mut Context, cb: Option<MessageCallback>, user_data: *mut c_void);
-    pub fn vlcpdf_SetSearchWords(ctx: *mut Context, utf8_words: *const c_char) -> Status;
+    pub fn vlcpdf_SetSearchWords(ctx: *mut Context, utf8_words: *const c_char) -> c_int;
     pub fn vlcpdf_GetLastMatchCount(ctx: *const Context) -> u32;
-    pub fn vlcpdf_SetOptionInt(ctx: *mut Context, option: OptionKey, value: i64) -> Status;
-    pub fn vlcpdf_ProcessFile(ctx: *mut Context, utf8_path: *const c_char) -> Status;
-    pub fn vlcpdf_ProcessDirectory(ctx: *mut Context, utf8_dir: *const c_char, recursive: i32) -> Status;
-    pub fn vlcpdf_GetObject(ctx: *mut Context, utf8_path: *const c_char, obj_num: u32, raw_stream: i32, cb: Option<ObjectDataCallback>, user_data: *mut c_void) -> Status;
-    pub fn vlcpdf_ExportQdf(ctx: *mut Context, utf8_path: *const c_char, cb: Option<QdfDataCallback>, user_data: *mut c_void) -> Status;
-    pub fn vlcpdf_ExtractWords(ctx: *mut Context, utf8_path: *const c_char, order: WordOrder, cb: Option<WordCountCallback>, user_data: *mut c_void) -> Status;
+    pub fn vlcpdf_SetOptionInt(ctx: *mut Context, option: c_int, value: i64) -> c_int;
+    pub fn vlcpdf_ProcessFile(ctx: *mut Context, utf8_path: *const c_char) -> c_int;
+    pub fn vlcpdf_ProcessDirectory(ctx: *mut Context, utf8_dir: *const c_char, recursive: i32) -> c_int;
+    pub fn vlcpdf_GetObject(ctx: *mut Context, utf8_path: *const c_char, obj_num: i32, decode_stream: i32, cb: Option<ObjectDataCallback>, user_data: *mut c_void) -> c_int;
+    pub fn vlcpdf_ExportQdf(ctx: *mut Context, utf8_path: *const c_char, decode_streams: i32, cb: Option<QdfDataCallback>, user_data: *mut c_void) -> c_int;
+    pub fn vlcpdf_ExtractWords(ctx: *mut Context, utf8_path: *const c_char, order: c_int, cb: Option<WordCountCallback>, user_data: *mut c_void) -> c_int;
 }
 
 pub fn version() -> String {

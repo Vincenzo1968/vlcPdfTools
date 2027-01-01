@@ -74,7 +74,7 @@ def main(argv):
         print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]" % argv[0], file=sys.stderr)
         return 1
     path = argv[1]
-    arg2 = argv[2] if len(argv) == 3 else ""
+    arg2 = argv[2] if len(argv) >= 3 else ""
     is_show_obj = arg2.startswith("--show-object=")
     is_qdf = (arg2 == "--qdf")
     is_info = (arg2 == "--info")
@@ -156,4 +156,8 @@ if __name__ == "__main__":
     # stdout in UTF-8 whatever the console
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.exit(main(sys.argv))
+    try:
+        sys.exit(main(sys.argv))
+    except BrokenPipeError:
+        sys.stderr.close()
+        sys.exit(0)
