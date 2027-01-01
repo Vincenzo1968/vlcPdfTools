@@ -44,21 +44,27 @@ var posArgs = new List<string>();
 
 foreach (string a in args)
 {
-    if (a.StartsWith("-c=", StringComparison.Ordinal) || a.StartsWith("--min-count=", StringComparison.Ordinal))
+    if (a.StartsWith("--min-count=", StringComparison.Ordinal) || a.StartsWith("-c", StringComparison.Ordinal))
     {
-        string pfx = a.StartsWith("-c=", StringComparison.Ordinal) ? "-c=" : "--min-count=";
+        string pfx = a.StartsWith("--min-count=", StringComparison.Ordinal) ? "--min-count="
+                   : a.StartsWith("-c=", StringComparison.Ordinal) ? "-c=" : "-c";
         if (!TryParsePosInt(a, pfx, out minCount))
         {
-            Console.Error.WriteLine($"Error: option '{pfx.TrimEnd('=')}' requires '=N' (positive integer >= 1)");
+            string optName = pfx.TrimEnd('=');
+            string req = optName.StartsWith("--", StringComparison.Ordinal) ? "'=N'" : "N or '=N'";
+            Console.Error.WriteLine($"Error: option '{optName}' requires {req} (positive integer >= 1)");
             return 1;
         }
     }
-    else if (a.StartsWith("-l=", StringComparison.Ordinal) || a.StartsWith("--min-length=", StringComparison.Ordinal))
+    else if (a.StartsWith("--min-length=", StringComparison.Ordinal) || a.StartsWith("-l", StringComparison.Ordinal))
     {
-        string pfx = a.StartsWith("-l=", StringComparison.Ordinal) ? "-l=" : "--min-length=";
+        string pfx = a.StartsWith("--min-length=", StringComparison.Ordinal) ? "--min-length="
+                   : a.StartsWith("-l=", StringComparison.Ordinal) ? "-l=" : "-l";
         if (!TryParsePosInt(a, pfx, out minLength))
         {
-            Console.Error.WriteLine($"Error: option '{pfx.TrimEnd('=')}' requires '=N' (positive integer >= 1)");
+            string optName = pfx.TrimEnd('=');
+            string req = optName.StartsWith("--", StringComparison.Ordinal) ? "'=N'" : "N or '=N'";
+            Console.Error.WriteLine($"Error: option '{optName}' requires {req} (positive integer >= 1)");
             return 1;
         }
     }
@@ -125,7 +131,7 @@ else if (isShowObj)
 }
 else if (isQdf)
 {
-    int fP = args.Length >= 3 ? int.Parse(args[2]) : 0, tP = args.Length >= 4 ? int.Parse(args[3]) : 0;
+    int fP = posArgs.Count >= 3 ? int.Parse(posArgs[2]) : 0, tP = posArgs.Count >= 4 ? int.Parse(posArgs[3]) : 0;
     st = ctx.ExportQdf(path, true, (file, data) => { stdout.Write(data, 0, data.Length); return true; }, fP, tP);
 }
 else if (isListImgs)

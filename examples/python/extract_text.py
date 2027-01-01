@@ -40,18 +40,22 @@ def main(argv):
     word_order = mp.WORD_ORDER_FREQ
     filtered_args = []
     for a in argv[1:]:
-        if a.startswith(("-c=", "--min-count=")):
-            pfx = "-c=" if a.startswith("-c=") else "--min-count="
+        if a.startswith(("-c", "--min-count=")):
+            pfx = "--min-count=" if a.startswith("--min-count=") else ("-c=" if a.startswith("-c=") else "-c")
             v = _parse_pos_int(a, pfx)
             if v is None:
-                print("Error: option '%s' requires '=N' (positive integer >= 1)" % pfx[:-1], file=sys.stderr)
+                opt = pfx.rstrip("=")
+                req = "'=N'" if opt.startswith("--") else "N or '=N'"
+                print("Error: option '%s' requires %s (positive integer >= 1)" % (opt, req), file=sys.stderr)
                 return 1
             min_count = v
-        elif a.startswith(("-l=", "--min-length=")):
-            pfx = "-l=" if a.startswith("-l=") else "--min-length="
+        elif a.startswith(("-l", "--min-length=")):
+            pfx = "--min-length=" if a.startswith("--min-length=") else ("-l=" if a.startswith("-l=") else "-l")
             v = _parse_pos_int(a, pfx)
             if v is None:
-                print("Error: option '%s' requires '=N' (positive integer >= 1)" % pfx[:-1], file=sys.stderr)
+                opt = pfx.rstrip("=")
+                req = "'=N'" if opt.startswith("--") else "N or '=N'"
+                print("Error: option '%s' requires %s (positive integer >= 1)" % (opt, req), file=sys.stderr)
                 return 1
             min_length = v
         elif a == "--word-order=freq":

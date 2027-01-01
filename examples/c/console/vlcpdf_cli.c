@@ -820,7 +820,7 @@ readvalue:
 				}
 
 				x++;
-				c = pszOption[x];
+				c = pwszOption[x];
 			}
 		}
 		pParams->toPage = n;
@@ -846,39 +846,10 @@ readvalue:
 		pParams->szOutputFile[y] = '\0';
 		break;
 	case L'c': // min-count
-		n = 0;
-		bEqualCharFound = 0;
-		c = pwszOption[x];
-		while (c != L'\0')
-		{
-			if (c >= L'0' && c <= L'9')
-			{
-				n = n * 10 + (c - L'0');
-				x++;
-				c = pwszOption[x];
-			}
-			else if (c == L'=' && !bEqualCharFound)
-			{
-				bEqualCharFound = 1;
-				x++;
-				c = pwszOption[x];
-			}
-			else
-			{
-				retValue = 0;
-				wprintf(L"\n\nError: invalid option value -> '%s'. Must be a positive integer\n\n", pszOption);
-				goto uscita;
-			}
-		}
-		if (!bEqualCharFound || n < 1)
-		{
-			retValue = 0;
-			wprintf(L"\n\nError: option '-c' requires '=N' (positive integer >= 1)\n\n");
-			goto uscita;
-		}
-		pParams->minWordCount = n;
-		break;
 	case L'l': // min-length
+	{
+		wchar_t optCh = c;
+		int bHasDigits = 0;
 		n = 0;
 		bEqualCharFound = 0;
 		c = pwszOption[x];
@@ -886,11 +857,19 @@ readvalue:
 		{
 			if (c >= L'0' && c <= L'9')
 			{
-				n = n * 10 + (c - L'0');
+				int digit = (int)(c - L'0');
+				if (n > (INT_MAX - digit) / 10)
+				{
+					retValue = 0;
+					wprintf(L"\n\nError: integer overflow in option '%s'\n\n", pszOption);
+					goto uscita;
+				}
+				n = n * 10 + digit;
+				bHasDigits = 1;
 				x++;
 				c = pwszOption[x];
 			}
-			else if (c == L'=' && !bEqualCharFound)
+			else if (c == L'=' && !bEqualCharFound && !bHasDigits)
 			{
 				bEqualCharFound = 1;
 				x++;
@@ -903,14 +882,18 @@ readvalue:
 				goto uscita;
 			}
 		}
-		if (!bEqualCharFound || n < 1)
+		if (!bHasDigits || n < 1)
 		{
 			retValue = 0;
-			wprintf(L"\n\nError: option '-l' requires '=N' (positive integer >= 1)\n\n");
+			wprintf(L"\n\nError: option '-%lc' requires N or '=N' (positive integer >= 1)\n\n", optCh);
 			goto uscita;
 		}
-		pParams->minWordLength = n;
+		if (optCh == L'c')
+			pParams->minWordCount = n;
+		else
+			pParams->minWordLength = n;
 		break;
+	}
 	default:
 		retValue = 0;
 		wprintf(L"\n\nError: unrecognized option '%s'\n\n", pszOption);

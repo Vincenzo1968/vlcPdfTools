@@ -19,7 +19,8 @@ AC_CONFIG_FILES([Makefile src/Makefile src/vlcpdftools.h vlcpdftools.pc docs/vlc
                  examples/Makefile
                  examples/c/console/Makefile
                  examples/c/gtk4/Makefile
-                 examples/cpp/console/Makefile])
+                 examples/cpp/console/Makefile
+                 examples/java/Makefile])
 
 AC_CONFIG_AUX_DIR([.])
 AC_CONFIG_MACRO_DIRS([m4])
@@ -80,12 +81,45 @@ AS_IF([test "x$enable_examples" != "xyes" &&
 
 have_gtk4=no
 have_cxx=no
+have_java=no
+JNI_CPPFLAGS=""
 AS_IF([test "x$enable_examples" = "xyes"], [
     PKG_CHECK_MODULES([GTK4], [gtk4 >= 4.0], [have_gtk4=yes],
         [AC_MSG_WARN([GTK4 not found: the GTK4 example will not be built])])
     AS_IF([test -n "$CXX" && $CXX --version >/dev/null 2>&1], [have_cxx=yes],
         [AC_MSG_WARN([no C++ compiler found: the C++ example will not be built])])
+    AC_PATH_PROG([JAVAC], [javac])
+    AC_PATH_PROG([JAVA], [java])
+    AC_PATH_PROG([JAR], [jar])
+    AS_IF([test -n "$JAVAC" && test -n "$JAVA" && test -n "$JAR"], [
+        _java_home="$JAVA_HOME"
+        AS_IF([test -z "$_java_home" || test ! -f "$_java_home/include/jni.h"], [
+            _javac_real="$JAVAC"
+            AS_IF([command -v readlink >/dev/null 2>&1], [
+                _javac_real="`readlink -f "$JAVAC" 2>/dev/null || echo "$JAVAC"`"
+            ])
+            _java_home="`dirname "$_javac_real"`"
+            _java_home="`dirname "$_java_home"`"
+        ])
+        AS_IF([test ! -f "$_java_home/include/jni.h" && test -f "/usr/lib/jvm/default-java/include/jni.h"], [
+            _java_home="/usr/lib/jvm/default-java"
+        ])
+        AS_IF([test -f "$_java_home/include/jni.h"], [
+            JNI_CPPFLAGS="-I$_java_home/include"
+            for _jd in linux win32 darwin; do
+                if test -f "$_java_home/include/$_jd/jni_md.h"; then
+                    JNI_CPPFLAGS="$JNI_CPPFLAGS -I$_java_home/include/$_jd"
+                    break
+                fi
+            done
+            have_java=yes
+        ])
+    ])
+    AS_IF([test "x$have_java" != "xyes"], [
+        AC_MSG_WARN([JDK/JNI not found: the Java example will not be built])
+    ])
 ])
+AC_SUBST([JNI_CPPFLAGS])
 
 AS_IF([test "x$have_gtk4" = "xyes" && test "x$GCC" = "xyes"], [
   _vlcpdf_c=""; for _f in $GTK4_CFLAGS; do case "$_f" in
@@ -96,6 +130,7 @@ AS_IF([test "x$have_gtk4" = "xyes" && test "x$GCC" = "xyes"], [
 AM_CONDITIONAL([ENABLE_EXAMPLES], [test "x$enable_examples" = "xyes"])
 AM_CONDITIONAL([BUILD_EXAMPLE_GTK4], [test "x$have_gtk4" = "xyes"])
 AM_CONDITIONAL([BUILD_EXAMPLE_CPP], [test "x$have_cxx" = "xyes"])
+AM_CONDITIONAL([BUILD_EXAMPLE_JAVA], [test "x$have_java" = "xyes"])
 
 AM_CONDITIONAL([DEBUG_BUILD], [test "x$enable_debug" = "xyes"])
 AM_CONDITIONAL([SHOW_TIME], [test "x$enable_mytime" = "xyes"])

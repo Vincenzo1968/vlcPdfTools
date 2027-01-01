@@ -87,11 +87,12 @@ int main(int argc, char **argv)
 	for (int i = 1; i < argc; ++i)
 	{
 		std::string arg = argv[i];
-		if (arg.rfind("-c=", 0) == 0)
+		if (arg.rfind("-c=", 0) == 0 || arg.rfind("-c", 0) == 0)
 		{
-			if (!parsePositiveIntOpt(arg, "-c=", minCount))
+			const std::string pfx = (arg.rfind("-c=", 0) == 0) ? "-c=" : "-c";
+			if (!parsePositiveIntOpt(arg, pfx, minCount))
 			{
-				std::cerr << "Error: option '-c' requires '=N' (positive integer >= 1)\n";
+				std::cerr << "Error: option '-c' requires N or '=N' (positive integer >= 1)\n";
 				return EXIT_FAILURE;
 			}
 		}
@@ -103,11 +104,12 @@ int main(int argc, char **argv)
 				return EXIT_FAILURE;
 			}
 		}
-		else if (arg.rfind("-l=", 0) == 0)
+		else if (arg.rfind("-l=", 0) == 0 || arg.rfind("-l", 0) == 0)
 		{
-			if (!parsePositiveIntOpt(arg, "-l=", minLength))
+			const std::string pfx = (arg.rfind("-l=", 0) == 0) ? "-l=" : "-l";
+			if (!parsePositiveIntOpt(arg, pfx, minLength))
 			{
-				std::cerr << "Error: option '-l' requires '=N' (positive integer >= 1)\n";
+				std::cerr << "Error: option '-l' requires N or '=N' (positive integer >= 1)\n";
 				return EXIT_FAILURE;
 			}
 		}
@@ -204,7 +206,7 @@ int main(int argc, char **argv)
 		}
 		else if (isQdf)
 		{
-			int fP = (argc >= 4) ? std::stoi(argv[3]) : 0, tP = (argc >= 5) ? std::stoi(argv[4]) : 0;
+			int fP = (posArgs.size() >= 3) ? std::stoi(posArgs[2]) : 0, tP = (posArgs.size() >= 4) ? std::stoi(posArgs[3]) : 0;
 			st = ctx.exportQdf(path, true, [](const std::string &, const unsigned char *data, std::size_t len) {
 				std::cout.write(reinterpret_cast<const char *>(data), static_cast<std::streamsize>(len));
 				return static_cast<bool>(std::cout);

@@ -8,7 +8,9 @@ All examples use **only the public API** (`vlcpdftools.h`).
 | `c/gtk4` | C + GTK4 | graphical front ends (`vlcpdftools-gtk4`, `vlcpdftools-gtk4-advanced`) | `--enable-examples` (needs GTK4) |
 | `cpp/console` | C++17 | header-only RAII wrapper (`vlcpdftools.hpp`) + console program | `--enable-examples` |
 | `python` | Python 3 (ctypes) | binding (`vlcpdftools.py`) + `extract_text.py` | no (scripts) |
+| `ruby` | Ruby 3 (Fiddle) | binding (`vlcpdftools.rb`) + `extract_text.rb` | no (scripts) |
 | `csharp` | C# (.NET 8, P/Invoke) | binding (`VlcPdfTools.cs`) + console project | no (`dotnet run`) |
+| `java` | Java 11+ (JNI) | JNI bridge (`vlcpdf_jni.c`) + `VlcPdfTools.java` + `ExtractText.java` | `--enable-examples` (needs JDK) |
 
 After `make install` the sources are in `<prefix>/share/doc/vlcpdftools/examples/`.
 The installed library is described by `pkg-config`:
@@ -32,5 +34,11 @@ The installed library is described by `pkg-config`:
     cd examples/python
     VLCPDFTOOLS_LIB=../../src/.libs/libvlcpdftools.so python3 extract_text.py file.pdf
 
+    cd examples/ruby
+    VLCPDFTOOLS_LIB=../../src/.libs/libvlcpdftools.so ruby extract_text.rb file.pdf
+
     cd examples/csharp
     LD_LIBRARY_PATH=../../src/.libs dotnet run -- file.pdf
+
+    cd examples/java
+    LD_LIBRARY_PATH=../../src/.libs VLCPDFTOOLS_JNI_LIB=.libs/libvlcpdftools_jni.so java -cp vlcpdftools-example.jar ExtractText file.pdf
