@@ -1,6 +1,6 @@
 [package]
 name = "vlcpdftools-example"
-version = "1.6.3"
+version = "1.7.0"
 edition = "2021"
 description = "Rust FFI binding and CLI example for libvlcpdftools"
 license = "GPL-3.0-or-later"

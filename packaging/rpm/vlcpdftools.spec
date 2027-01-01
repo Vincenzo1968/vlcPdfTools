@@ -1,5 +1,5 @@
 Name:           vlcpdftools
-Version:        1.6.3
+Version:        1.7.0
 Release:        1%{?dist}
 Summary:        Standalone C library and CLI utility for PDF Unicode text extraction and search
 
@@ -69,6 +69,10 @@ rm -f %{buildroot}%{_docdir}/vlcpdftools/LICENSE
 %{_libdir}/pkgconfig/vlcpdftools.pc
 
 %changelog
+* Fri Jan 01 2027 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.7.0-1
+- Standardize library error/warning reporting via myReportError/myReportWarning
+- Add --min-max-count and --min-max-length options to --extractwordsfrom
+- Add Java, Ruby, and Rust FFI examples
 * Thu Dec 31 2026 Vincenzo Lo Cicero <vincenzolocicero68@gmail.com> - 1.6.3-1
 - Treat mid-line hyphens as word separators in word extraction and search
 - Detect word gaps made with a large character spacing (Tc) in TJ arrays and across font switches
