@@ -11,7 +11,7 @@ optdepends=("python: for Python bindings and examples")
 makedepends=("autoconf" "automake" "libtool" "gcc" "make")
 checkdepends=("python")
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Vincenzo1968/vlcPdfTools/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('8c2847b17afcf94ac1889e0543335300633388177ada6eba9d3373b2cf3d3c11')
 
 build() {
   cd "${pkgname}-${pkgver}"
