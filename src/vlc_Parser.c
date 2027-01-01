@@ -5024,6 +5024,94 @@ static int SnapInterleavedGlyphsToLines(vlrbtTreeNode **nodes, size_t n)
 	return bAnySnapped;
 }
 
+// ---------------------------------------------------------------------------
+// RowSortClusterLines
+//
+// Row-sorted mode (-s) only: the tree orders glyphs by exact baseline, but OCR
+// layers jitter the baseline by a fraction of the glyph height. Group consecutive
+// glyphs into visual lines (within 30% of the smaller em, floor 2 pt, anchored on
+// the first glyph), sort each line left-to-right and snap its rows to the anchor.
+// Rotated text (rows below -5000) keeps exact-row grouping; lines with RTL or
+// /ActualText glyphs keep the tree order. Only (key, data) pairs move between
+// nodes, as NormalizeGlyphOrder already does.
+// ---------------------------------------------------------------------------
+static void RowSortClusterLines(vlrbtTreeNode **nodes, size_t n)
+{
+	size_t s = 0;
+	size_t i;
+	GlyphRef *run;
+
+	if (n < 2)
+		return;
+
+	run = (GlyphRef *)malloc(n * sizeof(GlyphRef));
+	if (NULL == run)
+		return;
+
+	while (s < n)
+	{
+		vlrbtKey_t *k0 = (vlrbtKey_t *)nodes[s]->pKey;
+		vlrbtData_t *d0 = (vlrbtData_t *)nodes[s]->pData;
+		double anchorRow = k0->row;
+		int bRotated = (anchorRow <= -5000.0);
+		int bKeepOrder = (d0->bFromActualText || IsRtlGlyphChar(d0->c));
+		double minEm = GetGlyphEmSize(d0);
+		size_t e = s + 1;
+
+		while (e < n)
+		{
+			vlrbtKey_t *ke = (vlrbtKey_t *)nodes[e]->pKey;
+			vlrbtData_t *de = (vlrbtData_t *)nodes[e]->pData;
+
+			if (bRotated || ke->row <= -5000.0)
+			{
+				if (ke->row != anchorRow)
+					break;
+			}
+			else
+			{
+				double emE = GetGlyphEmSize(de);
+				double refEm = (emE < minEm) ? emE : minEm;
+				double tol = refEm * 0.30;
+				double dr = ke->row - anchorRow;
+				if (dr < 0.0)
+					dr = -dr;
+				if (tol < 2.0)
+					tol = 2.0;
+				if (dr > tol)
+					break;
+				if (emE < minEm)
+					minEm = emE;
+			}
+			if (de->bFromActualText || IsRtlGlyphChar(de->c))
+				bKeepOrder = 1;
+			e++;
+		}
+
+		if (!bKeepOrder && e - s > 1)
+		{
+			size_t m = e - s;
+			for (i = 0; i < m; i++)
+			{
+				run[i].k = (vlrbtKey_t *)nodes[s + i]->pKey;
+				run[i].d = (vlrbtData_t *)nodes[s + i]->pData;
+				run[i].seq = i;
+			}
+			qsort(run, m, sizeof(GlyphRef), CmpGlyphRefCol);
+			for (i = 0; i < m; i++)
+			{
+				nodes[s + i]->pKey = run[i].k;
+				nodes[s + i]->pData = run[i].d;
+				// Equal rows inside the line, gaps >= 2 pt between lines
+				run[i].k->row = anchorRow;
+			}
+		}
+		s = e;
+	}
+
+	free(run);
+}
+
 static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 {
 	size_t n = (size_t)pParams->myRedBlackTree.count;
@@ -5213,6 +5301,11 @@ static void NormalizeGlyphOrder(Params *pParams, int bReorder)
 		}
 	}
 
+	else if (SORT_GLYPHS_BY_ROW == pParams->nSortGlyphs)
+	{
+		// Group jittered baselines into visual lines, sort each by column
+		RowSortClusterLines(nodes, n);
+	}
 	else if (bSnappedToLine)
 	{
 		GlyphRef *run = (GlyphRef *)malloc(n * sizeof(GlyphRef));
