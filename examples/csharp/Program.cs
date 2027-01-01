@@ -16,6 +16,18 @@ static bool TryParsePosInt(string arg, string prefix, out int val)
     return sub.Length > 0 && int.TryParse(sub, out val) && val >= 1;
 }
 
+// "MIN-MAX" with 1 <= MIN <= MAX.
+static bool TryParseRange(string value, out int low, out int high)
+{
+    low = 0;
+    high = 0;
+    string[] parts = value.Split('-');
+    return parts.Length == 2
+        && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out low)
+        && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out high)
+        && low >= 1 && high >= low;
+}
+
 static (int CharLen, int DispWidth) MeasureWord(string w)
 {
     int charLen = new StringInfo(w).LengthInTextElements;
@@ -39,6 +51,8 @@ static (int CharLen, int DispWidth) MeasureWord(string w)
 
 int minCount = 0;
 int minLength = 0;
+int maxCount = 0;
+int maxLength = 0;
 WordOrder wordOrder = WordOrder.Freq;
 var posArgs = new List<string>();
 
@@ -55,6 +69,11 @@ foreach (string a in args)
             Console.Error.WriteLine($"Error: option '{optName}' requires {req} (positive integer >= 1)");
             return 1;
         }
+        if (maxCount > 0)
+        {
+            Console.Error.WriteLine("Error: '-c (--min-count)' and '--min-max-count' cannot be used together");
+            return 1;
+        }
     }
     else if (a.StartsWith("--min-length=", StringComparison.Ordinal) || a.StartsWith("-l", StringComparison.Ordinal))
     {
@@ -67,6 +86,41 @@ foreach (string a in args)
             Console.Error.WriteLine($"Error: option '{optName}' requires {req} (positive integer >= 1)");
             return 1;
         }
+        if (maxLength > 0)
+        {
+            Console.Error.WriteLine("Error: '-l (--min-length)' and '--min-max-length' cannot be used together");
+            return 1;
+        }
+    }
+    else if (a.StartsWith("--min-max-count=", StringComparison.Ordinal))
+    {
+        if (!TryParseRange(a.Substring("--min-max-count=".Length), out int low, out int high))
+        {
+            Console.Error.WriteLine("Error: option '--min-max-count' requires '=MIN-MAX' (1 <= MIN <= MAX)");
+            return 1;
+        }
+        if (minCount > 0 && maxCount == 0)
+        {
+            Console.Error.WriteLine("Error: '-c (--min-count)' and '--min-max-count' cannot be used together");
+            return 1;
+        }
+        minCount = low;
+        maxCount = high;
+    }
+    else if (a.StartsWith("--min-max-length=", StringComparison.Ordinal))
+    {
+        if (!TryParseRange(a.Substring("--min-max-length=".Length), out int low, out int high))
+        {
+            Console.Error.WriteLine("Error: option '--min-max-length' requires '=MIN-MAX' (1 <= MIN <= MAX)");
+            return 1;
+        }
+        if (minLength > 0 && maxLength == 0)
+        {
+            Console.Error.WriteLine("Error: '-l (--min-length)' and '--min-max-length' cannot be used together");
+            return 1;
+        }
+        minLength = low;
+        maxLength = high;
     }
     else if (a == "--word-order=freq")
         wordOrder = WordOrder.Freq;
@@ -78,7 +132,7 @@ foreach (string a in args)
 
 if (posArgs.Count < 1 || posArgs.Count > 4)
 {
-    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]");
+    Console.Error.WriteLine("usage: VlcPdfToolsExample <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images | --extractwordsfrom [-c=N | --min-max-count=MIN-MAX] [-l=N | --min-max-length=MIN-MAX] [--word-order=freq|alpha]]");
     return 1;
 }
 
@@ -94,7 +148,7 @@ string words = (!isShowObj && !isQdf && !isInfo && !isListImgs && !isExtractWord
 
 if ((minCount > 0 || minLength > 0) && !isExtractWords)
 {
-    Console.Error.WriteLine("Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'");
+    Console.Error.WriteLine("Error: word count and length filters can only be used together with '--extractwordsfrom'");
     return 1;
 }
 
@@ -149,8 +203,12 @@ else if (isExtractWords)
     st = ctx.ExtractWords(path, wordOrder, (file, w, cnt) => {
         if (minCount > 0 && cnt < (uint)minCount)
             return true;
+        if (maxCount > 0 && cnt > (uint)maxCount)
+            return true;
         var (charLen, dispW) = MeasureWord(w);
         if (minLength > 0 && charLen < minLength)
+            return true;
+        if (maxLength > 0 && charLen > maxLength)
             return true;
         if (dispW > maxWordW) maxWordW = dispW;
         int cntW = cnt.ToString().Length;

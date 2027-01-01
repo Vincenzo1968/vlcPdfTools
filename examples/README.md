@@ -17,6 +17,13 @@ The installed library is described by `pkg-config`:
 
     cc main.c $(pkg-config --cflags --libs vlcpdftools) -o prog
 
+## Word filters
+
+With `--extractwordsfrom` every console example accepts `-c=N` / `--min-count=N`, `-l=N` / `--min-length=N`,
+`--min-max-count=MIN-MAX` and `--min-max-length=MIN-MAX` (bounds included):
+
+    python3 extract_text.py file.pdf --extractwordsfrom --min-max-count=2-5 --min-max-length=8-13
+
 ## Rules valid for every language
 
 * Call `vlcpdf_Init()` once per process (and `vlcpdf_Shutdown()` at the end), then create a

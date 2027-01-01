@@ -29,14 +29,25 @@ def _display_width(text):
 
 def _parse_pos_int(arg, prefix):
     val_str = arg[len(prefix):]
-    if not val_str.isdigit() or int(val_str) < 1:
+    if not val_str.isdigit() or not 1 <= int(val_str) <= 0x7FFFFFFF:
         return None
     return int(val_str)
+
+
+def _parse_range(value):
+    """'MIN-MAX' with 1 <= MIN <= MAX, or None."""
+    parts = value.split("-")
+    if len(parts) != 2 or not all(x.isascii() and x.isdigit() for x in parts):
+        return None
+    low, high = int(parts[0]), int(parts[1])
+    return (low, high) if 1 <= low <= high <= 0x7FFFFFFF else None
 
 
 def main(argv):
     min_count = 0
     min_length = 0
+    max_count = 0
+    max_length = 0
     word_order = mp.WORD_ORDER_FREQ
     filtered_args = []
     for a in argv[1:]:
@@ -48,6 +59,9 @@ def main(argv):
                 req = "'=N'" if opt.startswith("--") else "N or '=N'"
                 print("Error: option '%s' requires %s (positive integer >= 1)" % (opt, req), file=sys.stderr)
                 return 1
+            if max_count:
+                print("Error: '-c (--min-count)' and '--min-max-count' cannot be used together", file=sys.stderr)
+                return 1
             min_count = v
         elif a.startswith(("-l", "--min-length=")):
             pfx = "--min-length=" if a.startswith("--min-length=") else ("-l=" if a.startswith("-l=") else "-l")
@@ -57,7 +71,28 @@ def main(argv):
                 req = "'=N'" if opt.startswith("--") else "N or '=N'"
                 print("Error: option '%s' requires %s (positive integer >= 1)" % (opt, req), file=sys.stderr)
                 return 1
+            if max_length:
+                print("Error: '-l (--min-length)' and '--min-max-length' cannot be used together", file=sys.stderr)
+                return 1
             min_length = v
+        elif a.startswith("--min-max-count="):
+            r = _parse_range(a.split("=", 1)[1])
+            if r is None:
+                print("Error: option '--min-max-count' requires '=MIN-MAX' (1 <= MIN <= MAX)", file=sys.stderr)
+                return 1
+            if min_count and not max_count:
+                print("Error: '-c (--min-count)' and '--min-max-count' cannot be used together", file=sys.stderr)
+                return 1
+            min_count, max_count = r
+        elif a.startswith("--min-max-length="):
+            r = _parse_range(a.split("=", 1)[1])
+            if r is None:
+                print("Error: option '--min-max-length' requires '=MIN-MAX' (1 <= MIN <= MAX)", file=sys.stderr)
+                return 1
+            if min_length and not max_length:
+                print("Error: '-l (--min-length)' and '--min-max-length' cannot be used together", file=sys.stderr)
+                return 1
+            min_length, max_length = r
         elif a == "--word-order=freq":
             word_order = mp.WORD_ORDER_FREQ
         elif a == "--word-order=alpha":
@@ -71,7 +106,7 @@ def main(argv):
     flags = [a for a in argv[1:] if a in MODES]
     argv = [argv[0]] + [a for a in argv[1:] if a not in MODES]
     if len(argv) < 2 or len(argv) > 5 or len(flags) > 1 or (flags and len(argv) < 3):
-        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]" % argv[0], file=sys.stderr)
+        print("usage: %s <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N | --min-max-count=MIN-MAX] [-l=N | --min-max-length=MIN-MAX] [--word-order=freq|alpha]]" % argv[0], file=sys.stderr)
         return 1
     path = argv[1]
     arg2 = argv[2] if len(argv) >= 3 else ""
@@ -83,7 +118,7 @@ def main(argv):
     words = arg2 if (not is_show_obj and not is_qdf and not is_info and not is_list_imgs and not is_extract_words) else ""
 
     if (min_count > 0 or min_length > 0) and not is_extract_words:
-        print("Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'", file=sys.stderr)
+        print("Error: word count and length filters can only be used together with '--extractwordsfrom'", file=sys.stderr)
         return 1
 
     with mp.Context() as ctx:
@@ -113,7 +148,11 @@ def main(argv):
             for w, cnt in items:
                 if min_count > 0 and cnt < min_count:
                     continue
+                if max_count > 0 and cnt > max_count:
+                    continue
                 if min_length > 0 and len(w) < min_length:
+                    continue
+                if max_length > 0 and len(w) > max_length:
                     continue
                 dw = _display_width(w)
                 if dw > max_word_w:

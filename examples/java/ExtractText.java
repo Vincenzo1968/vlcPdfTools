@@ -29,6 +29,17 @@ public final class ExtractText
 		}
 	}
 
+	// "MIN-MAX" with 1 <= MIN <= MAX, or null.
+	private static int[] parseRange(String value)
+	{
+		int dash = value.indexOf('-');
+		if (dash < 0)
+			return null;
+		int low = parsePosInt(value.substring(0, dash), "");
+		int high = parsePosInt(value.substring(dash + 1), "");
+		return (low >= 1 && high >= low) ? new int[] { low, high } : null;
+	}
+
 	private static int[] measureWord(String w)
 	{
 		int charLen = w.codePointCount(0, w.length());
@@ -71,6 +82,8 @@ public final class ExtractText
 
 		int minCount = 0;
 		int minLength = 0;
+		int maxCount = 0;
+		int maxLength = 0;
 		VlcPdfTools.WordOrder wordOrder = VlcPdfTools.WordOrder.FREQ;
 		boolean useLayout = false;
 		VlcPdfTools.MatchMode matchMode = null;
@@ -90,6 +103,11 @@ public final class ExtractText
 					err.println("Error: option '" + opt + "' requires " + req + " (positive integer >= 1)");
 					System.exit(1);
 				}
+				if (maxCount > 0)
+				{
+					err.println("Error: '-c (--min-count)' and '--min-max-count' cannot be used together");
+					System.exit(1);
+				}
 				minCount = v;
 			}
 			else if (a.startsWith("--min-length=") || a.startsWith("-l"))
@@ -103,7 +121,44 @@ public final class ExtractText
 					err.println("Error: option '" + opt + "' requires " + req + " (positive integer >= 1)");
 					System.exit(1);
 				}
+				if (maxLength > 0)
+				{
+					err.println("Error: '-l (--min-length)' and '--min-max-length' cannot be used together");
+					System.exit(1);
+				}
 				minLength = v;
+			}
+			else if (a.startsWith("--min-max-count="))
+			{
+				int[] r = parseRange(a.substring("--min-max-count=".length()));
+				if (r == null)
+				{
+					err.println("Error: option '--min-max-count' requires '=MIN-MAX' (1 <= MIN <= MAX)");
+					System.exit(1);
+				}
+				if (minCount > 0 && maxCount == 0)
+				{
+					err.println("Error: '-c (--min-count)' and '--min-max-count' cannot be used together");
+					System.exit(1);
+				}
+				minCount = r[0];
+				maxCount = r[1];
+			}
+			else if (a.startsWith("--min-max-length="))
+			{
+				int[] r = parseRange(a.substring("--min-max-length=".length()));
+				if (r == null)
+				{
+					err.println("Error: option '--min-max-length' requires '=MIN-MAX' (1 <= MIN <= MAX)");
+					System.exit(1);
+				}
+				if (minLength > 0 && maxLength == 0)
+				{
+					err.println("Error: '-l (--min-length)' and '--min-max-length' cannot be used together");
+					System.exit(1);
+				}
+				minLength = r[0];
+				maxLength = r[1];
 			}
 			else if ("--word-order=freq".equals(a)) wordOrder = VlcPdfTools.WordOrder.FREQ;
 			else if ("--word-order=alpha".equals(a)) wordOrder = VlcPdfTools.WordOrder.ALPHA;
@@ -116,7 +171,7 @@ public final class ExtractText
 
 		if (pos.isEmpty() || pos.size() > 4 || flagCount > 1 || (flagCount > 0 && pos.size() < 2))
 		{
-			err.println("usage: java ExtractText <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]");
+			err.println("usage: java ExtractText <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N | --min-max-count=MIN-MAX] [-l=N | --min-max-length=MIN-MAX] [--word-order=freq|alpha]]");
 			System.exit(1);
 		}
 
@@ -131,7 +186,7 @@ public final class ExtractText
 
 		if ((minCount > 0 || minLength > 0) && !isExtractWords)
 		{
-			err.println("Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'");
+			err.println("Error: word count and length filters can only be used together with '--extractwordsfrom'");
 			System.exit(1);
 		}
 
@@ -181,11 +236,13 @@ public final class ExtractText
 			{
 				List<WordRow> rows = new ArrayList<>();
 				int[] maxW = { 15, 6 };
-				int fc = minCount, fl = minLength;
+				int fc = minCount, fl = minLength, xc = maxCount, xl = maxLength;
 				VlcPdfTools.Status st = ctx.extractWords(path, wordOrder, (f, w, cnt) -> {
 					if (fc > 0 && cnt < fc) return true;
+					if (xc > 0 && cnt > xc) return true;
 					int[] m = measureWord(w);
 					if (fl > 0 && m[0] < fl) return true;
+					if (xl > 0 && m[0] > xl) return true;
 					if (m[1] > maxW[0]) maxW[0] = m[1];
 					int cw = Long.toString(cnt).length();
 					if (cw > maxW[1]) maxW[1] = cw;

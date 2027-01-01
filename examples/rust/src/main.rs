@@ -115,7 +115,7 @@ fn parse_range(s: &str) -> Option<(u32, u32)> {
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("Usage: vlcpdftools-rust <file.pdf|dir> [words] [--extractwordsfrom] [--min-max-count=MIN-MAX] [--min-max-length=MIN-MAX]");
+        eprintln!("Usage: vlcpdftools-rust <file.pdf|dir> [words] [--extractwordsfrom] [-c=N | --min-max-count=MIN-MAX] [-l=N | --min-max-length=MIN-MAX]");
         process::exit(1);
     }
 
@@ -143,21 +143,29 @@ fn main() {
         else if let Some(v) = a.strip_prefix("--show-object=") { show_object = v.parse().ok(); }
         else if let Some(v) = a.strip_prefix("-o=") { out_path = Some(v.to_string()); }
         else if let Some(v) = a.strip_prefix("--min-count=").or_else(|| a.strip_prefix("-c=")).or_else(|| a.strip_prefix("-c")) {
+            if state.max_count > 0 { eprintln!("Error: '-c (--min-count)' and '--min-max-count' cannot be used together"); process::exit(1); }
             state.min_count = v.parse::<u32>().ok().filter(|&n| n >= 1).unwrap_or_else(|| { eprintln!("Error: invalid min-count '{}'", v); process::exit(1); });
         } else if let Some(v) = a.strip_prefix("--min-length=").or_else(|| a.strip_prefix("-l=")).or_else(|| a.strip_prefix("-l")) {
+            if state.max_length > 0 { eprintln!("Error: '-l (--min-length)' and '--min-max-length' cannot be used together"); process::exit(1); }
             state.min_length = v.parse::<usize>().ok().filter(|&n| n >= 1).unwrap_or_else(|| { eprintln!("Error: invalid min-length '{}'", v); process::exit(1); });
         }
         else if let Some(v) = a.strip_prefix("--min-max-count=") {
             let (mn, mx) = parse_range(v).unwrap_or_else(|| { eprintln!("Invalid --min-max-count: {}", v); process::exit(1); });
+            if state.min_count > 0 && state.max_count == 0 { eprintln!("Error: '-c (--min-count)' and '--min-max-count' cannot be used together"); process::exit(1); }
             state.min_count = mn; state.max_count = mx;
         } else if let Some(v) = a.strip_prefix("--min-max-length=") {
             let (mn, mx) = parse_range(v).unwrap_or_else(|| { eprintln!("Invalid --min-max-length: {}", v); process::exit(1); });
+            if state.min_length > 0 && state.max_length == 0 { eprintln!("Error: '-l (--min-length)' and '--min-max-length' cannot be used together"); process::exit(1); }
             state.min_length = mn as usize; state.max_length = mx as usize;
         } else {
             positional.push(a.clone());
         }
     }
 
+    if !extract_words && (state.min_count > 0 || state.min_length > 0) {
+        eprintln!("Error: word count and length filters can only be used together with '--extractwordsfrom'");
+        process::exit(1);
+    }
     if positional.is_empty() { process::exit(1); }
     unsafe { if Status::from_code(vlcpdf_Init()) != Status::Ok { process::exit(1); } }
     eprintln!("libvlcpdftools {}", version());

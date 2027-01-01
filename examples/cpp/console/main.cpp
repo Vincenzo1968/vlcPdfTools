@@ -6,6 +6,7 @@
 // are found. Standalone build with the installed library:
 //   c++ -std=c++17 main.cpp $(pkg-config --cflags --libs vlcpdftools) -o vlcpdftools-cpp
 #include <algorithm>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
@@ -61,11 +62,27 @@ static bool parsePositiveIntOpt(const std::string &arg, const std::string &prefi
 	{
 		if (c < '0' || c > '9')
 			return false;
+		if (val > (INT_MAX - (c - '0')) / 10)
+			return false;
 		val = val * 10 + (c - '0');
 	}
 	if (val < 1)
 		return false;
 	outVal = val;
+	return true;
+}
+
+// "MIN-MAX" with 1 <= MIN <= MAX.
+static bool parseRangeOpt(const std::string &arg, const std::string &prefix, int &outMin, int &outMax)
+{
+	const std::string value = arg.substr(prefix.size());
+	const std::size_t dash = value.find('-');
+	int low = 0, high = 0;
+	if (dash == std::string::npos || !parsePositiveIntOpt(value.substr(0, dash), "", low) ||
+		!parsePositiveIntOpt(value.substr(dash + 1), "", high) || low > high)
+		return false;
+	outMin = low;
+	outMax = high;
 	return true;
 }
 
@@ -81,6 +98,8 @@ int main(int argc, char **argv)
 
 	int minCount = 0;
 	int minLength = 0;
+	int maxCount = 0;
+	int maxLength = 0;
 	vlcpdf_WordOrder wordOrder = VLCPDF_WORD_ORDER_FREQ;
 	std::vector<std::string> posArgs;
 
@@ -95,12 +114,22 @@ int main(int argc, char **argv)
 				std::cerr << "Error: option '-c' requires N or '=N' (positive integer >= 1)\n";
 				return EXIT_FAILURE;
 			}
+			if (maxCount > 0)
+			{
+				std::cerr << "Error: '-c (--min-count)' and '--min-max-count' cannot be used together\n";
+				return EXIT_FAILURE;
+			}
 		}
 		else if (arg.rfind("--min-count=", 0) == 0)
 		{
 			if (!parsePositiveIntOpt(arg, "--min-count=", minCount))
 			{
 				std::cerr << "Error: option '--min-count' requires '=N' (positive integer >= 1)\n";
+				return EXIT_FAILURE;
+			}
+			if (maxCount > 0)
+			{
+				std::cerr << "Error: '-c (--min-count)' and '--min-max-count' cannot be used together\n";
 				return EXIT_FAILURE;
 			}
 		}
@@ -112,12 +141,50 @@ int main(int argc, char **argv)
 				std::cerr << "Error: option '-l' requires N or '=N' (positive integer >= 1)\n";
 				return EXIT_FAILURE;
 			}
+			if (maxLength > 0)
+			{
+				std::cerr << "Error: '-l (--min-length)' and '--min-max-length' cannot be used together\n";
+				return EXIT_FAILURE;
+			}
 		}
 		else if (arg.rfind("--min-length=", 0) == 0)
 		{
 			if (!parsePositiveIntOpt(arg, "--min-length=", minLength))
 			{
 				std::cerr << "Error: option '--min-length' requires '=N' (positive integer >= 1)\n";
+				return EXIT_FAILURE;
+			}
+			if (maxLength > 0)
+			{
+				std::cerr << "Error: '-l (--min-length)' and '--min-max-length' cannot be used together\n";
+				return EXIT_FAILURE;
+			}
+		}
+		else if (arg.rfind("--min-max-count=", 0) == 0)
+		{
+			const bool onlyMin = (minCount > 0 && maxCount == 0);
+			if (!parseRangeOpt(arg, "--min-max-count=", minCount, maxCount))
+			{
+				std::cerr << "Error: option '--min-max-count' requires '=MIN-MAX' (1 <= MIN <= MAX)\n";
+				return EXIT_FAILURE;
+			}
+			if (onlyMin)
+			{
+				std::cerr << "Error: '-c (--min-count)' and '--min-max-count' cannot be used together\n";
+				return EXIT_FAILURE;
+			}
+		}
+		else if (arg.rfind("--min-max-length=", 0) == 0)
+		{
+			const bool onlyMin = (minLength > 0 && maxLength == 0);
+			if (!parseRangeOpt(arg, "--min-max-length=", minLength, maxLength))
+			{
+				std::cerr << "Error: option '--min-max-length' requires '=MIN-MAX' (1 <= MIN <= MAX)\n";
+				return EXIT_FAILURE;
+			}
+			if (onlyMin)
+			{
+				std::cerr << "Error: '-l (--min-length)' and '--min-max-length' cannot be used together\n";
 				return EXIT_FAILURE;
 			}
 		}
@@ -137,7 +204,7 @@ int main(int argc, char **argv)
 
 	if (posArgs.empty() || posArgs.size() > 4)
 	{
-		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]\n";
+		std::cerr << "usage: " << argv[0] << " <file.pdf | folder> [words | --info | --show-object=N | --qdf [fromPage [toPage]] | --list-images | --extractwordsfrom [-c=N | --min-max-count=MIN-MAX] [-l=N | --min-max-length=MIN-MAX] [--word-order=freq|alpha]]\n";
 		return EXIT_FAILURE;
 	}
 
@@ -152,7 +219,7 @@ int main(int argc, char **argv)
 
 	if ((minCount > 0 || minLength > 0) && !isExtractWords)
 	{
-		std::cerr << "Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'\n";
+		std::cerr << "Error: word count and length filters can only be used together with '--extractwordsfrom'\n";
 		return EXIT_FAILURE;
 	}
 
@@ -230,9 +297,13 @@ int main(int argc, char **argv)
 			st = ctx.extractWords(path, wordOrder, [&](const std::string &, const std::string &w, std::uint32_t cnt) {
 				if (minCount > 0 && cnt < static_cast<std::uint32_t>(minCount))
 					return true;
+				if (maxCount > 0 && cnt > static_cast<std::uint32_t>(maxCount))
+					return true;
 				std::size_t charLen = 0, dispW = 0;
 				measureUtf8Word(w, charLen, dispW);
 				if (minLength > 0 && charLen < static_cast<std::size_t>(minLength))
+					return true;
+				if (maxLength > 0 && charLen > static_cast<std::size_t>(maxLength))
 					return true;
 				maxWordW = std::max(maxWordW, dispW);
 				maxCountW = std::max(maxCountW, std::to_string(cnt).size());

@@ -41,11 +41,23 @@ def parse_pos_int(arg, prefix)
   return nil unless val_str && val_str.match?(/\A[0-9]+\z/)
 
   val = val_str.to_i
-  val >= 1 ? val : nil
+  val >= 1 && val <= 0x7FFFFFFF ? val : nil
+end
+
+# "MIN-MAX" with 1 <= MIN <= MAX, or nil.
+def parse_range(value)
+  m = value.match(/\A([0-9]+)-([0-9]+)\z/)
+  return nil unless m
+
+  low = m[1].to_i
+  high = m[2].to_i
+  low >= 1 && low <= high && high <= 0x7FFFFFFF ? [low, high] : nil
 end
 
 min_count = 0
 min_length = 0
+max_count = 0
+max_length = 0
 word_order = VlcPdfTools::WORD_ORDER_FREQ
 filtered = []
 
@@ -59,6 +71,10 @@ ARGV.each do |a|
       warn "Error: option '#{opt}' requires #{req} (positive integer >= 1)"
       exit 1
     end
+    if max_count > 0
+      warn "Error: '-c (--min-count)' and '--min-max-count' cannot be used together"
+      exit 1
+    end
     min_count = v
   elsif a.start_with?("--min-length=", "-l")
     pfx = a.start_with?("--min-length=") ? "--min-length=" : (a.start_with?("-l=") ? "-l=" : "-l")
@@ -69,7 +85,33 @@ ARGV.each do |a|
       warn "Error: option '#{opt}' requires #{req} (positive integer >= 1)"
       exit 1
     end
+    if max_length > 0
+      warn "Error: '-l (--min-length)' and '--min-max-length' cannot be used together"
+      exit 1
+    end
     min_length = v
+  elsif a.start_with?("--min-max-count=")
+    r = parse_range(a.split("=", 2)[1])
+    if r.nil?
+      warn "Error: option '--min-max-count' requires '=MIN-MAX' (1 <= MIN <= MAX)"
+      exit 1
+    end
+    if min_count > 0 && max_count == 0
+      warn "Error: '-c (--min-count)' and '--min-max-count' cannot be used together"
+      exit 1
+    end
+    min_count, max_count = r
+  elsif a.start_with?("--min-max-length=")
+    r = parse_range(a.split("=", 2)[1])
+    if r.nil?
+      warn "Error: option '--min-max-length' requires '=MIN-MAX' (1 <= MIN <= MAX)"
+      exit 1
+    end
+    if min_length > 0 && max_length == 0
+      warn "Error: '-l (--min-length)' and '--min-max-length' cannot be used together"
+      exit 1
+    end
+    min_length, max_length = r
   elsif a == "--word-order=freq"
     word_order = VlcPdfTools::WORD_ORDER_FREQ
   elsif a == "--word-order=alpha"
@@ -85,7 +127,7 @@ flags = filtered.select { |a| MODES.key?(a) }
 pos = filtered.reject { |a| MODES.key?(a) }
 
 if pos.empty? || pos.length > 4 || flags.length > 1 || (!flags.empty? && pos.length < 2)
-  warn "usage: #{$PROGRAM_NAME} <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N] [-l=N] [--word-order=freq|alpha]]"
+  warn "usage: #{$PROGRAM_NAME} <file.pdf | folder> [words [--prefix | --suffix | --contains] | --info | --show-object=N | --qdf [from_page [to_page]] | --list-images | --extractwordsfrom [-c=N | --min-max-count=MIN-MAX] [-l=N | --min-max-length=MIN-MAX] [--word-order=freq|alpha]]"
   exit 1
 end
 
@@ -99,7 +141,7 @@ is_extract_words = (arg2 == "--extractwordsfrom")
 words = (!is_show_obj && !is_qdf && !is_info && !is_list_imgs && !is_extract_words) ? arg2 : ""
 
 if (min_count > 0 || min_length > 0) && !is_extract_words
-  warn "Error: '-c (--min-count)' and '-l (--min-length)' can only be used together with '--extractwordsfrom'"
+  warn "Error: word count and length filters can only be used together with '--extractwordsfrom'"
   exit 1
 end
 
@@ -149,7 +191,9 @@ VlcPdfTools::Context.open do |ctx|
     max_count_w = 6
     items.each do |w, cnt|
       next if min_count > 0 && cnt < min_count
+      next if max_count > 0 && cnt > max_count
       next if min_length > 0 && w.length < min_length
+      next if max_length > 0 && w.length > max_length
 
       dw = display_width(w)
       max_word_w = dw if dw > max_word_w
