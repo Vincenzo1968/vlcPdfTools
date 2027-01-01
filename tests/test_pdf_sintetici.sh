@@ -722,6 +722,21 @@ result "--extractwordsfrom --word-order=alpha" $(echo "$first_alpha" | grep -qE 
 ew_filt=$("$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" -c=3 -l=5 2>/dev/null)
 result "--extractwordsfrom -c=3 -l=5: filtered table" $(echo "$ew_filt" | grep -qE '^alpha[[:space:]]+\|[[:space:]]+3 \|$' && echo 1 || echo 0) "out: ${ew_filt:0:200}"
 
+ew_rng=$("$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" --min-max-count=3-3 --min-max-length=5-5 2>/dev/null)
+result "--extractwordsfrom --min-max-count=3-3 --min-max-length=5-5" $(echo "$ew_rng" | grep -qE '^alpha[[:space:]]+\|[[:space:]]+3 \|$' && echo 1 || echo 0) "out: ${ew_rng:0:200}"
+
+if "$EXE" -e="$WORK/sentence_words.pdf" --min-max-count=2-5 >/dev/null 2>&1; then
+	result "--min-max-count without --extractwordsfrom fails" 0 "unexpected success"
+else
+	result "--min-max-count without --extractwordsfrom fails" 1 ""
+fi
+
+if "$EXE" --extractwordsfrom="$WORK/sentence_words.pdf" -c=2 --min-max-count=2-5 >/dev/null 2>&1; then
+	result "-c and --min-max-count together fails" 0 "unexpected success"
+else
+	result "-c and --min-max-count together fails" 1 ""
+fi
+
 if "$EXE" -e="$WORK/sentence_words.pdf" --min-count=2 >/dev/null 2>&1; then
 	result "--min-count without --extractwordsfrom fails" 0 "unexpected success"
 else

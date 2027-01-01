@@ -105,6 +105,10 @@ void PrintHelpCommandLine(void)
 	wprintf(L"\n");
 	wprintf(L"'-l, --min-length=N' (optional)       With '--extractwordsfrom', show only words with at least N characters (N >= 1)\n");
 	wprintf(L"\n");
+	wprintf(L"'--min-max-count=MIN-MAX' (optional)  With '--extractwordsfrom', show only words occurring between MIN and MAX times (1 <= MIN <= MAX)\n");
+	wprintf(L"\n");
+	wprintf(L"'--min-max-length=MIN-MAX' (optional) With '--extractwordsfrom', show only words with length between MIN and MAX characters (1 <= MIN <= MAX)\n");
+	wprintf(L"\n");
 	wprintf(L"'--bbox' (optional)                   With '-w/--words' or '--sentence', print bounding box coordinates [x, y, w, h] of the match\n");
 	wprintf(L"\n");
 	wprintf(L"'--outline' (optional)                With '-e/--extracttextfrom', print document bookmarks / table of contents\n");
@@ -397,6 +401,12 @@ readlongname:
 				wprintf(L"\n\nError: value in '--min-count' must be >= 1\n\n");
 				goto uscita;
 			}
+			if (pParams->maxWordCount > 0)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '-c (--min-count)' and '--min-max-count' cannot be used together\n\n");
+				goto uscita;
+			}
 			pParams->minWordCount = val;
 			goto uscita;
 		}
@@ -426,7 +436,113 @@ readlongname:
 				wprintf(L"\n\nError: value in '--min-length' must be >= 1\n\n");
 				goto uscita;
 			}
+			if (pParams->maxWordLength > 0)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '-l (--min-length)' and '--min-max-length' cannot be used together\n\n");
+				goto uscita;
+			}
 			pParams->minWordLength = val;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"min-max-count", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"min-max-count");
+			int minVal = 0, maxVal = 0;
+			size_t k = idxEq + 1;
+			if (pwszOption[idxEq] != L'=' || pwszOption[k] < L'0' || pwszOption[k] > L'9')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--min-max-count' requires '=MIN-MAX' (positive integers)\n\n");
+				goto uscita;
+			}
+			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
+			{
+				minVal = minVal * 10 + (pwszOption[k] - L'0');
+				k++;
+			}
+			if (pwszOption[k] != L'-' || pwszOption[k + 1] < L'0' || pwszOption[k + 1] > L'9')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--min-max-count' requires '=MIN-MAX' (e.g. '--min-max-count=2-5')\n\n");
+				goto uscita;
+			}
+			k++;
+			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
+			{
+				maxVal = maxVal * 10 + (pwszOption[k] - L'0');
+				k++;
+			}
+			if (pwszOption[k] != L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid range in '%s'\n\n", pszOption);
+				goto uscita;
+			}
+			if (minVal < 1 || maxVal < minVal)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '--min-max-count' requires 1 <= MIN <= MAX\n\n");
+				goto uscita;
+			}
+			if (pParams->minWordCount > 0 && pParams->maxWordCount == 0)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '-c (--min-count)' and '--min-max-count' cannot be used together\n\n");
+				goto uscita;
+			}
+			pParams->minWordCount = minVal;
+			pParams->maxWordCount = maxVal;
+			goto uscita;
+		}
+		else if (wcsncmp(szName, L"min-max-length", CLI_MAX_STR) == 0)
+		{
+			size_t idxEq = 2 + wcslen(L"min-max-length");
+			int minVal = 0, maxVal = 0;
+			size_t k = idxEq + 1;
+			if (pwszOption[idxEq] != L'=' || pwszOption[k] < L'0' || pwszOption[k] > L'9')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--min-max-length' requires '=MIN-MAX' (positive integers)\n\n");
+				goto uscita;
+			}
+			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
+			{
+				minVal = minVal * 10 + (pwszOption[k] - L'0');
+				k++;
+			}
+			if (pwszOption[k] != L'-' || pwszOption[k + 1] < L'0' || pwszOption[k + 1] > L'9')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: option '--min-max-length' requires '=MIN-MAX' (e.g. '--min-max-length=8-13')\n\n");
+				goto uscita;
+			}
+			k++;
+			while (pwszOption[k] >= L'0' && pwszOption[k] <= L'9')
+			{
+				maxVal = maxVal * 10 + (pwszOption[k] - L'0');
+				k++;
+			}
+			if (pwszOption[k] != L'\0')
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: invalid range in '%s'\n\n", pszOption);
+				goto uscita;
+			}
+			if (minVal < 1 || maxVal < minVal)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '--min-max-length' requires 1 <= MIN <= MAX\n\n");
+				goto uscita;
+			}
+			if (pParams->minWordLength > 0 && pParams->maxWordLength == 0)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '-l (--min-length)' and '--min-max-length' cannot be used together\n\n");
+				goto uscita;
+			}
+			pParams->minWordLength = minVal;
+			pParams->maxWordLength = maxVal;
 			goto uscita;
 		}
 		else if (wcsncmp(szName, L"bbox", CLI_MAX_STR) == 0)
@@ -889,9 +1005,25 @@ readvalue:
 			goto uscita;
 		}
 		if (optCh == L'c')
+		{
+			if (pParams->maxWordCount > 0)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '-c (--min-count)' and '--min-max-count' cannot be used together\n\n");
+				goto uscita;
+			}
 			pParams->minWordCount = n;
+		}
 		else
+		{
+			if (pParams->maxWordLength > 0)
+			{
+				retValue = 0;
+				wprintf(L"\n\nError: '-l (--min-length)' and '--min-max-length' cannot be used together\n\n");
+				goto uscita;
+			}
 			pParams->minWordLength = n;
+		}
 		break;
 	}
 	default:
@@ -989,15 +1121,15 @@ int myParseCommandLine(CliOptions *pParams, int argc, char **argv)
 		return 0;
 	}
 
-	if (!(pParams->bOptVersionOrHelp) && pParams->minWordCount > 0 && pParams->szExtractWordsPdf[0] == '\0')
+	if (!(pParams->bOptVersionOrHelp) && (pParams->minWordCount > 0 || pParams->maxWordCount > 0) && pParams->szExtractWordsPdf[0] == '\0')
 	{
-		wprintf(L"\n\nError: '-c (--min-count)' can only be used together with '--extractwordsfrom'\n\n");
+		wprintf(L"\n\nError: '-c (--min-count)' / '--min-max-count' can only be used together with '--extractwordsfrom'\n\n");
 		return 0;
 	}
 
-	if (!(pParams->bOptVersionOrHelp) && pParams->minWordLength > 0 && pParams->szExtractWordsPdf[0] == '\0')
+	if (!(pParams->bOptVersionOrHelp) && (pParams->minWordLength > 0 || pParams->maxWordLength > 0) && pParams->szExtractWordsPdf[0] == '\0')
 	{
-		wprintf(L"\n\nError: '-l (--min-length)' can only be used together with '--extractwordsfrom'\n\n");
+		wprintf(L"\n\nError: '-l (--min-length)' / '--min-max-length' can only be used together with '--extractwordsfrom'\n\n");
 		return 0;
 	}
 

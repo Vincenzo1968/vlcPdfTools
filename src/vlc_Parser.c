@@ -6853,8 +6853,12 @@ double getCurrCharWidth(Params *pParams, wchar_t c, wchar_t cEncoding)
 	}
 	else
 	{
-		// The /W array is indexed by CID: translate the code if the font has its own CMap
+// The /W array is indexed by CID: translate the code if the font has its own CMap
+#if WCHAR_MAX > 0xFFFF
 		if (pParams->paCodeToCID != NULL && (uint32_t)cEncoding <= 0xFFFF)
+#else
+		if (pParams->paCodeToCID != NULL)
+#endif
 			cEncoding = (wchar_t)pParams->paCodeToCID[(uint32_t)cEncoding];
 
 		if (pParams->bWisPresent)
@@ -14680,7 +14684,7 @@ unsigned char *getDecodedStream(Params *pParams, size_t *pDecodedStreamSize, MyC
 	bytesRead = fread(pszEncodedStream, 1, pContent->LengthFromPdf, pParams->fp);
 	if (bytesRead < pContent->LengthFromPdf)
 	{
-		myReportError(pParams, "\nERROR getDecodedStream: fread read %zu bytes while the pdf specifies %lu\n", bytesRead, pContent->LengthFromPdf);
+		myReportError(pParams, "\nERROR getDecodedStream: fread read %lu bytes while the pdf specifies %lu\n", (unsigned long)bytesRead, pContent->LengthFromPdf);
 		goto uscita;
 	}
 	pszEncodedStream[bytesRead] = '\0';
@@ -19515,7 +19519,7 @@ int contentkeydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 	if (NULL == pParams->myDataDecodeParams.pszKey)
 	{
-		myReportError(pParams, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+		myReportError(pParams, "ERROR contentkeydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", (unsigned long)(sizeof(char) * len + sizeof(char)));
 		return 0;
 	}
 	strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -19540,7 +19544,7 @@ int contentkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			myReportError(pParams, "ERROR contentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+			myReportError(pParams, "ERROR contentkeydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", (unsigned long)(sizeof(char) * len + sizeof(char)));
 			return 0;
 		}
 		strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -21602,7 +21606,7 @@ int xobjcontentkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			myReportError(pParams, "ERROR xobjcontentkeydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+			myReportError(pParams, "ERROR xobjcontentkeydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", (unsigned long)(sizeof(char) * len + sizeof(char)));
 			return 0;
 		}
 		strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -26962,7 +26966,7 @@ int xrefstream_keydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 	if (NULL == pParams->myDataDecodeParams.pszKey)
 	{
-		myReportError(pParams, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+		myReportError(pParams, "ERROR xrefstream_keydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", (unsigned long)(sizeof(char) * len + sizeof(char)));
 		return 0;
 	}
 	strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -26987,7 +26991,7 @@ int xrefstream_keydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			myReportError(pParams, "ERROR xrefstream_keydict: unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", sizeof(char) * len + sizeof(char));
+			myReportError(pParams, "ERROR xrefstream_keydict: unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", (unsigned long)(sizeof(char) * len + sizeof(char)));
 			return 0;
 		}
 		strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -28020,7 +28024,7 @@ int stmobjkeydict(Params *pParams)
 	pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 	if (NULL == pParams->myDataDecodeParams.pszKey)
 	{
-		myReportError(pParams, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
+		myReportError(pParams, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, (unsigned long)(sizeof(char) * len + sizeof(char)));
 		return 0;
 	}
 	strncpy(pParams->myDataDecodeParams.pszKey, pParams->myToken.vString, len + sizeof(char));
@@ -28045,7 +28049,7 @@ int stmobjkeydict(Params *pParams)
 		pParams->myDataDecodeParams.pszKey = (char *)malloc(sizeof(char) * len + sizeof(char));
 		if (NULL == pParams->myDataDecodeParams.pszKey)
 		{
-			myReportError(pParams, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %zu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, sizeof(char) * len + sizeof(char));
+			myReportError(pParams, "ERROR stmobjkeydict(OBJ num = %u, gen = %u): unable to allocate %lu bytes of memory for pParams->myDataDecodeParams.pszKey\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation, (unsigned long)(sizeof(char) * len + sizeof(char)));
 			//
 			//
 			return 0;

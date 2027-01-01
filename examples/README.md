@@ -42,3 +42,5 @@ The installed library is described by `pkg-config`:
 
     cd examples/java
     LD_LIBRARY_PATH=../../src/.libs VLCPDFTOOLS_JNI_LIB=.libs/libvlcpdftools_jni.so java -cp vlcpdftools-example.jar ExtractText file.pdf
+
+- `rust/` — Zero-dependency Rust FFI binding (`src/lib.rs`) and CLI example (`src/main.rs`).

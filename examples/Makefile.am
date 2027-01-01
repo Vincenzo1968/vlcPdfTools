@@ -32,5 +32,9 @@ nobase_dist_example_DATA = \
     ruby/extract_text.rb \
     csharp/VlcPdfTools.cs \
     csharp/Program.cs \
-    csharp/VlcPdfToolsExample.csproj
+    csharp/VlcPdfToolsExample.csproj \
+    rust/Cargo.toml \
+    rust/README.md \
+    rust/src/lib.rs \
+    rust/src/main.rs
 endif

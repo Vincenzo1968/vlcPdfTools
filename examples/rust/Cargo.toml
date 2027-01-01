@@ -1,0 +1,14 @@
+[package]
+name = "vlcpdftools-example"
+version = "1.6.3"
+edition = "2021"
+description = "Rust FFI binding and CLI example for libvlcpdftools"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "vlcpdftools"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vlcpdftools-rust"
+path = "src/main.rs"

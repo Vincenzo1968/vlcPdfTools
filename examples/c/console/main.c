@@ -453,7 +453,9 @@ static int VLCPDF_CALL CliOnExtractedWord(void *user_data,
 	CliOutput *pOut = (CliOutput *)user_data;
 	WordTable *pTable = (NULL != pOut) ? (WordTable *)pOut->pWordTable : NULL;
 	int minCount = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordCount : 0;
+	int maxCount = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->maxWordCount : 0;
 	int minLen = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordLength : 0;
+	int maxLen = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->maxWordLength : 0;
 	size_t charLen = 0;
 	size_t dispWidth = 0;
 
@@ -461,10 +463,14 @@ static int VLCPDF_CALL CliOnExtractedWord(void *user_data,
 
 	if (minCount > 0 && count < (uint32_t)minCount)
 		return 0;
+	if (maxCount > 0 && count > (uint32_t)maxCount)
+		return 0;
 
 	CliMeasureUtf8Word(word, &charLen, &dispWidth);
 
 	if (minLen > 0 && charLen < (size_t)minLen)
+		return 0;
+	if (maxLen > 0 && charLen > (size_t)maxLen)
 		return 0;
 
 	if (NULL == pTable)
@@ -479,7 +485,9 @@ static int VLCPDF_CALL CliOnPageWordPos(void *user_data, const char *file_path, 
 	CliOutput *pOut = (CliOutput *)user_data;
 	WordTable *pTable = (NULL != pOut) ? (WordTable *)pOut->pWordTable : NULL;
 	int minCount = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordCount : 0;
+	int maxCount = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->maxWordCount : 0;
 	int minLen = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->minWordLength : 0;
+	int maxLen = (NULL != pOut && NULL != pOut->pOpts) ? pOut->pOpts->maxWordLength : 0;
 	size_t charLen = 0;
 	size_t dispWidth = 0;
 	char *pszPos = NULL;
@@ -488,10 +496,14 @@ static int VLCPDF_CALL CliOnPageWordPos(void *user_data, const char *file_path, 
 
 	if (minCount > 0 && count < (uint32_t)minCount)
 		return 0;
+	if (maxCount > 0 && count > (uint32_t)maxCount)
+		return 0;
 
 	CliMeasureUtf8Word(word, &charLen, &dispWidth);
 
 	if (minLen > 0 && charLen < (size_t)minLen)
+		return 0;
+	if (maxLen > 0 && charLen > (size_t)maxLen)
 		return 0;
 
 	if (NULL == pTable)
