@@ -4647,26 +4647,30 @@ static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps
 	// Detect Tc-compensated word spacing: large positive Tc canceled by TJ inside words
 	// (e.g. 0.50 Tc with TJ +500 intra-word and TJ +250 inter-word). Only alphabetic pairs
 	// are counted so TOC dot leaders do not skew the statistics.
-	if (!bHadOverlap && run[0]->Tc > 0.0)
+	if (!bHadOverlap && run[0]->Tc != 0.0)
 	{
 		double tcScaled = GetGlyphTcScaled(run[0]);
+		double absTc = fabs(tcScaled);
 		double em = (run[0]->fEmSize > 1.5) ? run[0]->fEmSize : run[0]->Tfs;
 
-		if (em > 0.0 && tcScaled >= 0.15 * em)
+		if (em > 0.0 && absTc >= 0.14 * em)
 		{
-			size_t nAlphaGaps = 0;
+			size_t nCandGaps = 0;
 			size_t nCanceled = 0;
 
 			for (i = 0; i < nGaps; i++)
 			{
-				if (vlc_iswalpha((wint_t)run[i]->c) && vlc_iswalpha((wint_t)run[i + 1]->c))
+				int bPair = (tcScaled > 0.0)
+								? (vlc_iswalpha((wint_t)run[i]->c) && vlc_iswalpha((wint_t)run[i + 1]->c))
+								: !(run[i]->c == L'.' && run[i + 1]->c == L'.');
+				if (bPair)
 				{
-					nAlphaGaps++;
+					nCandGaps++;
 					if (fabs(gaps[i] + tcScaled) <= effSpace * 0.25)
 						nCanceled++;
 				}
 			}
-			if (nAlphaGaps >= 3 && nCanceled * 10 >= nAlphaGaps * 5)
+			if (nCandGaps >= 3 && nCanceled * 10 >= nCandGaps * 5)
 			{
 				for (i = 0; i < nGaps; i++)
 					run[i + 1]->fTracking = (float)(-tcScaled);
@@ -6656,6 +6660,24 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		double maxTfs = (prevTfs > currTfs) ? prevTfs : currTfs;
 		double minTfs = (prevTfs < currTfs) ? prevTfs : currTfs;
 
+		// Classic TeX logo ("T" + lowered "E" + "X") shifts E downward by ~0.25 em at the same font size.
+		if ((prevChar == L'T' && pMyData->c == L'E') || (prevChar == L'E' && pMyData->c == L'X'))
+		{
+			double refEm = GetGlyphEmSize(pMyData);
+			double prevEmVal = GetGlyphEmSize(pMyDataPredecessor);
+			double maxRefEm = (prevEmVal > refEm) ? prevEmVal : refEm;
+			double signedDy = pMyKey->row - prevRow;
+			int bValidDir = (prevChar == L'T') ? (signedDy < 0.0) : (signedDy > 0.0);
+
+			if (bValidDir && fabs(refEm - prevEmVal) <= maxRefEm * 0.15 &&
+				pMyKey->col >= pMyKeyPredecessor->col &&
+				(pMyKey->col - pMyKeyPredecessor->col) <= maxRefEm * 1.2 &&
+				maxRefEm * 0.35 > lineTol)
+			{
+				lineTol = maxRefEm * 0.35;
+			}
+		}
+
 		// Allow slight optical vertical shifts (e.g., '+' or '-' raised by ~1 pt next to digits)
 		// within the same visual line when glyphs are horizontally adjacent.
 		if (minTfs > 0.0 &&
@@ -6766,10 +6788,14 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			{
 				// When switching fonts (e.g. text font to math font), a large positive Tc on the
 				// preceding glyph leaves a real inter-word space before the new font starts.
-				double prevScale = (pMyDataPredecessor->spaceScaleX > 0.0) ? pMyDataPredecessor->spaceScaleX : 1.0;
-				if (pMyDataPredecessor->Tfs == 1.0 && pMyDataPredecessor->fEmSize > 1.5 && fabs(prevScale - 1.0) < 0.05)
-					prevScale = pMyDataPredecessor->fEmSize;
-				xDiff += TcPrev * prevScale;
+				xDiff += GetGlyphTcScaled(pMyDataPredecessor);
+			}
+			else if (TcPrev < 0.0 && NULL != pMyDataPredecessor &&
+					 (pMyDataPredecessor->fTracking > 0.0 ||
+					  fabs(GetGlyphTcScaled(pMyDataPredecessor)) >= 0.10 * GetGlyphEmSize(pMyDataPredecessor)))
+			{
+				// Undo negative Tc already included in prevXCoordNext when switching to another font (e.g. "Di" + "ff").
+				xDiff += GetGlyphTcScaled(pMyDataPredecessor);
 			}
 
 			xDiff -= pMyData->fTracking;
