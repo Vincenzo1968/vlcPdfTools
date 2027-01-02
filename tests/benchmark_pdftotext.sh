@@ -155,7 +155,7 @@ for file in "${PDF_FILES[@]}"; do
 
     TIME_OUT="$TMP_DIR/time_vlc.txt"
     START_NS=$(date +%s%N)
-    /usr/bin/time -v -o "$TIME_OUT" "$VLC_BIN" -e="$file" "${VLC_PAGE_ARGS[@]}" >/dev/null 2>&1
+    /usr/bin/time -v -o "$TIME_OUT" "$VLC_BIN" -e="$file" "${VLC_PAGE_ARGS[@]}" </dev/null >/dev/null 2>&1
     EXIT_CODE=$?
     END_NS=$(date +%s%N)
 
@@ -199,7 +199,7 @@ for file in "${PDF_FILES[@]}"; do
 
     TIME_OUT="$TMP_DIR/time_pdf.txt"
     START_NS=$(date +%s%N)
-    /usr/bin/time -v -o "$TIME_OUT" "$PDFTOTEXT_BIN" "${PDF_PAGE_ARGS[@]}" "$file" - >/dev/null 2>&1
+    /usr/bin/time -v -o "$TIME_OUT" "$PDFTOTEXT_BIN" "${PDF_PAGE_ARGS[@]}" "$file" - </dev/null >/dev/null 2>&1
     EXIT_CODE=$?
     END_NS=$(date +%s%N)
 
