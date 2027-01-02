@@ -1906,9 +1906,9 @@ void VLCPDF_CALL CliOnPageStart(void *pUser, const char *pszFile, int32_t nPage)
 	CLI_UNUSED(pszFile);
 
 	if (NULL != fp)
-		fwprintf(fp, L"\nTEXT EXTRACTED FROM PAGE %d:\n\n", (int)nPage);
+		fwprintf(fp, L"\n\nTEXT EXTRACTED FROM PAGE %d:\n\n", (int)nPage);
 	else
-		wprintf(L"\nTEXT EXTRACTED FROM PAGE %d:\n\n", (int)nPage);
+		wprintf(L"\n\nTEXT EXTRACTED FROM PAGE %d:\n\n", (int)nPage);
 }
 
 int VLCPDF_CALL CliOnPageText(void *pUser, const char *pszFile, int32_t nPage, const char *pszText, size_t nLen)
