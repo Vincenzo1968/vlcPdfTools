@@ -2706,6 +2706,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 
 	pParams->pText = NULL;
 	pParams->pTextFromActualText = NULL;
+	pParams->pCurrFontGlyphsWidths = NULL;
 
 	// Place the cryptographic structure if it is not already available.
 	if (pParams->pCryptoParams == NULL)
@@ -3207,6 +3208,7 @@ int Parse(Params *pParams, FilesList *myFilesList)
 
 			free(pParams->myObjsTable);
 			pParams->myObjsTable = NULL;
+			pParams->pCurrFontGlyphsWidths = NULL;
 		}
 
 		// Clear the cache for the next PDF
@@ -3400,6 +3402,7 @@ uscita:
 
 		free(pParams->myObjsTable);
 		pParams->myObjsTable = NULL;
+		pParams->pCurrFontGlyphsWidths = NULL;
 	}
 
 	if (NULL != pParams->pPagesTree)
@@ -6833,10 +6836,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		{
 			// Transition CJK <-> non-CJK: guaranteed space (Japanese typography)
 			RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, 0.0, 0.0, 0.0, 0.0);
-			pMyData->pParams->pText[pMyData->pParams->TextLength] = L' ';
-			if (pMyData->pParams->pTextFromActualText != NULL)
-				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
-			pMyData->pParams->TextLength++;
+			if (!AppendLayoutChar(pMyData->pParams, L' ', 0))
+				return 0;
 		}
 		else if ((xDiff > sogliaSpazio ||
 				  (pMyData->c == L'&' && vlc_iswalnum((wint_t)prevChar) && xDiff > GetGlyphEmSize(pMyData) * 0.08) ||
@@ -6850,10 +6851,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		{
 			// Same class: insert space if xDiff exceeds threshold (allowed for Hangul, suppressed for Han/Kana)
 			RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, 0.0, 0.0, 0.0, 0.0);
-			pMyData->pParams->pText[pMyData->pParams->TextLength] = L' ';
-			if (pMyData->pParams->pTextFromActualText != NULL)
-				pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = 0;
-			pMyData->pParams->TextLength++;
+			if (!AppendLayoutChar(pMyData->pParams, L' ', 0))
+				return 0;
 		}
 	}
 
@@ -6883,10 +6882,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 			for (size_t lk = 0; lig[lk] != 0; lk++)
 			{
 				RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, 0.0, 0.0, 0.0, 0.0);
-				pMyData->pParams->pText[pMyData->pParams->TextLength] = lig[lk];
-				if (pMyData->pParams->pTextFromActualText != NULL)
-					pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = pMyData->bFromActualText ? 1 : 0;
-				pMyData->pParams->TextLength++;
+				if (!AppendLayoutChar(pMyData->pParams, lig[lk], pMyData->bFromActualText ? 1 : 0))
+					return 0;
 			}
 			return 1;
 		}
@@ -6896,10 +6893,8 @@ int VlRbtOnTraverseFunc(void *pCurrNode)
 		double gh = (pMyData->Tfs > 1.0) ? pMyData->Tfs : (pMyData->currFontUmWidthScaled > 0.0 ? pMyData->currFontUmWidthScaled * 1.25 : 10.0);
 		RecordPageGlyphBBox(pMyData->pParams, pMyData->pParams->TextLength, pMyKey->col, pMyKey->row, pMyData->widthScaled, gh);
 	}
-	pMyData->pParams->pText[pMyData->pParams->TextLength] = pMyData->c;
-	if (pMyData->pParams->pTextFromActualText != NULL)
-		pMyData->pParams->pTextFromActualText[pMyData->pParams->TextLength] = pMyData->bFromActualText ? 1 : 0;
-	pMyData->pParams->TextLength++;
+	if (!AppendLayoutChar(pMyData->pParams, pMyData->c, pMyData->bFromActualText ? 1 : 0))
+		return 0;
 
 	return 1;
 }
@@ -10783,6 +10778,10 @@ int ManageContent(Params *pParams, int nPageNumber)
 		pContentItem = pContentItem->next;
 	}
 
+	memset(&myContent, 0, sizeof(myContent));
+	mydictionaryqueuelist_Init(&(myContent.decodeParms), 1, 1);
+	mystringqueuelist_Init(&(myContent.queueFilters));
+
 	if (totalLengthFromPdf <= 0)
 		goto uscita;
 
@@ -10912,6 +10911,11 @@ int ManageContent(Params *pParams, int nPageNumber)
 
 			free(pszDecodedStream);
 			pszDecodedStream = NULL;
+
+			mydictionaryqueuelist_Free(&(myContent.decodeParms));
+			mystringqueuelist_Free(&(myContent.queueFilters));
+			mydictionaryqueuelist_Init(&(myContent.decodeParms), 1, 1);
+			mystringqueuelist_Init(&(myContent.queueFilters));
 		}
 
 		if (pParams->myStreamsStack[pParams->nStreamsStackTop].pszDecodedStream != NULL)
@@ -11097,6 +11101,9 @@ uscita:
 
 		pParams->nStreamsStackTop--;
 	}
+
+	mydictionaryqueuelist_Free(&(myContent.decodeParms));
+	mystringqueuelist_Free(&(myContent.queueFilters));
 
 	return retValue;
 }
@@ -27359,7 +27366,6 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 
 	uint32_t objNum;
 	uint32_t objOffset;
-	uint32_t objOffsetPrev;
 	int k;
 	char lexeme[1024];
 	int lenLexeme;
@@ -27372,7 +27378,6 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 	lenLexeme = 0;
 	objNum = 0;
 	objOffset = 0;
-	objOffsetPrev = 0;
 	idx = 0;
 
 	pArray = (PdfIndirectObject *)malloc(sizeof(PdfIndirectObject) * pParams->currentObjStm.N);
@@ -27462,7 +27467,8 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 					pParams->myObjsTable[objNum]->Obj.Generation = idx;
 					pParams->myObjsTable[objNum]->Obj.Offset = pParams->nCurrentParsingObj; // The object number of the object stream in which this object is stored. (The generation number of the object stream shall be implicitly 0.)
 					pParams->myObjsTable[objNum]->Obj.StreamOffset = objOffset;
-					pParams->myObjsTable[objNum]->Obj.StreamLength = objOffset - objOffsetPrev;
+					if (NULL == pParams->myObjsTable[objNum]->Obj.pszDecodedStream)
+						pParams->myObjsTable[objNum]->Obj.StreamLength = 0;
 					pParams->myObjsTable[objNum]->Obj.numObjParent = -1;
 					pParams->myObjsTable[objNum]->Obj.genObjParent = 0;
 				}
@@ -27486,8 +27492,6 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 				}
 
 				idx++;
-
-				objOffsetPrev = objOffset;
 
 				objNum = 0;
 				objOffset = 0;
@@ -27588,18 +27592,36 @@ int getObjStmDataFromDecodedStream(Params *pParams)
 		if (OBJ_TYPE_STREAM != pParams->myObjsTable[itemNum]->Obj.Type)
 			continue;
 
-		pParams->myObjsTable[itemNum]->Obj.StreamLength = pArray[i].StreamLength;
+		if (pParams->myObjsTable[itemNum]->Obj.Offset != pParams->nCurrentParsingObj)
+			continue;
+
+		if (NULL != pParams->myObjsTable[itemNum]->Obj.pszDecodedStream)
+		{
+			free(pParams->myObjsTable[itemNum]->Obj.pszDecodedStream);
+			pParams->myObjsTable[itemNum]->Obj.pszDecodedStream = NULL;
+			pParams->myObjsTable[itemNum]->Obj.StreamLength = 0;
+		}
 
 		if (NULL == pParams->myObjsTable[itemNum]->Obj.pszDecodedStream)
 		{
-			pParams->myObjsTable[itemNum]->Obj.pszDecodedStream = (unsigned char *)malloc(sizeof(unsigned char) * pArray[i].StreamLength);
+			size_t startOff = (size_t)pParams->currentObjStm.First + (size_t)pArray[i].StreamOffset;
+			size_t itemLen = (size_t)pArray[i].StreamLength;
+			if (startOff > pParams->currentObjStm.nDecodedStreamSize || itemLen > pParams->currentObjStm.nDecodedStreamSize - startOff)
+			{
+				myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): item out of ObjStm bounds.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
+				retValue = 0;
+				goto uscita;
+			}
+			pParams->myObjsTable[itemNum]->Obj.pszDecodedStream = (unsigned char *)malloc(itemLen > 0 ? itemLen : 1);
 			if (NULL == pParams->myObjsTable[itemNum]->Obj.pszDecodedStream)
 			{
 				myReportError(pParams, "ERROR getObjStmDataFromDecodedStream(num = %u, gen = %u): malloc 2 failed.\n", pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Number, pParams->myObjsTable[pParams->nCurrentParsingObj]->Obj.Generation);
 				retValue = 0;
 				goto uscita;
 			}
-			memcpy(pParams->myObjsTable[itemNum]->Obj.pszDecodedStream, pParams->currentObjStm.pszDecodedStream + pParams->currentObjStm.First + pArray[i].StreamOffset, pArray[i].StreamLength);
+			if (itemLen > 0)
+				memcpy(pParams->myObjsTable[itemNum]->Obj.pszDecodedStream, pParams->currentObjStm.pszDecodedStream + startOff, itemLen);
+			pParams->myObjsTable[itemNum]->Obj.StreamLength = pArray[i].StreamLength;
 		}
 	}
 
