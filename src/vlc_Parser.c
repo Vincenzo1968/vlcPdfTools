@@ -1415,7 +1415,7 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 	int idxNumberLexeme = 0;
 	int lenNumberLexeme = 0;
 
-	char key[256];
+	char key[256] = {0};
 	uint32_t keyLength = 0;
 	GenHashTable_t myHT;
 	PdfIndirectObject myHT_Data;
@@ -8196,7 +8196,14 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 
 		PrevType = pParams->myToken.Type;
 
-		GetNextToken(pParams);
+		if (NULL == pParams->myBlock || pParams->blockLen <= 0)
+		{
+			pParams->myToken.Type = T_EOF;
+		}
+		else
+		{
+			GetNextToken(pParams);
+		}
 
 		while (T_VOID_STRING == pParams->myToken.Type)
 		{
@@ -9535,6 +9542,14 @@ int ManageDecodedContentText(Params *pParams, int nPageNumber)
 									}
 									myReportError(pParams, "\n***** END OF INVALID OBJECT DUMP:\n");
 
+									if (NULL != pParams->myDataDecodeParams.pszKey)
+									{
+										free(pParams->myDataDecodeParams.pszKey);
+										pParams->myDataDecodeParams.pszKey = NULL;
+									}
+									mydictionaryqueuelist_Free(&(pParams->CurrentContent.decodeParms));
+									mystringqueuelist_Free(&(pParams->CurrentContent.queueFilters));
+
 									retValue = 0;
 									goto uscita;
 								}
@@ -10325,6 +10340,12 @@ uscita:
 	free(pActualTextRawBytes);
 	pActualTextRawBytes = NULL;
 	nActualTextRawBytesLen = 0;
+
+	if (NULL != pParams->pLastRawStringBytes)
+	{
+		free(pParams->pLastRawStringBytes);
+		pParams->pLastRawStringBytes = NULL;
+	}
 
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_SPLITTING_WORDS) || defined(MYDEBUG_PRINT_DECODED_CONTENT_NUMSTACK)
 	wprintf(L"\n\nManageDecodeContent -> END NUM STACK: nNumsStackTop = %d; nCTM_StackTop = %d\n\n\n", nNumsStackTop, pParams->nCTM_StackTop);
@@ -15585,6 +15606,12 @@ int ParseStreamXObject(Params *pParams, int objNum)
 	}
 
 uscita:
+
+	if (NULL != pParams->myDataDecodeParams.pszKey)
+	{
+		free(pParams->myDataDecodeParams.pszKey);
+		pParams->myDataDecodeParams.pszKey = NULL;
+	}
 
 	mynumstacklist_Free(&(pParams->myNumStack));
 
@@ -21596,7 +21623,7 @@ int xobjcontentkeyarray(Params *pParams)
 	countOpen = 1;
 
 ricomincia:
-	while (T_QCPAREN != pParams->myToken.Type)
+	while (T_QCPAREN != pParams->myToken.Type && T_EOF != pParams->myToken.Type)
 	{
 #if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMXOBJ)
 		wprintf(L"xobjcontentkeyarray -> ");
@@ -21605,16 +21632,26 @@ ricomincia:
 
 		GetNextToken(pParams);
 
+		if (T_EOF == pParams->myToken.Type)
+		{
+			myReportError(pParams, "ERROR xobjcontentkeyarray: unexpected EOF while parsing array.\n");
+			return 0;
+		}
+
 		if (T_QOPAREN == pParams->myToken.Type)
 		{
 			countOpen++;
-#if defined(MYDEBUG_PRINT_ALL) || defined(MYDEBUG_PRINT_ON_PARSE_STREAMXOBJ)
-#endif
 		}
 		else if (T_QCPAREN == pParams->myToken.Type)
 		{
 			countOpen--;
 		}
+	}
+
+	if (T_EOF == pParams->myToken.Type)
+	{
+		myReportError(pParams, "ERROR xobjcontentkeyarray: unexpected EOF while parsing array.\n");
+		return 0;
 	}
 
 	if (countOpen > 0)
@@ -21625,6 +21662,12 @@ ricomincia:
 #endif
 
 		GetNextToken(pParams);
+
+		if (T_EOF == pParams->myToken.Type)
+		{
+			myReportError(pParams, "ERROR xobjcontentkeyarray: unexpected EOF while parsing array.\n");
+			return 0;
+		}
 
 		if (T_QOPAREN == pParams->myToken.Type)
 		{
@@ -22517,7 +22560,7 @@ int widthsarrayobjbody(Params *pParams)
 		goto uscita;
 	}
 
-	while (T_QCPAREN != pParams->myToken.Type)
+	while (T_QCPAREN != pParams->myToken.Type && T_EOF != pParams->myToken.Type)
 	{
 		switch (pParams->myToken.Type)
 		{

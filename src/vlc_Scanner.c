@@ -2376,8 +2376,16 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 	wprintf(L"ReadSubSectionBody: fromNum %d toNum %d\n", fromNum, toNum);
 #endif
 
+	if (0 == numObjs)
+		return 1;
+
 	if (NULL == pParams->myObjsTable)
 	{
+		if (0 == pParams->nObjsTableSizeFromPrescanFile)
+		{
+			myReportError(pParams, "ERROR ReadSubSectionBody: objects table size is 0.\n\n");
+			return 0;
+		}
 		pParams->myObjsTable = (PdfObjsTableItem **)malloc(sizeof(PdfObjsTableItem *) * pParams->nObjsTableSizeFromPrescanFile);
 		if (!(pParams->myObjsTable))
 		{
@@ -2471,7 +2479,7 @@ int ReadSubSectionBody(Params *pParams, unsigned char *szInput, int fromNum, int
 		}
 		else
 		{
-			if (numInit != 0)
+			if (numInit != 0 || numInit >= pParams->nObjsTableSizeFromPrescanFile)
 			{
 				myReportError(pParams, "ERROR ReadSubSectionBody 0: INDEX %d OUT OF RANGE [0-%d]\n", numInit, pParams->nObjsTableSizeFromPrescanFile);
 				return 0;
@@ -3929,9 +3937,15 @@ unsigned char ReadNextChar(Params *pParams)
 		pParams->currentFileOffset -= pParams->blockLen + pParams->blockCurPos;
 	}
 
+	if (NULL == pParams->myBlock)
+	{
+		pParams->myToken.Type = T_EOF;
+		return ' ';
+	}
+
 	if (pParams->blockCurPos >= pParams->blockLen)
 	{
-		if (pParams->bStreamState)
+		if (pParams->bStreamState || NULL == pParams->fp)
 		{
 			pParams->myToken.Type = T_EOF;
 			return ' ';
