@@ -1739,6 +1739,31 @@ out=$("$EXE" -e="$WORK/stray_endstream.pdf" 2>/dev/null)
 printf '%s' "$out" | grep -qF 'Inverted Index test' && ok=1 || ok=0
 result "Stray endstream before the first object" "$ok" "got: $(printf '%s' "$out" | tail -n 1)"
 
+# A page made of "ffi" ligatures: three characters per glyph, more than the
+# page text buffer used to hold
+python3 - "$WORK/many_ligatures.pdf" <<'PY'
+import sys
+c = b"BT /F1 10 Tf 20 700 Td (" + b"A" * 600 + b") Tj ET"
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 5000 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(c) + c + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /Differences [65 /ffi] >> >>"]
+pdf = b"%PDF-1.4\n"
+off = []
+for n, body in enumerate(objs, 1):
+    off.append(len(pdf))
+    pdf += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+x = len(pdf)
+pdf += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in off)
+pdf += b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % x
+open(sys.argv[1], "wb").write(pdf)
+PY
+for mode in "" -s --layout; do
+	n=$("$EXE" -e="$WORK/many_ligatures.pdf" $mode 2>/dev/null | grep -o 'ffi' | wc -l)
+	[ "$n" -eq 600 ] && ok=1 || ok=0
+	result "Page full of ligatures ${mode:-default}" "$ok" "got $n of 600"
+done
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="
