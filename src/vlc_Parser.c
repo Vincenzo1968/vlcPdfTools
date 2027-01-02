@@ -4614,6 +4614,15 @@ static int IsSpacingCandidate(const vlrbtData_t *d)
 		   !(d->c >= 0xAC00 && d->c <= 0xD7AF) && !(d->c >= 0x1100 && d->c <= 0x11FF);
 }
 
+static double GetGlyphTcScaled(const vlrbtData_t *d)
+{
+	double scale = (d->spaceScaleX > 0.0) ? d->spaceScaleX : 1.0;
+
+	if (d->Tfs == 1.0 && d->fEmSize > 1.5 && fabs(scale - 1.0) < 0.05)
+		scale = d->fEmSize;
+	return d->Tc * scale;
+}
+
 static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps, double space, int bHadOverlap)
 {
 	double sorted[SPACING_MAX_GAPS];
@@ -4628,15 +4637,51 @@ static void ApplyLineSpacing(vlrbtData_t **run, const double *gaps, size_t nGaps
 	int bAmbiguous = 0;
 	int bHasSpaces = 0;
 
-	if (nGaps < SPACING_MIN_GAPS)
+	if (nGaps < 3)
 		return;
 
 	double effSpace = (space > 0.0) ? space : (run[0]->fEmSize * 0.25);
 	if (effSpace <= 0.0)
 		return;
 
+	// Detect Tc-compensated word spacing: large positive Tc canceled by TJ inside words
+	// (e.g. 0.50 Tc with TJ +500 intra-word and TJ +250 inter-word). Only alphabetic pairs
+	// are counted so TOC dot leaders do not skew the statistics.
+	if (!bHadOverlap && run[0]->Tc > 0.0)
+	{
+		double tcScaled = GetGlyphTcScaled(run[0]);
+		double em = (run[0]->fEmSize > 1.5) ? run[0]->fEmSize : run[0]->Tfs;
+
+		if (em > 0.0 && tcScaled >= 0.15 * em)
+		{
+			size_t nAlphaGaps = 0;
+			size_t nCanceled = 0;
+
+			for (i = 0; i < nGaps; i++)
+			{
+				if (vlc_iswalpha((wint_t)run[i]->c) && vlc_iswalpha((wint_t)run[i + 1]->c))
+				{
+					nAlphaGaps++;
+					if (fabs(gaps[i] + tcScaled) <= effSpace * 0.25)
+						nCanceled++;
+				}
+			}
+			if (nAlphaGaps >= 3 && nCanceled * 10 >= nAlphaGaps * 5)
+			{
+				for (i = 0; i < nGaps; i++)
+					run[i + 1]->fTracking = (float)(-tcScaled);
+				return;
+			}
+		}
+	}
+
+	if (nGaps < SPACING_MIN_GAPS)
+		return;
+
 	memcpy(sorted, gaps, nGaps * sizeof(double));
 	qsort(sorted, nGaps, sizeof(double), CompareDoubles);
+	if (sorted[0] <= -effSpace)
+		return;
 	median = sorted[nGaps / 2];
 
 	double maxGap = sorted[nGaps - 1];
@@ -4770,9 +4815,17 @@ static void MeasureLineSpacing(Params *pParams)
 			d->Tfs == pPrev->Tfs && d->Tc == pPrev->Tc && d->currFontObjRef == pPrev->currFontObjRef)
 		{
 			double effSpace = (space > 0.0) ? space : (d->fEmSize * 0.25);
+			double minGap = -effSpace;
+			if (d->Tc > 0.0)
+			{
+				double tcScaled = GetGlyphTcScaled(d);
+				double em = (d->fEmSize > 1.5) ? d->fEmSize : d->Tfs;
+				if (em > 0.0 && tcScaled >= 0.15 * em)
+					minGap -= tcScaled;
+			}
 			gap = k->col - pPrev->xCoordNext;
 			// a much wider gap separates two columns or two cells
-			bContinues = (effSpace > 0.0 && gap > -effSpace && gap < effSpace * 6.0);
+			bContinues = (effSpace > 0.0 && gap > minGap && gap < effSpace * 6.0);
 		}
 		if (bContinues)
 		{
