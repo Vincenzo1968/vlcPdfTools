@@ -1964,7 +1964,7 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 									myHT_Data.StreamLength--;
 							}
 
-							if (bUpdateStreamOffset)
+							if (bUpdateStreamOffset && keyLength > 0)
 							{
 								if (genhtUpdateData(&myHT, key, keyLength,
 													&myHT_Data, sizeof(myHT_Data)) < 0)
@@ -2114,7 +2114,7 @@ int getObjsOffsets(Params *pParams, char *pszFileName)
 									myHT_Data.StreamLength--;
 							}
 
-							if (bUpdateStreamOffset)
+							if (bUpdateStreamOffset && keyLength > 0)
 							{
 								if (genhtUpdateData(&myHT, key, keyLength,
 													&myHT_Data, sizeof(myHT_Data)) < 0)

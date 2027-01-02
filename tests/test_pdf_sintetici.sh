@@ -1714,6 +1714,31 @@ out=$("$EXE" -e="$WORK/arial_nowidths.pdf" 2>/dev/null)
 printf '%s' "$out" | grep -qF 'practically linear' && ok=1 || ok=0
 result "Arial without /Widths uses the standard metrics" "$ok" "got: $(printf '%s' "$out" | tail -n 1)"
 
+# 'endstream' before the first 'N G obj', in a file with an xref stream: the first scan
+# used to give up, leaving the object table empty
+python3 - "$WORK/stray_endstream.pdf" <<'PY'
+import sys, zlib
+c = b"BT /F1 12 Tf 72 700 Td (Inverted Index test) Tj ET"
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(c) + c + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+pdf = b"%PDF-1.5\nstream\nabc\nendstream\n"
+off = []
+for n, body in enumerate(objs, 1):
+    off.append(len(pdf))
+    pdf += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+x = len(pdf)
+off.append(x)
+z = zlib.compress(b"\0\0\0\0\0\xff\xff" + b"".join(b"\1" + o.to_bytes(4, "big") + b"\0\0" for o in off))
+pdf += (b"6 0 obj\n<< /Type /XRef /Size 7 /W [1 4 2] /Root 1 0 R /Filter /FlateDecode /Length %d >>\nstream\n" % len(z)
+        + z + b"\nendstream\nendobj\nstartxref\n%d\n%%%%EOF\n" % x)
+open(sys.argv[1], "wb").write(pdf)
+PY
+out=$("$EXE" -e="$WORK/stray_endstream.pdf" 2>/dev/null)
+printf '%s' "$out" | grep -qF 'Inverted Index test' && ok=1 || ok=0
+result "Stray endstream before the first object" "$ok" "got: $(printf '%s' "$out" | tail -n 1)"
+
 echo "=============================================================="
 echo "PASS: $PASS   FAIL: $FAIL"
 echo "=============================================================="

@@ -555,7 +555,7 @@ unsigned char *ascii85Decode(unsigned char *pInputStream, size_t len, size_t *pL
 		}
 		cBlock[y] = pStreamNew[k + 4] - 33;
 
-		num = cBlock[0] * 52200625 + cBlock[1] * 614125 + cBlock[2] * 7225 + cBlock[3] * 85 + cBlock[4];
+		num = (uint32_t)cBlock[0] * 52200625u + (uint32_t)cBlock[1] * 614125u + (uint32_t)cBlock[2] * 7225u + (uint32_t)cBlock[3] * 85u + (uint32_t)cBlock[4];
 
 		c1 = (unsigned char)((num & c1Mask) >> 24);
 		c2 = (unsigned char)((num & c2Mask) >> 16);
